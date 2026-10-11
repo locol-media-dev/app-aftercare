@@ -97,3 +97,29 @@ class LoginPage(StreamlitPage):
 
     def error(self, text: str | None = None) -> Locator:
         return self.main.error(text)
+
+    # ---- registration / login outcomes ------------------------------------
+    #
+    # Reasons and hold messages are rendered as markdown bullet lists inside a
+    # single alert (Web/src/main.py), so each item is an <li>. Their text can
+    # come from plugins on a hosted deployment; with plugins off, reasons are
+    # core's own built-in checks and there are no holds.
+
+    def registration_reasons(self) -> list[str]:
+        """The bulleted reasons under "Registration was not completed"."""
+        alert = self.main.error("Registration was not completed")
+        return [t.strip() for t in alert.locator("li").all_text_contents()]
+
+    @property
+    def account_created(self) -> Locator:
+        """A sign-up that succeeded but is held: logging in won't work yet."""
+        return self.main.success("Account created")
+
+    @property
+    def account_not_ready(self) -> Locator:
+        """A correct-password login on a held account."""
+        return self.main.info("Your account isn't ready yet")
+
+    def hold_messages(self) -> list[str]:
+        """Each hold's message, after a held sign-up or a held login."""
+        return [t.strip() for t in self.main.info().locator("li").all_text_contents()]
