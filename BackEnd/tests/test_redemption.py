@@ -184,7 +184,7 @@ def test_route_with_remaining_holds(env):
     holds.place_hold(user_id, "other_hold", "bystander", "Waitlist.")
     body = post_redeem(token_from(redeem_link_for(env))).json()
     assert body["message"] == main.REDEEM_MORE
-    assert body["remaining_holds"] == [{"name": "other_hold", "message": "Waitlist."}]
+    assert body["remaining_holds"] == [{"name": "other_hold", "message": "Waitlist.", "resendable": False}]
 
 
 def test_route_is_inert_when_plugins_are_disabled(shared_db_path):
