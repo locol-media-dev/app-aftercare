@@ -77,6 +77,10 @@ services:
       # Seconds the web UI waits on a request that triggers an LLM call. Model latency
       # is measured in minutes, not seconds.
       LOCOL_LLM_REQUEST_TIMEOUT: ${LOCOL_LLM_REQUEST_TIMEOUT:-180}
+      # Password length rule at registration, in characters. A fixed 72-byte limit
+      # applies on top. See docs/password-hashing.md.
+      LOCOL_PASSWORD_MIN_LENGTH: ${LOCOL_PASSWORD_MIN_LENGTH:-8}
+      LOCOL_PASSWORD_MAX_LENGTH: ${LOCOL_PASSWORD_MAX_LENGTH:-64}
       DEBUG: ${DEBUG:-false}
 
     # Streamlit's own health endpoint, which needs no application code. Checked with

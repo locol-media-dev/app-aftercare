@@ -45,7 +45,7 @@ def env(shared_db_path, db_encryption_key, bifrost_off, plugins_config, monkeypa
 
 def register(username="alice"):
     response = user_management.register_user(RegisterUserRequest(
-        username=username, email=f"{username}@example.com", password="pw-123"))
+        username=username, email=f"{username}@example.com", password="pw-123456"))
     assert response.success, response
     return response
 
@@ -105,7 +105,7 @@ def test_redeem_lifts_the_hold_once(env):
     result = redemption.redeem(token)
     assert result.ok and result.hold == "example_hold" and result.remaining_holds == []
     assert holds.get_holds(user_id) == []
-    assert user_management.login_user(LoginUserRequest(username="alice", password="pw-123")).authenticated
+    assert user_management.login_user(LoginUserRequest(username="alice", password="pw-123456")).authenticated
 
     assert redemption.redeem(token).ok is False
 

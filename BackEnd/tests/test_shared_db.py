@@ -60,16 +60,16 @@ def test_db_manager_non_user_connection_is_the_shared_db(shared_db_path):
 
 def test_register_then_login_uses_the_shared_db(shared_db_path, db_encryption_key, bifrost_off):
     registered = user_management.register_user(RegisterUserRequest(
-        username="alice", email="alice@example.com", password="pw",
+        username="alice", email="alice@example.com", password="pw-long-enough",
     ))
     assert registered.success, registered
     assert (shared_db_path.parent / "users" / f"{registered.user_id}.sqlite").exists()
 
     taken = user_management.register_user(RegisterUserRequest(
-        username="alice", email="other@example.com", password="pw",
+        username="alice", email="other@example.com", password="pw-long-enough",
     ))
     assert taken.success is False
 
-    login = user_management.login_user(LoginUserRequest(username="alice", password="pw"))
+    login = user_management.login_user(LoginUserRequest(username="alice", password="pw-long-enough"))
     assert login.authenticated is True
     assert login.user_id == registered.user_id

@@ -162,17 +162,17 @@ def test_every_problem_is_reported_not_just_the_first(plugins_config):
 def test_misconfigured_registry_blocks_registration_but_not_login(
         plugins_config, registered_user, monkeypatch):
     monkeypatch.delenv("LOCOL_PLUGINS_ENABLED")
-    registered_user(username="existing", password="pw")
+    registered_user(username="existing", password="pw-long-enough")
     monkeypatch.setenv("LOCOL_PLUGINS_ENABLED", "true")
 
     plugins_config([example_plugin(contract="^9.0")])
     response = user_management.register_user(RegisterUserRequest(
-        username="newcomer", email="new@example.com", password="pw"))
+        username="newcomer", email="new@example.com", password="pw-long-enough"))
     assert response.success is False
     assert response.message == user_management.REGISTRATION_UNAVAILABLE
 
     from user_models import LoginUserRequest
-    assert user_management.login_user(LoginUserRequest(username="existing", password="pw")).authenticated
+    assert user_management.login_user(LoginUserRequest(username="existing", password="pw-long-enough")).authenticated
 
 
 def test_registry_loads_lazily_when_lifespan_did_not_run(plugins_config):

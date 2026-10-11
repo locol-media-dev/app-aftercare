@@ -88,6 +88,19 @@ def _isolated_plugin_registry(monkeypatch):
     registry.reset()
 
 
+@pytest.fixture(autouse=True)
+def _default_password_limits(monkeypatch):
+    """Every test starts with the default password lengths (password_policy.limits()
+    is cached per process, so a test that overrides them must not leak into the next)."""
+    import password_policy
+
+    monkeypatch.delenv("LOCOL_PASSWORD_MIN_LENGTH", raising=False)
+    monkeypatch.delenv("LOCOL_PASSWORD_MAX_LENGTH", raising=False)
+    password_policy.limits.cache_clear()
+    yield
+    password_policy.limits.cache_clear()
+
+
 @pytest.fixture
 def shared_db_path(tmp_path, monkeypatch):
     """Point the shared database and the per-user directory at a temp dir.

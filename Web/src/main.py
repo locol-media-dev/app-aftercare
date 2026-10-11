@@ -15,7 +15,7 @@ for path in (current_dir, locol_lib_dir):
 LOGO_PATH = os.path.join(current_dir, "locol-logo.png")
 
 from apiClient import api_get
-from apiClient import LOCOL_API_URL, LOCOL_WWW_URL, get_api_headers
+from apiClient import LOCOL_API_URL, LOCOL_WWW_URL, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, get_api_headers
 from plainText import escape_markdown, bullet_list
 from session import NOTICE_KEY, clear_user_context, sign_out
 # Shared library modules only - never import a page module (projectSurvey.py,
@@ -237,6 +237,10 @@ def show_registration_form():
         username = st.text_input("Username", key="registration_username")
         email = st.text_input("Email", key="registration_email")
         password = st.text_input("Password", type="password", key="registration_password")
+        st.caption(
+            f"Use {PASSWORD_MIN_LENGTH}–{PASSWORD_MAX_LENGTH} characters. "
+            "A longer passphrase you don't use anywhere else is best."
+        )
         confirm_password = st.text_input("Confirm Password", type="password",
                                          key="registration_confirm_password")
         submit_register = st.form_submit_button("Register", type="secondary", use_container_width=True)

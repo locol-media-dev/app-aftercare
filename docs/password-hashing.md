@@ -124,7 +124,17 @@ request. It is never written to disk and never logged.
 **The order of a registration.**
 
 1. Built-in checks: every field present, the email shaped like an address, the
-   username free. Any problem comes back as a list of reasons, all at once.
+   username free, and the password's length
+   ([password_policy.py](../BackEnd/src/password_policy.py)). Any problem comes back as a
+   list of reasons, all at once.
+
+   The length rule is configurable: `LOCOL_PASSWORD_MIN_LENGTH` (default 8) and
+   `LOCOL_PASSWORD_MAX_LENGTH` (default 64), counted in characters after Unicode NFKC
+   normalisation. The registration form shows the same numbers. On top of that sits a
+   fixed limit of **72 bytes**. bcrypt only uses the first 72 bytes of a password, and
+   the bcrypt version used here (5.0) raises an error beyond them, so longer passwords
+   are refused with a reason before bcrypt ever sees them. Passwords are hashed exactly
+   as typed; the normalisation is only for counting.
 2. With plugins enabled (cloud only), the configured plugins are asked. One can
    reject the sign-up (a password-strength plugin, say) or place a hold on it.
    **The password goes only to a plugin the operator explicitly opted in**, only on that

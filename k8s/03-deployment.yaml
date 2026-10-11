@@ -135,6 +135,20 @@ spec:
             configMapKeyRef:
               name: locol-ai-config
               key: LOCOL_LLM_REQUEST_TIMEOUT
+        # Password length rule. Read by BackEnd (enforces) and Web (form hint), which
+        # share this container. Optional: unset means the image defaults, 8 and 64.
+        - name: LOCOL_PASSWORD_MIN_LENGTH
+          valueFrom:
+            configMapKeyRef:
+              name: locol-ai-config
+              key: LOCOL_PASSWORD_MIN_LENGTH
+              optional: true
+        - name: LOCOL_PASSWORD_MAX_LENGTH
+          valueFrom:
+            configMapKeyRef:
+              name: locol-ai-config
+              key: LOCOL_PASSWORD_MAX_LENGTH
+              optional: true
         # Comma-separated origins allowed to call the API from a browser. Optional,
         # and the key ships commented out in 01-configmap.yaml: unset resolves to an
         # empty allowlist, which is what this deployment wants - the Content Editor

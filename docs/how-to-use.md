@@ -39,7 +39,7 @@ What you might see when signing up or logging in:
 | You see | It means |
 |---|---|
 | **User registered successfully** + "Please login with your new credentials" | Done, so log in. |
-| **Registration was not completed** + a list | Fix each item (a taken username, an email that isn't an address, or on a hosted deployment a password rule) and submit again. Your username and email stay filled in; the passwords are cleared. |
+| **Registration was not completed** + a list | Fix each item (a taken username, an email that isn't an address, a password that's too short or too long, or on a hosted deployment another password rule) and submit again. The form shows the allowed password length under the field. Your username and email stay filled in; the passwords are cleared. |
 | **Account created** + one or more messages | The account exists but isn't ready yet. Do what each message says, for example click the link in the email you were sent, or wait for your place on a waitlist. Logging in won't work until then. |
 | **Your account isn't ready yet** (at login) | The same thing, shown when you log in with the right password before it's ready. |
 | **Registration failed. Please try again later. (ref: …)** | Something went wrong on the server. Quote the reference if you report it. |

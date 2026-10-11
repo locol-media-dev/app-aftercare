@@ -8,7 +8,7 @@ import user_management
 from user_models import RegisterUserRequest
 
 
-def _register(username="alice", email="alice@example.com", password="pw", **extra):
+def _register(username="alice", email="alice@example.com", password="pw-long-enough", **extra):
     return user_management.register_user(RegisterUserRequest(
         username=username, email=email, password=password, **extra,
     ))

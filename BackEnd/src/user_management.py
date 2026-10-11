@@ -11,6 +11,7 @@ from plugins.outbox import enqueue as enqueue_event
 from plugins.redemption import mint as mint_redeem_link
 from plugins.hooks import run_decision_hook
 from plugins import registry as plugin_registry
+import password_policy
 import shared_db
 
 def _hash_password(password: str) -> str:
@@ -101,8 +102,8 @@ def _built_in_problems(username: str, email: str, password: str) -> list[str]:
     email_problem = _email_problem(email)
     if email_problem:
         problems.append(email_problem)
-    if not password:
-        problems.append("Please enter a password.")
+    # Length rules, including the 72-byte limit bcrypt imposes (password_policy.py).
+    problems.extend(password_policy.problems(password))
     return problems
 
 

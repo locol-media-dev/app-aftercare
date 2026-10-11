@@ -36,6 +36,27 @@ LLM_TIMEOUT_DESCRIPTION = _describe_timeout(LLM_REQUEST_TIMEOUT)
 FIND_YOUR_VOICE_ENABLED = os.environ.get('LOCOL_FIND_YOUR_VOICE_ENABLED', '').lower() in ('true', '1', 'yes')
 
 
+def _password_limits():
+    """The password lengths BackEnd enforces, for the registration form's hint.
+
+    Same variables and the same fallback as BackEnd/src/password_policy.py: whole
+    numbers with 1 <= min <= max <= 1024, otherwise both defaults. BackEnd and Web
+    share a container, so they always read the same values. If they're invalid,
+    BackEnd logs the error; Web just shows the defaults it falls back to as well.
+    """
+    try:
+        low = int(os.environ.get('LOCOL_PASSWORD_MIN_LENGTH', '').strip() or 8)
+        high = int(os.environ.get('LOCOL_PASSWORD_MAX_LENGTH', '').strip() or 64)
+        if 1 <= low <= high <= 1024:
+            return low, high
+    except ValueError:
+        pass
+    return 8, 64
+
+
+PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH = _password_limits()
+
+
 def get_api_headers():
     """Get headers with JWT token for API calls"""
     headers = {"Content-Type": "application/json"}

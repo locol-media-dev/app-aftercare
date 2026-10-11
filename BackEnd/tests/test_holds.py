@@ -81,17 +81,17 @@ def _login(username, password):
 
 
 def test_correct_password_on_held_account_returns_holds_and_no_auth(registered_user):
-    user_id = registered_user(username="alice", password="right")
+    user_id = registered_user(username="alice", password="right-password")
     holds.place_hold(user_id, "example_hold", "p", "Check your inbox.")
 
-    response = _login("alice", "right")
+    response = _login("alice", "right-password")
     assert response.authenticated is False
     assert response.user_id is None
     assert [(h.name, h.message) for h in response.holds] == [("example_hold", "Check your inbox.")]
 
 
 def test_wrong_password_on_held_account_reveals_nothing(registered_user):
-    user_id = registered_user(username="alice", password="right")
+    user_id = registered_user(username="alice", password="right-password")
     holds.place_hold(user_id, "example_hold", "p", "Check your inbox.")
 
     wrong = _login("alice", "wrong").model_dump_json()
@@ -103,14 +103,14 @@ def test_wrong_password_on_held_account_reveals_nothing(registered_user):
 
 
 def test_lifting_the_last_hold_restores_login(registered_user):
-    user_id = registered_user(username="alice", password="right")
+    user_id = registered_user(username="alice", password="right-password")
     holds.place_hold(user_id, "a", "p", "")
     holds.place_hold(user_id, "b", "p", "")
 
     holds.lift_hold(user_id, "a")
-    assert _login("alice", "right").authenticated is False
+    assert _login("alice", "right-password").authenticated is False
     holds.lift_hold(user_id, "b")
-    assert _login("alice", "right").authenticated is True
+    assert _login("alice", "right-password").authenticated is True
 
 
 # ---- per-request enforcement ------------------------------------------------

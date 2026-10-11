@@ -37,7 +37,7 @@ def env(shared_db_path, db_encryption_key, bifrost_off, plugins_config, monkeypa
     return {"db": shared_db_path, "answers": answers, "calls": calls, "provisioned": provisioned}
 
 
-def _register(username="alice", password="pw-123", email="alice@example.com"):
+def _register(username="alice", password="pw-123456", email="alice@example.com"):
     return user_management.register_user(RegisterUserRequest(
         username=username, email=email, password=password))
 
@@ -75,7 +75,7 @@ def test_holds_are_stored_returned_and_skip_bifrost(env):
     assert [h["owner"] for h in holds.get_holds(response.user_id)] == ["gatekeeper"]
     assert env["provisioned"] == []
 
-    login = user_management.login_user(LoginUserRequest(username="alice", password="pw-123"))
+    login = user_management.login_user(LoginUserRequest(username="alice", password="pw-123456"))
     assert login.authenticated is False and login.holds
 
 
