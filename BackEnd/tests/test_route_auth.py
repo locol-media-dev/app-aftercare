@@ -8,15 +8,20 @@ deliberate rather than silent.
 
 import main
 import pytest
+from plugins.service_api import ensure_plugin_client
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
-# The only two routes that legitimately take no token: you cannot hold one yet.
-# Both are rate-limited in main.py (5/hour and 10/minute) since they are reachable
-# by anyone. Adding to this list should be a conscious act, reviewed as such.
+# The only routes that legitimately take no token: you cannot hold one yet. All are
+# rate-limited in main.py since they are reachable by anyone. Adding to this list
+# should be a conscious act, reviewed as such.
 PUBLIC_ROUTES = {
-    "/api/register-user",
-    "/api/login-user",
+    "/api/register-user",   # 5/hour
+    "/api/login-user",      # 10/minute
+    # 10/minute. Opened from an emailed link by someone whose account is held, so
+    # they cannot log in to get a token. Lifts only the one hold its single-use,
+    # hash-stored token names, and answers every failure identically (CORE-08).
+    "/api/holds/redeem",
 }
 
 
@@ -39,11 +44,20 @@ def test_api_route_requires_authentication(route):
         return
 
     dependencies = [d.call for d in route.dependant.dependencies]
-    assert main.ensure_user_context in dependencies, (
+    user_auth = main.ensure_user_context in dependencies
+    plugin_auth = ensure_plugin_client in dependencies
+    assert user_auth or plugin_auth, (
         f"{route.path} has no ensure_user_context dependency, so it is reachable "
         f"without a token. Add Depends(ensure_user_context), or add the path to "
         f"PUBLIC_ROUTES in this test if it is genuinely meant to be public."
     )
+    # Two kinds of principal, never both on one route: a user (JWT, per-user DB) or a
+    # plugin (service token, shared tables only). See plugins/service_api.py.
+    assert not (user_auth and plugin_auth), f"{route.path} accepts both a user and a plugin token"
+    if route.path.startswith("/api/plugin/"):
+        assert plugin_auth, f"{route.path} is under /api/plugin/ but lacks ensure_plugin_client"
+    else:
+        assert user_auth, f"{route.path} uses plugin auth outside /api/plugin/"
 
 
 def test_public_routes_all_exist():

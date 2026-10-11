@@ -1,6 +1,8 @@
 from fastapi import FastAPI, Query, Header, HTTPException, Depends, Request
 import os
 import uvicorn
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.concurrency import run_in_threadpool
@@ -22,7 +24,10 @@ from brainstorm_models import BrainstormRequest, SaveBrainstormIdeasRequest, Sav
 from generate_items_models import GenerateItemsRequest, GenerateItemsResponse
 from generate_project_items import process_generate_project_items 
 from business_models import SaveBusinessSurveyRequest, GetBusinessSurveyResponse
-from user_models import RegisterUserRequest, RegisterUserResponse, LoginUserRequest, LoginUserResponse
+from user_models import (
+    RegisterUserRequest, RegisterUserResponse, LoginUserRequest, LoginUserResponse,
+    HoldInfo, RedeemHoldRequest, RedeemHoldResponse,
+)
 from rag_run import invoke, save_content, content_agent_create
 from brainstorm_agent import brainstorm_agent_create, brainstorm_agent_invoke
 from story_creation_models import StoryCreationRequest
@@ -40,6 +45,14 @@ from project_brainstorming_ideas import get_project_brainstorming_ideas_endpoint
 from business_survey import save_business_survey_data, get_business_survey_data
 from user_management import register_user as register_user_db, login_user as login_user_db
 from db_manager import set_current_user, get_current_user, get_db_connection, ensure_user_defaults_seeded
+import shared_db
+import holds
+import plugins
+from plugins import delivery as plugin_delivery
+from plugins import outbox as plugin_outbox
+from plugins import registry as plugin_registry
+from plugins.redemption import redeem as redeem_hold_link
+from plugins.service_api import build_router as build_plugin_router
 from prompt import get_prompt_templates
 from persist_history import retrieve_query_history
 from buttons_handler import get_projects,persist_projects,get_items,persist_items,get_channels,persist_channels,get_llms
@@ -49,7 +62,36 @@ from load_prompts import main as load_prompts
 from load_llms import main as load_llms
 #from load_knowledgebase import main as load_knowledgebase
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Startup work. Until now main.py had none; everything was lazy.
+
+    The shared schema is still created lazily by the modules that own each table, so
+    a failure here is logged rather than raised: the app starts exactly as it did
+    before this hook existed, and the first register/login retries the CREATE.
+    """
+    try:
+        await run_in_threadpool(shared_db.init_shared_schema)
+    except Exception as e:
+        print(f"[ERROR] Shared database schema could not be initialised at startup: {e}")
+    outbox_task = None
+    if plugins.enabled():
+        # Loaded now so config problems are in the log at startup, not at the first
+        # sign-up. load() never raises: a bad config blocks registration only.
+        await run_in_threadpool(plugin_registry.load)
+        # Async plugin events (plugins/outbox.py). One task in this one process: the
+        # deployment is a single replica (CLAUDE.md §4.8).
+        outbox_task = asyncio.create_task(plugin_outbox.run_forever())
+    yield
+    if outbox_task is not None:
+        outbox_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await outbox_task
+    plugin_delivery.close()
+
+
+app = FastAPI(lifespan=lifespan)
 
 # No cross-origin browser access by default. Nothing needs it: the Content Editor
 # is served from /www by this same app, and Web talks to the API server-side with
@@ -115,6 +157,12 @@ if not os.path.isdir(os.path.join("www", "build")):
 
 async def ensure_user_context(user_id: str = Depends(get_current_user_from_token)):
     """Ensure user context is set for database operations using JWT authentication"""
+    # A hold placed after this token was minted (holds.py) takes effect on the next
+    # request, not when the 24h token expires. Checked before any seeding or Bifrost
+    # work so a held account costs one SELECT and nothing else. Skipped when plugins
+    # are off: nothing else can place a hold, so the query would always be empty.
+    if plugins.enabled() and await run_in_threadpool(holds.has_holds, user_id):
+        raise HTTPException(status_code=403, detail="account_on_hold")
     set_current_user(user_id)
     # Verify the context was set properly
     current = get_current_user()
@@ -426,6 +474,38 @@ async def login_user_endpoint(request: Request, body: LoginUserRequest):
     # If login successful and authenticated, the web frontend should create the JWT token
     # The backend just returns the user_id for the web to create the token
     return response
+
+# The plugin service API (/api/plugin/v1): plugins calling back with their own token.
+# Always mounted; every route answers 401 unless plugins are enabled and the token is
+# valid (plugins/service_api.py).
+app.include_router(build_plugin_router(limiter))
+
+REDEEM_INVALID = "This link is invalid or has expired."
+REDEEM_DONE = "Done — you can log in now."
+REDEEM_MORE = "Done. Before you can log in, your account still needs:"
+
+@app.post("/api/holds/redeem", response_model=RedeemHoldResponse)
+@limiter.limit("10/minute")
+async def redeem_hold_endpoint(request: Request, body: RedeemHoldRequest):
+    """Lift one hold with a single-use link token (plugins/redemption.py).
+
+    Public on purpose, like register and login: the person opening an emailed link
+    has no token yet, because the hold is what stops them logging in. It is listed in
+    PUBLIC_ROUTES (tests/test_route_auth.py) and rate-limited per IP. Unknown,
+    expired and used tokens all get the same answer. Redeeming does not log anyone in.
+    The messages are generic on purpose: core does not know what a hold means.
+    """
+    if not plugins.enabled():
+        return RedeemHoldResponse(success=False, message=REDEEM_INVALID)
+    result = await run_in_threadpool(redeem_hold_link, body.token)
+    if not result.ok:
+        return RedeemHoldResponse(success=False, message=REDEEM_INVALID)
+    remaining = [HoldInfo(**h) for h in result.remaining_holds]
+    return RedeemHoldResponse(
+        success=True,
+        message=REDEEM_MORE if remaining else REDEEM_DONE,
+        remaining_holds=remaining,
+    )
 
 # SECURITY NOTE: The following administrative endpoints have been removed for security:
 # - /api/recreate-users-table - Could delete all user data (no authentication)

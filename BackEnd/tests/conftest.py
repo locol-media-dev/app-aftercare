@@ -71,3 +71,165 @@ def _clear_key_caches():
     jwt_auth.load_enc_private_key.cache_clear()
     jwt_utils.load_private_key.cache_clear()
     jwt_utils.load_enc_public_key.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def _isolated_plugin_registry(monkeypatch):
+    """Every test starts with plugins off and no registry loaded, and leaves none behind.
+
+    The registry caches what it loaded in a module global, so without this one test's
+    config (or its "plugins.yaml not found" error) would decide the next test's outcome.
+    """
+    from plugins import registry
+
+    monkeypatch.delenv("LOCOL_PLUGINS_ENABLED", raising=False)
+    registry.reset()
+    yield
+    registry.reset()
+
+
+@pytest.fixture
+def shared_db_path(tmp_path, monkeypatch):
+    """Point the shared database and the per-user directory at a temp dir.
+
+    Both paths are relative to BackEnd/ by default, i.e. the developer's real
+    db/persistent_data.sqlite and db/users/. A test that registers a user without this
+    fixture would write an account into that real database.
+    """
+    import db_manager
+    import shared_db
+
+    db_dir = tmp_path / "db"
+    path = db_dir / "persistent_data.sqlite"
+    monkeypatch.setattr(shared_db, "SHARED_DB_PATH", str(path))
+    monkeypatch.setattr(db_manager, "USER_DB_DIR", str(db_dir / "users"))
+    shared_db.init_shared_schema()
+    return path
+
+
+@pytest.fixture
+def db_encryption_key(tmp_path, monkeypatch):
+    """A throwaway Fernet key in place of keys/db_encryption.key.
+
+    db_crypto._fernet() is lru_cached, so it is cleared on the way in (it may hold the
+    real key, or an earlier test's) and on the way out (so this key does not leak into
+    the next test).
+    """
+    from cryptography.fernet import Fernet
+
+    import db_crypto
+
+    key_dir = tmp_path / "db-key"
+    key_dir.mkdir()
+    (key_dir / "db_encryption.key").write_bytes(Fernet.generate_key())
+    monkeypatch.setenv("LOCOL_DB_ENCRYPTION_KEY_LOCATION", str(key_dir))
+    db_crypto._fernet.cache_clear()
+    yield key_dir
+    db_crypto._fernet.cache_clear()
+
+
+@pytest.fixture
+def bifrost_off(monkeypatch):
+    """Registration calls provision_default_llm(). A developer shell with
+    LOCOL_BIFROST_URL set must not turn a test into a network call."""
+    import bifrost_manager
+
+    monkeypatch.setattr(bifrost_manager, "BIFROST_ENABLED", False)
+
+
+@pytest.fixture
+def registered_user(shared_db_path, db_encryption_key, bifrost_off):
+    """Register a user through the real code path. Returns a callable that does it."""
+    import user_management
+    from user_models import RegisterUserRequest
+
+    def register(username="alice", password="correct horse", email=None):
+        response = user_management.register_user(RegisterUserRequest(
+            username=username, email=email or f"{username}@example.com", password=password,
+        ))
+        assert response.success, response
+        return response.user_id
+
+    return register
+
+
+# A signing secret / token long enough to pass the registry's minimum length.
+SIGNING_SECRET = "s" * 40
+API_TOKEN = "t" * 40
+
+
+@pytest.fixture
+def fake_dns(monkeypatch):
+    """Resolve every plugin host to a pod-network address, never touching real DNS.
+
+    Returns the mapping, so a test can point one host somewhere else (or at an
+    OSError to simulate "does not resolve").
+    """
+    from plugins import egress
+
+    answers: dict = {}
+
+    def resolve(host):
+        answer = answers.get(host, ["10.0.0.5"])
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(egress, "_default_resolver", resolve)
+    return answers
+
+
+@pytest.fixture
+def plugins_config(tmp_path, monkeypatch, fake_dns):
+    """Factory: enable plugins, write plugins.yaml and secrets, and load the registry.
+
+    Call it with a list of plugin entries (and optionally extra secret files, or raw
+    YAML text). The namespace is set to locol-ai so in-namespace http URLs are valid.
+    Returns the loaded RegistryState. The registry is reset afterwards, so no state
+    leaks into the next test.
+    """
+    import yaml
+
+    from plugins import registry
+
+    config_dir = tmp_path / "plugins-config"
+    secrets_dir = tmp_path / "plugins-secrets"
+    config_dir.mkdir()
+    secrets_dir.mkdir()
+    monkeypatch.setenv("LOCOL_PLUGINS_ENABLED", "true")
+    monkeypatch.setenv("LOCOL_PLUGINS_CONFIG_LOCATION", str(config_dir))
+    monkeypatch.setenv("LOCOL_PLUGINS_SECRETS_LOCATION", str(secrets_dir))
+    monkeypatch.setenv("LOCOL_POD_NAMESPACE", "locol-ai")
+    monkeypatch.setenv("LOCOL_WEB_URL", "https://app.example.com")
+    for var in ("LOCOL_PLUGINS_ALLOW_HTTP_HOSTS", "LOCOL_BIFROST_URL",
+                "LOCOL_CLUSTER_DOMAIN", "LOCOL_SELF_SERVICE_NAME"):
+        monkeypatch.delenv(var, raising=False)
+
+    def write(entries=None, secrets=None, raw=None):
+        default_secrets = {"example.signing": SIGNING_SECRET, "example.token": API_TOKEN}
+        for name, value in {**default_secrets, **(secrets or {})}.items():
+            (secrets_dir / name).write_text(value)
+        text = raw if raw is not None else yaml.safe_dump({"plugins": entries or []})
+        (config_dir / "plugins.yaml").write_text(text)
+        registry.reset()
+        return registry.load()
+
+    write.config_dir = config_dir
+    write.secrets_dir = secrets_dir
+    yield write
+    registry.reset()
+
+
+def example_plugin(**overrides):
+    """A valid plugins.yaml entry using the generic names core's docs use."""
+    entry = {
+        "name": "example-plugin",
+        "url": "http://example-plugin:8080/hook",
+        "contract": "^1.0",
+        "signing_secret_file": "example.signing",
+        "subscriptions": [
+            {"event": "user.registration.requested", "mode": "sync", "timeout_seconds": 2},
+        ],
+    }
+    entry.update(overrides)
+    return entry

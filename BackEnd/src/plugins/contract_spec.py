@@ -1,0 +1,264 @@
+"""Generates the published plugin contract in plugin-contract/ from the code.
+
+The contract a plugin builds against (schemas, OpenAPI, signed fixtures) is derived
+from the same pydantic models and functions core runs, never written by hand, so the
+two cannot drift: tests/test_plugin_contract_spec.py regenerates everything and fails
+if the checked-in files differ. To update them after a contract change:
+
+    uv run --project BackEnd python scripts/generate_plugin_contract.py
+
+and add a CHANGELOG.md entry (and bump PLUGIN_CONTRACT_VERSION) by hand.
+
+Output is deterministic: fixed timestamps, fixed delivery ids, sorted keys. The
+fixtures are signed with contract.TEST_ONLY_SIGNING_SECRET, which is public by design;
+registry.py refuses to run a plugin configured with it.
+
+Everything this module writes is published under Apache-2.0 (plugin-contract/LICENSE),
+so plugin repositories, which may be proprietary, can vendor it. It must therefore
+contain only the contract: message shapes, routes, sample bytes. Never core's code.
+"""
+
+import json
+from datetime import datetime, timezone
+from typing import Literal, Optional
+
+from pydantic import BaseModel, Field
+
+from plugins.contract import PLUGIN_CONTRACT_VERSION, TEST_ONLY_SIGNING_SECRET
+from plugins.events import (
+    CATALOGUE, HoldLifted, HoldRef, RegistrationRequested, UserRegistered,
+)
+from plugins.hooks import MAX_HOLDS_PER_PLUGIN, MAX_MESSAGES_PER_PLUGIN, MAX_REDEEM_TTL_HOURS
+from plugins.signing import sign
+
+SERVICE_API_PREFIX = "/api/plugin/v1"
+FIXTURE_TIME = int(datetime(2026, 10, 10, tzinfo=timezone.utc).timestamp())
+FIXTURE_ISO = datetime.fromtimestamp(FIXTURE_TIME, timezone.utc).isoformat()
+
+
+# ---- documentation-only models ----------------------------------------------
+# hooks.py parses decisions leniently by hand (unknown keys ignored, bad entries
+# dropped). These models are the published *shape*; test_plugin_contract_spec.py
+# checks that every accepted fixture parses and every rejected one does not.
+
+class Envelope(BaseModel):
+    """Every delivery's body. `data` is the event's payload (schemas/events/)."""
+    event: str
+    version: int
+    delivery_id: str = Field(description="UUID. Stable across retries of one delivery: deduplicate on it.")
+    occurred_at: str = Field(description="ISO-8601, UTC.")
+    data: dict
+
+
+class DecisionHold(BaseModel):
+    name: str = Field(description="Must be one of the plugin's owns_holds, or it is dropped.")
+    message: str = Field("", description="Plain text shown to the account owner. One line, max 300 chars.")
+    redeemable: bool = Field(False, description="true: core mints a single-use redeem link for this hold.")
+    redeem_ttl_hours: int = Field(48, ge=1, le=MAX_REDEEM_TTL_HOURS)
+
+
+class DecisionResponse(BaseModel):
+    """A sync subscriber's answer (HTTP 2xx, JSON). Unknown keys are ignored."""
+    decision: Literal["allow", "reject"]
+    messages: list[str] = Field(default_factory=list, max_length=MAX_MESSAGES_PER_PLUGIN,
+                                description="Plain text reasons, shown on reject.")
+    holds: list[DecisionHold] = Field(default_factory=list, max_length=MAX_HOLDS_PER_PLUGIN,
+                                      description="Only honoured with decision=allow.")
+
+
+# ---- schemas ----------------------------------------------------------------
+
+def _dump(obj) -> str:
+    return json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=True) + "\n"
+
+
+def _payload_schema(spec) -> dict:
+    schema = spec.payload.model_json_schema()
+    schema["title"] = f"{spec.name} v{spec.version} payload"
+    for name in sorted(spec.sensitive_fields):
+        # Present only for plugins that declare it in sensitive_fields, and only on
+        # sync calls. Absent (not empty) otherwise, so not "required" in the schema.
+        if name in schema.get("required", []):
+            schema["required"].remove(name)
+        schema["properties"][name]["description"] = (
+            f"Sensitive. Sent only to plugins whose plugins.yaml entry lists {name!r} in "
+            f"sensitive_fields, only on sync calls; absent otherwise. Never log or store it."
+        )
+    return schema
+
+
+def _schemas() -> dict:
+    files = {
+        "schemas/envelope.schema.json": Envelope.model_json_schema(),
+        "schemas/decision-response.schema.json": DecisionResponse.model_json_schema(),
+    }
+    for spec in CATALOGUE.values():
+        files[f"schemas/events/{spec.name}.v{spec.version}.schema.json"] = _payload_schema(spec)
+    return {path: _dump(schema) for path, schema in files.items()}
+
+
+# ---- OpenAPI ----------------------------------------------------------------
+
+def _refs(node, found: set) -> None:
+    if isinstance(node, dict):
+        ref = node.get("$ref")
+        if isinstance(ref, str) and ref.startswith("#/components/schemas/"):
+            found.add(ref.rsplit("/", 1)[1])
+        for value in node.values():
+            _refs(value, found)
+    elif isinstance(node, list):
+        for value in node:
+            _refs(value, found)
+
+
+def _openapi(full: dict) -> str:
+    paths = {p: ops for p, ops in full["paths"].items() if p.startswith(SERVICE_API_PREFIX)}
+    all_schemas = full.get("components", {}).get("schemas", {})
+    wanted, pending = set(), set()
+    _refs(paths, pending)
+    while pending:
+        name = pending.pop()
+        if name in wanted:
+            continue
+        wanted.add(name)
+        _refs(all_schemas.get(name, {}), pending)
+    return _dump({
+        "openapi": full.get("openapi", "3.1.0"),
+        "info": {
+            "title": "Locol Content AI plugin service API",
+            "version": PLUGIN_CONTRACT_VERSION,
+            "description": (
+                "Plugins call core back with `Authorization: Bearer <api token>`. Every "
+                "route is rate-limited per plugin (120/minute). Holds can only be acted "
+                "on by the plugin that owns them (403 otherwise)."
+            ),
+        },
+        "paths": paths,
+        "components": {
+            "schemas": {name: all_schemas[name] for name in sorted(wanted) if name in all_schemas},
+            "securitySchemes": {"pluginToken": {"type": "http", "scheme": "bearer"}},
+        },
+        "security": [{"pluginToken": []}],
+    })
+
+
+# ---- fixtures ---------------------------------------------------------------
+
+def _delivery(description: str, event: str, data: dict, *, delivery_id: str,
+              expect_signature_valid: bool = True, expect_contract_compatible: bool = True,
+              tamper_signature: bool = False, timestamp: int = FIXTURE_TIME,
+              contract_version: str = PLUGIN_CONTRACT_VERSION) -> str:
+    envelope = {
+        "event": event,
+        "version": CATALOGUE[event].version,
+        "delivery_id": delivery_id,
+        "occurred_at": FIXTURE_ISO,
+        "data": data,
+    }
+    body = json.dumps(envelope, separators=(",", ":"))
+    signature = sign(TEST_ONLY_SIGNING_SECRET.encode(), timestamp, body.encode())
+    if tamper_signature:
+        signature = signature[:-4] + ("0000" if not signature.endswith("0000") else "1111")
+    return _dump({
+        "description": description,
+        "signing_secret": TEST_ONLY_SIGNING_SECRET,
+        "verify_at": FIXTURE_TIME + 30,
+        "headers": {
+            "Content-Type": "application/json",
+            "X-Locol-Event": event,
+            "X-Locol-Delivery": delivery_id,
+            "X-Locol-Timestamp": str(timestamp),
+            "X-Locol-Signature": signature,
+            "X-Locol-Contract-Version": contract_version,
+        },
+        "body": body,
+        "expect": {
+            "signature_valid": expect_signature_valid,
+            "contract_compatible": expect_contract_compatible,
+        },
+    })
+
+
+def _fixture_payloads() -> dict:
+    """One example payload per event, as a recipient would receive it."""
+    requested = RegistrationRequested(username="example-user", email="user@example.com",
+                                      password="correct horse battery staple")
+    registered = UserRegistered(
+        user_id="0192f000-0000-7000-8000-000000000001", username="example-user",
+        email="user@example.com", holds=[HoldRef(name="example_hold", owner="example-plugin")],
+        redeem_links={"example_hold": "https://app.example.com/?redeem=EXAMPLE-TOKEN-NOT-REAL"},
+    )
+    lifted = HoldLifted(
+        user_id="0192f000-0000-7000-8000-000000000001", username="example-user",
+        email="user@example.com", hold="example_hold", lifted_by="redemption", remaining_holds=[],
+    )
+    requested_data = requested.model_dump(mode="json")
+    requested_data["password"] = requested.password.get_secret_value()
+    return {
+        "user.registration.requested": requested_data,
+        "user.registered": registered.model_dump(mode="json"),
+        "user.hold.lifted": lifted.model_dump(mode="json"),
+    }
+
+
+def _fixtures() -> dict:
+    files = {}
+    payloads = _fixture_payloads()
+    for index, event in enumerate(CATALOGUE, start=1):
+        delivery_id = f"00000000-0000-4000-8000-{index:012d}"
+        files[f"fixtures/deliveries/{event}.valid.json"] = _delivery(
+            f"A valid {event} delivery"
+            + (" to a plugin that opted in to the password" if CATALOGUE[event].sensitive_fields else ""),
+            event, payloads[event], delivery_id=delivery_id)
+
+    event, data = "user.registered", payloads["user.registered"]
+    files["fixtures/deliveries/bad-signature.json"] = _delivery(
+        "Signature does not match the body: reject with 401.",
+        event, data, delivery_id="00000000-0000-4000-8000-000000000101",
+        expect_signature_valid=False, tamper_signature=True)
+    files["fixtures/deliveries/stale-timestamp.json"] = _delivery(
+        "Correctly signed, but the timestamp is 10 minutes before verify_at: reject as a replay.",
+        event, data, delivery_id="00000000-0000-4000-8000-000000000102",
+        expect_signature_valid=False, timestamp=FIXTURE_TIME + 30 - 600)
+    files["fixtures/deliveries/wrong-contract-version.json"] = _delivery(
+        "Correctly signed, but from a core whose contract major version this plugin does "
+        "not support: the signature verifies, the version check should fail.",
+        event, data, delivery_id="00000000-0000-4000-8000-000000000103",
+        expect_contract_compatible=False, contract_version="2.0.0")
+
+    accepted = {
+        "allow": {"decision": "allow"},
+        "reject-with-messages": {"decision": "reject",
+                                 "messages": ["Password must be at least 12 characters"]},
+        "allow-with-hold": {"decision": "allow", "holds": [
+            {"name": "example_hold", "message": "Check your inbox to verify your email."}]},
+        "allow-with-redeemable-hold": {"decision": "allow", "holds": [
+            {"name": "example_hold", "message": "Check your inbox to verify your email.",
+             "redeemable": True, "redeem_ttl_hours": 48}]},
+        "unknown-keys-ignored": {"decision": "allow", "score": 0.93, "debug": {"x": 1}},
+    }
+    rejected = {
+        "missing-decision": {"messages": ["no decision key"]},
+        "unknown-decision": {"decision": "maybe"},
+        "not-an-object": ["allow"],
+        "decision-wrong-type": {"decision": True},
+    }
+    for name, body in accepted.items():
+        files[f"fixtures/decisions/accepted/{name}.json"] = _dump(body)
+    for name, body in rejected.items():
+        files[f"fixtures/decisions/rejected/{name}.json"] = _dump(body)
+    return files
+
+
+def build_files(openapi: dict) -> dict:
+    """Every generated file under plugin-contract/, as {relative path: text}.
+
+    `openapi` is core's full OpenAPI document (main.app.openapi()); only the plugin
+    service API's routes are published.
+    """
+    return {
+        "VERSION": PLUGIN_CONTRACT_VERSION + "\n",
+        **_schemas(),
+        "openapi.json": _openapi(openapi),
+        **_fixtures(),
+    }
