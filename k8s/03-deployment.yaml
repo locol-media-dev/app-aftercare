@@ -201,6 +201,75 @@ spec:
               name: locol-ai-secrets
               key: LOCOL_BIFROST_ADMIN_TOKEN
               optional: true
+        # Core's own namespace, from the downward API. The plugin egress rules allow
+        # plain http only to Services in this namespace (docs/plugins.md). Harmless
+        # with plugins off; never hardcoded, so the manifests work in any namespace.
+        - name: LOCOL_POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        # ---- Plugins (off by default; see docs/deploy-k8s.md "Enabling plugins") ----
+        # Uncomment with the matching keys in 01-configmap.yaml and the volumes below.
+        # - name: LOCOL_PLUGINS_ENABLED
+        #   valueFrom:
+        #     configMapKeyRef:
+        #       name: locol-ai-config
+        #       key: LOCOL_PLUGINS_ENABLED
+        #       optional: true
+        # - name: LOCOL_PLUGINS_CONFIG_LOCATION
+        #   valueFrom:
+        #     configMapKeyRef:
+        #       name: locol-ai-config
+        #       key: LOCOL_PLUGINS_CONFIG_LOCATION
+        #       optional: true
+        # - name: LOCOL_PLUGINS_SECRETS_LOCATION
+        #   valueFrom:
+        #     configMapKeyRef:
+        #       name: locol-ai-config
+        #       key: LOCOL_PLUGINS_SECRETS_LOCATION
+        #       optional: true
+        # - name: LOCOL_WEB_URL
+        #   valueFrom:
+        #     configMapKeyRef:
+        #       name: locol-ai-config
+        #       key: LOCOL_WEB_URL
+        #       optional: true
+        # - name: LOCOL_PLUGINS_SYNC_BUDGET_SECONDS
+        #   valueFrom:
+        #     configMapKeyRef:
+        #       name: locol-ai-config
+        #       key: LOCOL_PLUGINS_SYNC_BUDGET_SECONDS
+        #       optional: true
+        # - name: LOCOL_PLUGINS_MAX_ATTEMPTS
+        #   valueFrom:
+        #     configMapKeyRef:
+        #       name: locol-ai-config
+        #       key: LOCOL_PLUGINS_MAX_ATTEMPTS
+        #       optional: true
+        # - name: LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS
+        #   valueFrom:
+        #     configMapKeyRef:
+        #       name: locol-ai-config
+        #       key: LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS
+        #       optional: true
+        # - name: LOCOL_PLUGINS_ALLOW_HTTP_HOSTS
+        #   valueFrom:
+        #     configMapKeyRef:
+        #       name: locol-ai-config
+        #       key: LOCOL_PLUGINS_ALLOW_HTTP_HOSTS
+        #       optional: true
+        # - name: LOCOL_CLUSTER_DOMAIN
+        #   valueFrom:
+        #     configMapKeyRef:
+        #       name: locol-ai-config
+        #       key: LOCOL_CLUSTER_DOMAIN
+        #       optional: true
+        # - name: LOCOL_SELF_SERVICE_NAME
+        #   valueFrom:
+        #     configMapKeyRef:
+        #       name: locol-ai-config
+        #       key: LOCOL_SELF_SERVICE_NAME
+        #       optional: true
         volumeMounts:
         - name: db-storage
           mountPath: /app/BackEnd/db
@@ -219,6 +288,13 @@ spec:
         - name: db-key
           mountPath: /db-key
           readOnly: true
+        # ---- Plugins: plugins.yaml and the per-plugin secret files ----
+        # - name: plugins-config
+        #   mountPath: /plugins-config
+        #   readOnly: true
+        # - name: plugins-secrets
+        #   mountPath: /plugins-secrets
+        #   readOnly: true
       volumes:
       - name: db-storage
         persistentVolumeClaim:
@@ -244,3 +320,15 @@ spec:
       - name: db-key
         secret:
           secretName: locol-ai-db-key
+      # ---- Plugins ----
+      # Deliberately NOT optional once uncommented, like question-sets-config: with
+      # plugins enabled, a missing ConfigMap or Secret should hold the pod with a clear
+      # event rather than start with no plugins (registration would then be refused).
+      # Both hold operator-private content and are created imperatively, never
+      # committed here (docs/deploy-k8s.md "Enabling plugins").
+      # - name: plugins-config
+      #   configMap:
+      #     name: locol-ai-plugins-config
+      # - name: plugins-secrets
+      #   secret:
+      #     secretName: locol-ai-plugin-secrets

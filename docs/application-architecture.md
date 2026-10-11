@@ -304,7 +304,7 @@ whole property depends on:
 | Checkpoint | Where | What it guarantees |
 |---|---|---|
 | Token verification | `get_current_user_from_token` → [`jwt_auth.py`](../BackEnd/src/jwt_auth.py) | The caller is who the token says |
-| User context | [`ensure_user_context`](../BackEnd/src/main.py#L116-L125) | Every subsequent query opens *that user's* file, and the request fails rather than guessing |
+| User context | [`ensure_user_context`](../BackEnd/src/main.py#L158-L173) | Every subsequent query opens *that user's* file, and the request fails rather than guessing |
 | Path derivation | [`get_user_db_path`](../BackEnd/src/db_manager.py#L15-L36) | A user id can never escape `db/users/` |
 | Spend ceiling | Bifrost virtual key | A leaked token cannot cost more than the key's budget |
 
@@ -319,7 +319,7 @@ Everything the application persists sits under one mount point, on one volume.
 
 | What | Path | Contents |
 |---|---|---|
-| Shared accounts database | `db/persistent_data.sqlite` | Usernames, emails, bcrypt hashes |
+| Shared accounts database | `db/persistent_data.sqlite` | Usernames, emails, bcrypt hashes. With plugins enabled also: account holds, redeem-token hashes, and the plugin outbox (envelopes Fernet-encrypted) — see [plugins.md](./plugins.md). Created by [`shared_db.py`](../BackEnd/src/shared_db.py) at startup |
 | Per-user databases | `db/users/<user_id>.sqlite` | Projects, ideas, surveys, generated content, voices, history, and that user's channels / LLMs / prompt templates — LLM API keys Fernet-encrypted |
 | Bifrost state | `/app/data` on its own PVC | Provider configuration, request logs, optional semantic cache |
 
@@ -388,6 +388,10 @@ things most likely to be broken by an otherwise reasonable edit.
 | The JWT key set | All **four** PEMs in `locol-ai-jwt-keys` | A secret predating the encrypted-token change has only two. The pod starts — nothing validates the contents — and then 500s on every authenticated request. |
 | The feature flag pair | `LOCOL_FIND_YOUR_VOICE_ENABLED` on both Web and BackEnd | The form is offered and then answered with "unavailable". |
 | Supervisord's port vars | `ENV` in the Dockerfile ↔ `%(ENV_...)s` in [`supervisord.conf`](../supervisord.conf) | supervisord refuses to start if one resolves to nothing. Override them; never clear them. |
+| The plugin sync budget | `LOCOL_PLUGINS_SYNC_BUDGET_SECONDS` (5, max 9) + core's own registration work **<** Web's register timeout (10s, `Web/src/main.py`) | Web gives up first and shows a generic failure for a registration that may still complete. |
+| Plugin hold names | `owns_holds` in the operator's `plugins.yaml` ↔ the hold names each plugin returns | Holds a plugin doesn't own are dropped (logged): sign-ups go through unheld. |
+| The public Web origin | `LOCOL_WEB_URL` ↔ the ingress host | Redeem links in emails point nowhere. |
+| The published contract | [`plugin-contract/`](../plugin-contract/) ↔ the code that generates it (`scripts/generate_plugin_contract.py`) | `test_plugin_contract_spec.py` fails; plugin authors would build against a stale spec. |
 
 ## 9. Build and release
 
@@ -462,6 +466,9 @@ Three consequences fall out of that, and they are easy to mistake for bugs:
   one exists.
 - **Streamlit session state is per-replica** for the same reason. Any future
   multi-replica deployment needs sticky sessions or an external session store.
+- **The plugin outbox loop runs in this one process** ([plugins.md §7](./plugins.md#7-async-delivery)).
+  Rows are claimed with a guard so a second process would not double-send, but the
+  crash recovery that resets in-flight rows at startup would be wrong with two pods.
 - **A rollout logs nobody out.** Tokens are self-contained and verified against a
   mounted key, not against server-side state — which is also why the only way to revoke
   one is to rotate the keypair and log everyone out
@@ -487,6 +494,8 @@ signup can hang if the gateway is unreachable.
 | Provider upstream | Model calls fail with a provider error; retried with backoff on 429 |
 | BackEnd process | supervisord restarts it; Web shows connection errors meanwhile |
 | The PVC | Total data loss. Restore from a snapshot. |
+| A plugin (cloud only) | Sync: its `on_failure` decides — `deny` refuses registrations ("temporarily unavailable"), `allow` lets them through unchecked. Async: deliveries queue and retry. Login and everything else work |
+| `plugins.yaml` invalid | Registration refused until fixed; login and everything else work |
 | A key secret | JWT keys: everyone is logged out. DB key: every stored provider key becomes undecryptable — this one is not disposable. |
 
 ## 12. Testing surface
@@ -540,6 +549,8 @@ elsewhere in this document.
 | Web → API client | [`Web/src/locol-lib/apiClient.py`](../Web/src/locol-lib/apiClient.py) |
 | Bifrost provisioning | [`BackEnd/src/bifrost_manager.py`](../BackEnd/src/bifrost_manager.py) |
 | Seed configuration | [`BackEnd/config/default/`](../BackEnd/config/default/) |
+| Plugin architecture | [`BackEnd/src/plugins/`](../BackEnd/src/plugins/), [`BackEnd/src/holds.py`](../BackEnd/src/holds.py) |
+| Published plugin contract (Apache-2.0) | [`plugin-contract/`](../plugin-contract/), [`examples/plugins/echo/`](../examples/plugins/echo/) |
 | Survey content | [`Web/question-sets/`](../Web/question-sets/) |
 | Content Editor source / build | [`FrontEnd/`](../FrontEnd) → [`BackEnd/www/`](../BackEnd/www) |
 | Image and process supervision | [`Dockerfile`](../Dockerfile), [`supervisord.conf`](../supervisord.conf) |
@@ -558,3 +569,4 @@ elsewhere in this document.
 | [password-hashing.md](./password-hashing.md) | Identity |
 | [llm-keys.md](./llm-keys.md) | Provider credentials, virtual keys, budgets |
 | [content-editor-flow.md](./content-editor-flow.md) | The editor's wire protocol |
+| [plugins.md](./plugins.md) | Webhook plugins: config, events, holds, redeem links, the service API |

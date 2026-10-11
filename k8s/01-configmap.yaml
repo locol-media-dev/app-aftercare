@@ -103,3 +103,30 @@ data:
   # that widening it is a real security decision - docs/security-management.md
   # section 7 explains what an empty allowlist is currently holding up.
   # LOCOL_CORS_ALLOW_ORIGINS: ""
+
+  # ---- Plugins (off by default) ------------------------------------------------
+  # Operator-configured webhook plugins: see docs/plugins.md and docs/deploy-k8s.md
+  # "Enabling plugins". All of these are read by BackEnd only, and 03-deployment.yaml
+  # reads them as optional. Enabling plugins also needs the plugin ConfigMap and
+  # Secret volumes uncommented there.
+  #
+  # LOCOL_PLUGINS_ENABLED: "true"
+  # Where plugins.yaml and the plugin secret files are mounted (03-deployment.yaml).
+  # LOCOL_PLUGINS_CONFIG_LOCATION: "/plugins-config"
+  # LOCOL_PLUGINS_SECRETS_LOCATION: "/plugins-secrets"
+  # Web's public address, used in redeem links. Required when plugins are enabled:
+  # registration is refused until it is set. Must match the ingress host.
+  # LOCOL_WEB_URL: "https://<YOUR_HOST>"
+  # Overall budget for synchronous plugin calls during registration. Must stay
+  # below Web's 10s register timeout together with core's own work (max 9).
+  # LOCOL_PLUGINS_SYNC_BUDGET_SECONDS: "5"
+  # Async delivery attempts before a row is dead, and how long finished rows
+  # (which hold emails) are kept.
+  # LOCOL_PLUGINS_MAX_ATTEMPTS: "8"
+  # LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS: "30"
+  # Plain http is allowed to Services in this namespace without a flag. Other hosts
+  # need https, or listing here (comma-separated) - e.g. a plugin in another namespace.
+  # LOCOL_PLUGINS_ALLOW_HTTP_HOSTS: ""
+  # Only if your cluster domain or core's Service name differ from the defaults.
+  # LOCOL_CLUSTER_DOMAIN: "cluster.local"
+  # LOCOL_SELF_SERVICE_NAME: "locol-ai-service"

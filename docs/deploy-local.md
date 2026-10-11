@@ -372,6 +372,7 @@ set any of them:
 | `SERPER_API_KEY` | *(unset)* | Only used by that analyzer, and only when it is enabled. |
 | `LOCOL_BIFROST_ENABLED` | *(unset — off)* | Routing through the Bifrost LLM gateway, which local runs don't use. Left off, every LLM call goes straight to the provider using the key seeded from `BackEnd/config/default/llms/llm.yaml`. It's on in K8s. |
 | `DEBUG` | *(unset)* | Set `true` for verbose LLM/request logging. |
+| `LOCOL_PLUGINS_ENABLED` | *(unset — off)* | Webhook plugins ([plugins.md](./plugins.md)). Local runs normally leave it off. To try it, the [echo plugin's README](../examples/plugins/echo/README.md) lists the other variables to set (`LOCOL_PLUGINS_CONFIG_LOCATION`, `LOCOL_PLUGINS_SECRETS_LOCATION`, `LOCOL_WEB_URL`, `LOCOL_PLUGINS_ALLOW_HTTP_HOSTS`). |
 
 See [BackEnd/README.md](../BackEnd/README.md#configuration) for the full reference.
 

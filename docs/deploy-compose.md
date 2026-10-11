@@ -21,6 +21,10 @@ One container, three processes under supervisord, exactly as in
 | BackEnd (FastAPI) — API, Content Editor at `/www`, docs at `/docs` | 8000 | yes → `http://localhost:8000` |
 | sqlite-web — database admin UI | 8080 | **no** — see [§7](#7-why-sqlite-web-is-not-published) |
 
+**Plugins are not supported in this deployment yet.** The webhook plugin architecture
+([plugins.md](./plugins.md)) is used by the hosted (Kubernetes) edition only. Compose
+leaves `LOCOL_PLUGINS_ENABLED` unset, so none of it runs.
+
 Both published ports are needed. The Content Editor runs in your browser and calls the
 BackEnd directly, so `:8000` is not an internal detail — see
 [content-editor-flow.md](./content-editor-flow.md).

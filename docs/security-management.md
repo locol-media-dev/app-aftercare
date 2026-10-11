@@ -130,7 +130,7 @@ and an attack string doesn't.
 in a `ContextVar` ([db_manager.py:9](../BackEnd/src/db_manager.py#L9)) — a variable scoped
 to one request, so concurrent requests can't see each other's. The only place in the
 application that writes it is
-[`ensure_user_context`](../BackEnd/src/main.py#L116-L125):
+[`ensure_user_context`](../BackEnd/src/main.py#L158-L173):
 
 ```python
 async def ensure_user_context(user_id: str = Depends(get_current_user_from_token)):
@@ -151,8 +151,8 @@ set, so an unauthenticated code path can't silently land on a shared file.
 
 **47 of the 49 routes** in [`BackEnd/src/main.py`](../BackEnd/src/main.py) declare
 `Depends(ensure_user_context)`. The only two that don't are
-[`/api/register-user`](../BackEnd/src/main.py#L414-L418) and
-[`/api/login-user`](../BackEnd/src/main.py#L420-L428) — which is how you get a token in
+[`/api/register-user`](../BackEnd/src/main.py#L462-L466) and
+[`/api/login-user`](../BackEnd/src/main.py#L468-L476) — which is how you get a token in
 the first place. Both are rate-limited (5/hour, 10/minute) because anyone can reach them.
 
 A third, `/api/current-user`, used to sit unauthenticated alongside them; it has been
@@ -169,11 +169,29 @@ which converts the warning below from a convention into a check.
 > query can leak across users by forgetting a `WHERE` clause.
 
 Some history is preserved in the source as a comment at
-[main.py:430-441](../BackEnd/src/main.py#L430-L441): three administrative endpoints —
+[main.py:510-521](../BackEnd/src/main.py#L510-L521): three administrative endpoints —
 including one that could set the current user to anyone — were removed for being
 unauthenticated. `recreate_users_table()` was deleted outright, because dropping the
 users table reissues every id and orphans every `db/users/<user_id>.sqlite` file named
 after the old ones.
+
+**A second kind of principal: plugins (cloud only, off by default).** The plugin service
+API under `/api/plugin/v1` authenticates a *plugin*, not a user, with a bearer token
+read from a mounted file and compared in constant time
+([plugins/service_api.py](../BackEnd/src/plugins/service_api.py)). It never yields a user
+identity and touches only the shared `users` and `account_holds` tables, never a per-user
+file. A plugin may act only on holds it owns. `tests/test_route_auth.py` now asserts
+every `/api/` route carries exactly one of `ensure_user_context` or
+`ensure_plugin_client` (or is deliberately public), and that plugin auth appears nowhere
+outside `/api/plugin/`.
+
+**Account holds** gate access without touching `is_active`
+([holds.py](../BackEnd/src/holds.py)): a held account cannot log in, and a token minted
+before a hold is refused (`403 account_on_hold`) by the same `ensure_user_context`
+dependency, so holds are a partial, per-account revocation that no route can forget.
+Hold messages appear only after a correct password, so login's non-enumeration
+property is unchanged. The one new public route, `POST /api/holds/redeem`, is
+rate-limited and answers every failure identically ([plugins.md §8](./plugins.md#8-holds-and-redeem-links)).
 
 ## 5. Handling text we didn't write
 
@@ -239,7 +257,7 @@ therefore spend real money; two are the unauthenticated auth endpoints.
 
 The interesting design choice is *what the limit counts against*. For the spending
 endpoints it's the authenticated user, not the IP address
-([`_user_rate_limit_key()`](../BackEnd/src/main.py#L81-L88)) — the comment explains that
+([`_user_rate_limit_key()`](../BackEnd/src/main.py#L123-L130)) — the comment explains that
 colleagues behind one office NAT would otherwise eat each other's budget. The full
 reasoning is in [jwt.md §8](./jwt.md#8-a-second-job--fair-rate-limiting) and isn't
 repeated here.
@@ -259,8 +277,8 @@ deliberate slowness.
 
 **No cross-origin browser access by default.** `LOCOL_CORS_ALLOW_ORIGINS` is empty unless
 an operator sets it, which makes the CORS middleware effectively inert
-([main.py:59-70](../BackEnd/src/main.py#L59-L70)). The rationale at
-[:54-58](../BackEnd/src/main.py#L54-L58) is worth knowing: nothing needs it, because the
+([main.py:101-112](../BackEnd/src/main.py#L101-L112)). The rationale at
+[:96-100](../BackEnd/src/main.py#L96-L100) is worth knowing: nothing needs it, because the
 Content Editor is served from `/www` by the same app, and `Web` talks to the API
 server-side with `requests`, where CORS never applies.
 
@@ -280,7 +298,9 @@ deployment property, which is why both [jwt.md](./jwt.md) and
 only protected in transit if the deployment is doing its job.
 
 **Nothing is exposed that needn't be.** Both Services are `ClusterIP`; the only way in
-from outside is the Ingress, which routes just three paths. Bifrost has no Ingress at
+from outside is the Ingress, which routes just three paths — and sends a fourth,
+`/api/plugin`, to a Service with no endpoints, so the in-cluster plugin service API
+is not on the public edge even though it also requires a token. Bifrost has no Ingress at
 all — reaching its admin UI requires `kubectl port-forward`.
 
 **There is no CSRF token anywhere, and the design doesn't currently need one.** Worth
@@ -289,6 +309,13 @@ bearer *header*, not an ambient cookie, so a cross-site form post carries no cre
 no origins are allowed by CORS; and the editor's cookie is `SameSite=Strict` and is only
 ever read by JavaScript to build that header. Each of those three is load-bearing — change
 one and CSRF becomes a live question.
+
+**Outbound calls to plugins** (cloud only, off by default) are new egress, and they go
+through one client with fixed rules ([plugins.md §10](./plugins.md#10-network-rules)):
+plain http only to Services in core's own namespace, https elsewhere; Bifrost, core's
+own Service, loopback, link-local and metadata addresses always refused; redirects never
+followed; proxies ignored; short timeouts and a response size cap; signed bodies; no
+bodies or signatures in logs. URLs come from the operator's config, never from users.
 
 ## 8. The deployment
 
@@ -375,14 +402,14 @@ equivalent. All four severities are enabled by default, and the report is writte
 
 | Concern | Location |
 |---|---|
-| Setting the user context | [`ensure_user_context`](../BackEnd/src/main.py#L116-L125) — main.py:116-125 |
+| Setting the user context | [`ensure_user_context`](../BackEnd/src/main.py#L158-L173) — main.py:158-173 |
 | Deriving a user's database path | [`get_user_db_path`](../BackEnd/src/db_manager.py#L15-L36) — db_manager.py:15-36 |
 | Refusing to guess a database | [`get_current_user_db_path`](../BackEnd/src/db_manager.py#L46-L51) — db_manager.py:46-51 |
 | SQL identifier allowlist | [`quote_identifier`](../BackEnd/src/sql_identifiers.py#L23-L31) — sql_identifiers.py:23-31 |
 | Path containment | [`resolve_within`](../BackEnd/src/safe_paths.py#L12-L25) — safe_paths.py:12-25 |
 | HTML sanitising | [htmlSanitize.py](../Web/src/locol-lib/htmlSanitize.py) |
-| Rate-limit keys | [`_rate_limit_key`](../BackEnd/src/main.py#L72-L79) / [`_user_rate_limit_key`](../BackEnd/src/main.py#L81-L88) |
-| CORS configuration | [main.py:59-70](../BackEnd/src/main.py#L59-L70), wired in at [k8s/01-configmap.yaml:92-103](../k8s/01-configmap.yaml#L92-L103) / [03-deployment.yaml:134-146](../k8s/03-deployment.yaml#L134-L146) |
+| Rate-limit keys | [`_rate_limit_key`](../BackEnd/src/main.py#L114-L121) / [`_user_rate_limit_key`](../BackEnd/src/main.py#L123-L130) |
+| CORS configuration | [main.py:101-112](../BackEnd/src/main.py#L101-L112), wired in at [k8s/01-configmap.yaml:92-103](../k8s/01-configmap.yaml#L92-L103) / [03-deployment.yaml:134-146](../k8s/03-deployment.yaml#L134-L146) |
 | TLS and routing | [k8s/05-ingress.yaml](../k8s/05-ingress.yaml) |
 | Secret mounts | [k8s/03-deployment.yaml:200-233](../k8s/03-deployment.yaml#L200-L233) |
 | Static analysis config | [bearer.yml](../bearer.yml), [bearer.ignore](../bearer.ignore) |
@@ -416,6 +443,7 @@ not copy them — a second copy only drifts out of date. Read them there:
 | Session tokens | [jwt.md §11](./jwt.md#11-what-this-protects-against--and-what-it-doesnt) |
 | Stored credentials and spend | [llm-keys.md §14](./llm-keys.md#14-what-this-protects-against--and-what-it-doesnt) |
 | The browser editor | [content-editor-flow.md §Findings](./content-editor-flow.md#findings) |
+| Plugins: emails (and opted-in passwords) leave core, same-namespace http is not confidential, DNS checked at startup only, redeem tokens in access logs, single-replica outbox | [plugins.md §14](./plugins.md#14-what-this-protects-against--and-what-it-doesnt) |
 
 ### Gaps with no other home
 
@@ -433,7 +461,10 @@ written down rather than forgotten.
 > [deploy-k8s.md §11](./deploy-k8s.md#11-production-and-security-notes) says never to
 > expose it. But nothing stops a Service or a manifest override from publishing it, and
 > with **no NetworkPolicy anywhere in the repo**, anything already inside the cluster
-> network can reach it.
+> network can reach it. The same missing NetworkPolicy is why plugin traffic over
+> same-namespace http, which can carry emails and opted-in passwords, is not
+> confidential against anything able to observe pod traffic
+> ([plugins.md §14](./plugins.md#14-what-this-protects-against--and-what-it-doesnt)).
 >
 > It does *not* run as root — see [§8](#8-the-deployment) — so what it can reach is the
 > database files, which is quite enough.
@@ -447,7 +478,7 @@ written down rather than forgotten.
 > `runAsNonRoot`, no privilege escalation, all capabilities dropped. Accepted residual risk.
 >
 > **The production command runs uvicorn with the reloader on.**
-> [main.py:454](../BackEnd/src/main.py#L454) passes `reload=True`, and that is the exact
+> [main.py:534](../BackEnd/src/main.py#L534) passes `reload=True`, and that is the exact
 > line supervisord runs in the container. The reloader is a development tool: it watches
 > the filesystem and runs an extra supervising process.
 >
@@ -458,13 +489,13 @@ written down rather than forgotten.
 >
 > **No security response headers.** No CSP, HSTS, `X-Content-Type-Options`,
 > `X-Frame-Options` or `Referrer-Policy` is set anywhere
-> ([main.py:52](../BackEnd/src/main.py#L52)). The missing CSP matters most, because it is
+> ([main.py:94](../BackEnd/src/main.py#L94)). The missing CSP matters most, because it is
 > what would blunt an XSS that reached the Content Editor, whose session cookie is
 > necessarily script-readable
 > ([content-editor-flow.md §1](./content-editor-flow.md#1-the-session-cookie-is-script-readable)).
 >
 > **The API documentation is public.** `FastAPI()` is constructed with defaults
-> ([main.py:52](../BackEnd/src/main.py#L52)), so `/docs`, `/redoc` and `/openapi.json` are
+> ([main.py:94](../BackEnd/src/main.py#L94)), so `/docs`, `/redoc` and `/openapi.json` are
 > served unauthenticated and enumerate all fifty routes with their schemas.
 >
 > **Prompt and response text is printed to standard output on every call.**
@@ -473,12 +504,11 @@ written down rather than forgotten.
 > `DEBUG` — it happens regardless — so user content reaches the container logs, which have
 > no rotation, no redaction and no stated retention.
 >
-> **The two unauthenticated auth endpoints return raw exception text.**
-> [user_management.py:109](../BackEnd/src/user_management.py#L109) and
-> [:176](../BackEnd/src/user_management.py#L176) put `str(e)` in the response body, so a
-> database error could surface schema or path detail to an unauthenticated caller. Note
-> this is separate from the login flow's message handling, which correctly returns an
-> identical message for unknown-user and wrong-password.
+> *Closed:* the two unauthenticated auth endpoints used to return raw exception text
+> (`str(e)`) in the response body. `register_user()` and `login_user()` in
+> [user_management.py](../BackEnd/src/user_management.py) now log the traceback with a
+> short reference and return only that reference in `error`; Web shows it as
+> "(ref: …)" and never displays a response body.
 >
 > **Almost nothing bounds request size.** The only length constraint on any field in the
 > application is `max_length=25` on a batch's selected ideas

@@ -1,0 +1,478 @@
+# Plugins
+
+How Locol Content AI calls out to operator-configured plugins, and how they call back.
+Written for two readers: the **operator** who deploys plugins, and the **plugin author**
+who builds one, possibly in a separate, proprietary repository.
+
+The published, Apache-2.0 contract a plugin builds against (schemas, OpenAPI, signed
+fixtures, reference verifier) is in [`plugin-contract/`](../plugin-contract/). The
+smallest working plugin is [`examples/plugins/echo/`](../examples/plugins/echo/).
+
+> **Plugins are off unless `LOCOL_PLUGINS_ENABLED=true`.** The Compose (personal)
+> install ships without it and behaves exactly as if this document did not exist.
+> Today only the cloud deployment uses plugins.
+
+---
+
+## Table of contents
+
+1. [The short version](#1-the-short-version)
+2. [The model](#2-the-model)
+3. [Configuring plugins](#3-configuring-plugins)
+4. [Events and the envelope](#4-events-and-the-envelope)
+5. [Verifying a delivery](#5-verifying-a-delivery)
+6. [Sync decisions](#6-sync-decisions)
+7. [Async delivery](#7-async-delivery)
+8. [Holds and redeem links](#8-holds-and-redeem-links)
+9. [The plugin service API](#9-the-plugin-service-api)
+10. [Network rules](#10-network-rules)
+11. [Versioning and the licence boundary](#11-versioning-and-the-licence-boundary)
+12. [Operating plugins](#12-operating-plugins)
+13. [Where the code lives](#13-where-the-code-lives)
+14. [What this protects against — and what it doesn't](#14-what-this-protects-against--and-what-it-doesnt)
+
+---
+
+## 1. The short version
+
+A plugin is a **separate HTTP service**. Core never loads plugin code: BackEnd can
+reach every user's database file, so third-party code inside it would undo per-user
+tenancy.
+
+Core talks to plugins at named points in its lifecycle:
+
+- **Sync decision hooks.** Before an action completes, core asks every subscribed
+  plugin at once and obeys the answers. A plugin can **allow** the action, **reject**
+  it with reasons, or allow it and place a **hold** on the account.
+- **Async events.** After an action, core records the event durably and delivers it,
+  at least once, even if the plugin was down.
+
+Plugins call core back through a small, token-authenticated **service API** to list
+held users, lift or place holds they own, and mint fresh redeem links.
+
+Every delivery is HMAC-signed. Plugins are declared by the operator in one file, with
+no UI and no per-user URLs. Nothing in core knows what a "waitlist" or "email
+verification" is. It knows events, decisions, holds, redeem links and plugin clients.
+Those three use cases are plugins:
+
+| Use case | Sync answer to `user.registration.requested` | Afterwards |
+|---|---|---|
+| Password strength | `reject` + reasons, or `allow` | — |
+| Email verification | `allow` + a *redeemable* hold | Receives `user.registered` with the redeem link, emails it |
+| Waitlist | `allow` + a hold, or plain `allow` while there's room | Lifts holds through the service API, emails on `user.hold.lifted` |
+
+## 2. The model
+
+```
+ Web register form ──▶ register_user()
+                         1. built-in checks (fields, email syntax, username free)
+                         2. SYNC user.registration.requested ──▶ plugins (concurrently)
+                         3. one transaction: user + holds + redeem tokens + outbox rows
+                         4. per-user database; Bifrost key only if no holds
+ outbox loop ──────────▶ ASYNC user.registered ──────────────▶ plugins (retried)
+ Web login ────────────▶ right password + holds → "not yet" + each hold's message
+ Web /?redeem=… ───────▶ POST /api/holds/redeem → lift one hold → ASYNC user.hold.lifted
+ plugin ───────────────▶ /api/plugin/v1/… (plugin token): list / place / lift / resend
+```
+
+- **Event:** a named point in core's lifecycle, with a versioned payload.
+- **Decision:** a sync subscriber's answer.
+- **Hold:** a named condition that keeps an existing account out until it's lifted. It
+  is owned by one plugin, and an account can have several. `users.is_active` is
+  untouched: it stays the hard on/off switch.
+- **Redeem link:** a single-use URL, minted by core, that lifts one hold.
+- **Plugin client:** a plugin calling the service API with its own token. It never has
+  a user identity.
+
+## 3. Configuring plugins
+
+The operator declares every plugin in `plugins.yaml`, inside
+`LOCOL_PLUGINS_CONFIG_LOCATION`. Secrets go in separate files under
+`LOCOL_PLUGINS_SECRETS_LOCATION`. In k8s these are a ConfigMap and a Secret, both
+mounted read-only ([deploy-k8s.md](./deploy-k8s.md), "Enabling plugins"). The file is
+read once at startup, so changing it needs a rollout.
+
+```yaml
+plugins:
+  - name: example-plugin                      # ^[a-z0-9-]+$, unique
+    url: http://example-plugin:8080/hook      # see §10
+    contract: "^1.0"                          # contract range it was built against (§11)
+    signing_secret_file: example-plugin.signing   # outbound HMAC secret, ≥ 32 chars
+    api_token_file: example-plugin.token          # optional: service API token, ≥ 32 chars
+    owns_holds: [example_hold]                # holds it may place, lift, resend
+    sensitive_fields: [password]              # optional; sync-only plugins only
+    subscriptions:
+      - { event: user.registration.requested, mode: sync, timeout_seconds: 2, on_failure: deny }
+```
+
+| Key | Rules |
+|---|---|
+| `subscriptions[].mode` | `sync` or `async`, and the event must allow it (§4) |
+| `timeout_seconds` | above 0, at most 10; default 3 |
+| `on_failure` | sync only: `deny` (the default) or `allow` (§6) |
+| `owns_holds` | `^[a-z0-9_]+$`; a hold may be owned by only one plugin |
+| `sensitive_fields` | each must be carried by an event the plugin subscribes to; the plugin may have **no** async subscriptions |
+
+Any problem is reported, and none crashes BackEnd:
+
+- an unknown key, event or mode;
+- a missing, short or shared secret, or the published test secret;
+- a URL that breaks §10;
+- an unsatisfied contract range;
+- a missing `LOCOL_WEB_URL`.
+
+Each problem is one `[ERROR] [PLUGINS]` line at startup. **Login keeps working, and
+registration answers "Registration is temporarily unavailable"** until the file is
+fixed. Skipping a plugin the operator expected to enforce policy would let through
+sign-ups it should have stopped, so this fails closed. An empty `plugins: []` is valid.
+
+A valid config logs one line per plugin, never secrets:
+
+```
+[PLUGINS] Plugin contract 1.0.0; 2 plugin(s) loaded from /plugins-config
+[PLUGINS] example-plugin: user.registration.requested (sync, 2s, on_failure=deny); owns holds: example_hold
+```
+
+### Environment
+
+Every variable below is read by BackEnd only.
+
+| Env var | Default | Purpose |
+|---|---|---|
+| `LOCOL_PLUGINS_ENABLED` | unset (off) | Master switch |
+| `LOCOL_PLUGINS_CONFIG_LOCATION` | `./config/plugins` | Directory holding `plugins.yaml` |
+| `LOCOL_PLUGINS_SECRETS_LOCATION` | `../keys/plugins` | Directory holding secret files |
+| `LOCOL_WEB_URL` | *(required when on)* | Web's public origin, used in redeem links |
+| `LOCOL_PLUGINS_SYNC_BUDGET_SECONDS` | `5` | Overall budget for one sync hook (max 9) |
+| `LOCOL_PLUGINS_MAX_ATTEMPTS` | `8` | Async attempts before a delivery is dead |
+| `LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS` | `30` | How long delivered and dead rows are kept |
+| `LOCOL_PLUGINS_ALLOW_HTTP_HOSTS` | *(empty)* | Extra hosts allowed over plain http (§10) |
+| `LOCOL_POD_NAMESPACE` | *(downward API)* | Core's namespace, for the same-namespace rule |
+| `LOCOL_CLUSTER_DOMAIN` | `cluster.local` | Cluster DNS suffix |
+| `LOCOL_SELF_SERVICE_NAME` | `locol-ai-service` | Core's own Service name (always refused) |
+
+## 4. Events and the envelope
+
+| Event | Modes | `data` |
+|---|---|---|
+| `user.registration.requested` v1 | sync | `username`, `email`, `password` (only for plugins with `sensitive_fields: [password]`) |
+| `user.registered` v1 | async | `user_id`, `username`, `email`, `holds: [{name, owner}]`, `redeem_links: {hold: url}` (only the recipient's own holds) |
+| `user.hold.lifted` v1 | async | `user_id`, `username`, `email`, `hold`, `lifted_by: plugin\|redemption\|operator`, `remaining_holds` |
+
+Every delivery is a `POST` with this body (JSON Schemas in
+[`plugin-contract/schemas/`](../plugin-contract/schemas/)):
+
+```json
+{
+  "event": "user.registered",
+  "version": 1,
+  "delivery_id": "6f1c…",
+  "occurred_at": "2026-10-10T12:00:00+00:00",
+  "data": { "user_id": "…", "username": "alice", "email": "alice@example.com",
+            "holds": [{"name": "example_hold", "owner": "example-plugin"}],
+            "redeem_links": {"example_hold": "https://app.example.com/?redeem=…"} }
+}
+```
+
+and these headers:
+
+| Header | Value |
+|---|---|
+| `X-Locol-Event` | the event name |
+| `X-Locol-Delivery` | the delivery id (one per recipient, stable across retries) |
+| `X-Locol-Timestamp` | unix seconds |
+| `X-Locol-Signature` | `v1=<hex HMAC-SHA256(signing_secret, timestamp + "." + raw_body)>` |
+| `X-Locol-Contract-Version` | e.g. `1.0.0` |
+
+Payloads carry ids, username and email: the minimum the first plugins need. **A
+sensitive field is absent, not empty**, unless the plugin opted in, and it travels only
+on sync calls, which are never persisted or logged. Every string is user input; treat
+it as data. A future event that would carry user content (survey answers, drafts) must
+justify that in its own story.
+
+Adding an event is a catalogue entry plus an emit call
+([events.py](../BackEnd/src/plugins/events.py)). The registry, delivery client, hook
+runner and outbox don't change.
+
+## 5. Verifying a delivery
+
+Copy [`plugin-contract/verify.py`](../plugin-contract/verify.py) (Apache-2.0, standard
+library only):
+
+```python
+from verify import verify_delivery
+
+body = await request.body()                       # raw bytes, before any JSON parsing
+if not verify_delivery(SECRET, request.headers, body):
+    return Response(status_code=401)
+```
+
+It checks the HMAC in constant time, refuses timestamps more than five minutes off (so
+a captured delivery can't be replayed), and checks the contract major version. The
+signed fixtures in `plugin-contract/fixtures/deliveries/` (valid, bad signature, stale
+timestamp, wrong version) let a plugin's own tests prove this without running core.
+
+## 6. Sync decisions
+
+Core calls every sync subscriber of an event **concurrently** and waits for all of
+them, up to `LOCOL_PLUGINS_SYNC_BUDGET_SECONDS`. Each answers with HTTP 2xx and JSON:
+
+```json
+{ "decision": "allow" | "reject",
+  "messages": ["Password must be at least 12 characters"],
+  "holds": [ { "name": "example_hold", "message": "Check your inbox to verify your email.",
+               "redeemable": true, "redeem_ttl_hours": 48 } ] }
+```
+
+`messages` and `holds` are optional, and unknown keys are ignored.
+
+- **Any `reject` rejects the action.** Every rejecting plugin's messages are returned
+  together, so the person sees all their problems at once, and every hold, from any
+  plugin, is discarded. Nothing is written.
+- **Otherwise the action proceeds** with the union of the holds.
+- **Failure:** a timeout, transport error, non-2xx, redirect, a body over 64 KB, or
+  anything that isn't a decision. The subscription's `on_failure` decides what happens:
+  - `deny` makes it a reject, and the person sees "Registration is temporarily
+    unavailable. Please try again later." The plugin's name is logged, never shown.
+  - `allow` counts it as allow with no holds.
+
+  Choose `allow` deliberately: it means "if this plugin is down, let people in".
+- **Ownership:** a hold the plugin doesn't own is dropped with an `[ERROR]`. The rest
+  of the answer still counts.
+- **Plain text:** each message is reduced to one line of at most 300 characters, with
+  at most 10 messages and 10 holds per plugin. Web escapes it, so a plugin can't inject
+  markdown, links or HTML.
+
+The budget plus core's own registration work must stay under Web's 10s register
+timeout (`application-architecture.md` §8). A plugin still running when the budget ends
+counts as failed; the request doesn't wait for it.
+
+Registration consults plugins **after** its own checks (non-empty fields, email
+syntax, username free), so the password is never sent for a sign-up that would fail
+anyway.
+
+## 7. Async delivery
+
+Emitting an async event writes one row per subscribed plugin to `plugin_outbox`, in the
+**same transaction** as the action. No event goes out for a registration that never
+happened, and none is lost for one that did. A background loop in BackEnd then
+delivers due rows:
+
+- **2xx** marks the row delivered.
+- **Anything else** schedules a retry after 30s, 2m, 10m, 1h, then every 6h, up to
+  `LOCOL_PLUGINS_MAX_ATTEMPTS`. After that the row is `dead` with an `[ERROR]`.
+- **At least once.** A crash between your 2xx and core's bookkeeping resends the event
+  after restart. The body and `delivery_id` are identical on every retry, so
+  **deduplicate on `delivery_id`**.
+- **Order:** rows for one plugin are attempted in creation order, but ordering across
+  retries isn't guaranteed. Once a delivery to a plugin fails, its other rows wait for
+  the next poll, so a plugin that is down isn't flooded.
+- **Stored:** the envelope without sensitive fields, **encrypted at rest**
+  (`db_crypto`), because it holds emails and possibly a redeem link. Delivered and dead
+  rows are purged after the retention period.
+
+## 8. Holds and redeem links
+
+A hold keeps an account out until it's lifted. Holds are stored in the shared database
+(`account_holds`):
+
+- **Login:** a correct password on a held account returns the hold messages instead of
+  a session. A wrong password or unknown user gets the same response as ever, so holds
+  reveal nothing to someone guessing usernames.
+- **Mid-session:** a hold placed after login refuses the next authenticated request
+  with 403 `account_on_hold`. Web signs the person out and shows a notice. This check
+  costs one indexed lookup per request, and only runs when plugins are enabled.
+- **Bifrost:** a held account gets no virtual key at registration. Provisioning
+  self-heals on its first request after the last hold is lifted.
+- **Owner:** each hold is owned by one plugin, or by `operator`. A plugin can only act
+  on holds it owns.
+
+**Redeem links.** If a decision marks a hold `"redeemable": true`, core mints a token:
+32 random bytes, of which only the SHA-256 is stored. It's single-use, expires after
+`redeem_ttl_hours` (1–168, default 48), and minting a new one for the same hold
+invalidates the old.
+
+1. The URL `<LOCOL_WEB_URL>/?redeem=<token>` goes into `user.registered`, **only to the
+   plugin that owns the hold**, which emails it.
+2. Opening it, Web removes the token from the address bar and calls the public
+   `POST /api/holds/redeem`, rate-limited to 10/minute per IP.
+3. Core lifts that one hold and emits `user.hold.lifted` (`lifted_by: redemption`).
+4. Web shows "Done — you can log in now", or what is still outstanding.
+
+Unknown, expired and used tokens all get "This link is invalid or has expired.".
+Redeeming never logs anyone in.
+
+Because core mints and redeems the link, a plugin never holds anything that unlocks
+accounts by itself, and it needs no public ingress.
+
+## 9. The plugin service API
+
+`Authorization: Bearer <contents of api_token_file>`. Every route returns 401 with a
+missing or wrong token, or while plugins are disabled. A user's session token is not a
+plugin token. Each plugin is rate-limited to 120 requests/minute. Responses carry
+`X-Locol-Contract-Version`. OpenAPI: [`plugin-contract/openapi.json`](../plugin-contract/openapi.json).
+
+| Route | Does |
+|---|---|
+| `GET /api/plugin/v1/holds/{hold}/users?limit=&cursor=` | Users holding `hold`, oldest first: `{users: [{user_id, username, email, created_at, held_since}], next_cursor}` |
+| `GET /api/plugin/v1/users/{user_id}` | `{user_id, username, email, created_at, holds}` |
+| `PUT /api/plugin/v1/users/{user_id}/holds/{hold}` `{message}` | Place a hold → `{changed}` |
+| `DELETE /api/plugin/v1/users/{user_id}/holds/{hold}` | Lift it, emitting `user.hold.lifted` (`lifted_by: plugin`) → `{changed}` |
+| `POST /api/plugin/v1/users/{user_id}/holds/{hold}/redeem-links` `{ttl_hours?}` | Fresh link, invalidating the old: `{url, ttl_hours}`; 404 if the user doesn't have the hold |
+
+Acting on a hold the plugin doesn't own is a 403, and is logged. The API touches only
+the shared `users` and `account_holds` tables: no survey answers, drafts, LLM config or
+anything else from a per-user database.
+
+These routes are for in-cluster callers (`http://locol-ai-service:8000/api/plugin/v1/…`).
+The cloud ingress routes `/api/plugin` to a Service with no endpoints
+(`k8s/05-ingress.yaml`), so they're token-protected *and* not on the public edge.
+
+## 10. Network rules
+
+Every call to a plugin goes through one client
+([delivery.py](../BackEnd/src/plugins/delivery.py)). URLs are checked once, at startup
+([egress.py](../BackEnd/src/plugins/egress.py)):
+
+- **Plain http to a Service in core's own namespace is allowed**, with no flag. That
+  means `<svc>`, `<svc>.<ns>`, `<svc>.<ns>.svc` or `<svc>.<ns>.svc.<cluster-domain>`,
+  where `<ns>` comes from `LOCOL_POD_NAMESPACE`. That traffic stays on the pod network,
+  where Web→BackEnd and BackEnd→Bifrost already run over http, and deliveries are
+  signed.
+- **Anything else must be https**, unless its host is in
+  `LOCOL_PLUGINS_ALLOW_HTTP_HOSTS`. With the namespace unset (Compose, local dev),
+  nothing counts as same-namespace.
+- **Always refused**, whatever the scheme or allow-list:
+  - Bifrost's host (from `LOCOL_BIFROST_URL`), whose admin API needs no token by default
+  - core's own Service
+  - loopback, link-local (including `169.254.169.254`) and unspecified addresses, typed
+    literally or resolved from a name
+
+  sqlite-web, which listens without authentication on :8080 inside core's pod, is only
+  reachable through those.
+- **Redirects are never followed.** A 3xx is a failure.
+- **Proxy env vars are ignored** for plugin calls.
+- **Credentials in URLs are refused.**
+- **Timeouts** are per subscription, at most 10s. **Responses over 64 KB** are a
+  failure. **Logs** carry plugin, event, delivery id, outcome and elapsed time, never
+  bodies or signatures.
+
+For local development against the echo plugin, use your machine's LAN address plus
+`LOCOL_PLUGINS_ALLOW_HTTP_HOSTS`, because loopback is refused
+([examples/plugins/echo/README.md](../examples/plugins/echo/README.md)).
+
+## 11. Versioning and the licence boundary
+
+**One contract version** (`PLUGIN_CONTRACT_VERSION`, now `1.0.0`) covers the events, the
+envelope and signing, decisions, redeem-link fields and the service API.
+
+- A **minor** version only adds things.
+- A **major** version changes or removes something. The policy for when one comes:
+  core keeps the previous major working for at least one minor release and logs a
+  startup `[WARN]` for plugins still declaring it. There is no previous major yet, so
+  nothing implements this today.
+
+Each `plugins.yaml` entry declares `contract: "^1.0"` (`^`, `~`, exact, or comparators
+such as `>=1.0, <2.0`). A range core doesn't satisfy is a config error. Every delivery
+and every service API response carries `X-Locol-Contract-Version`.
+
+**The licence boundary.** Core is GPLv3, and the combined work is AGPL-bound through
+Intro.js. Plugins are separate programs, in separate repositories, and may be
+proprietary. That rests on keeping them at arm's length:
+
+- out-of-process;
+- talking only the documented JSON over HTTP;
+- no imports from core, no copied core code, no access to core's databases or files.
+
+`plugin-contract/` and `examples/plugins/` are licensed Apache-2.0, so plugin repos can
+vendor the fixtures and start from the echo plugin. The core repo contains no
+names, config or behaviour specific to any real plugin. Every future contract change
+is reviewed against this rule. These are engineering recommendations, not legal
+advice: confirm the licensing approach with counsel.
+
+`plugin-contract/` is generated from core's models
+(`scripts/generate_plugin_contract.py`), and a test fails if it drifts. Its CHANGELOG is
+part of every release ([release.md](./release.md)).
+
+## 12. Operating plugins
+
+- **Startup:** `[PLUGINS]` lines list what loaded. `[ERROR] [PLUGINS]` lines mean
+  registration is refused until they're fixed.
+- **Each delivery:** one line,
+  `[PLUGINS] delivery plugin=… event=… delivery=… outcome=… status=… elapsed_ms=…`.
+  Each sync hook adds one summary line.
+- **Stuck or dead deliveries:**
+  ```bash
+  ./scripts/plugin-outbox.sh list                  # dead rows (default)
+  ./scripts/plugin-outbox.sh list --status pending
+  ./scripts/plugin-outbox.sh requeue 12 13         # once the plugin is healthy
+  # in k8s:
+  kubectl -n locol-ai exec deploy/locol-ai -- python3 /app/scripts/plugin_outbox.py list
+  ```
+  It never prints envelopes. Dead rows are purged after the retention period, so that's
+  the window to requeue.
+- **Rotating a secret or token:** replace the file in the Secret and roll out. A
+  signing-secret change needs the plugin updated in step.
+- **Lifting a hold by hand:** delete its row from `account_holds` (sqlite-web via
+  port-forward). That emits no event; use the service API if the plugin must hear about
+  it.
+
+## 13. Where the code lives
+
+| Concern | File |
+|---|---|
+| Flag | [plugins/\_\_init\_\_.py](../BackEnd/src/plugins/__init__.py) |
+| Config loading and validation | [plugins/registry.py](../BackEnd/src/plugins/registry.py) |
+| URL rules | [plugins/egress.py](../BackEnd/src/plugins/egress.py) |
+| Outbound client | [plugins/delivery.py](../BackEnd/src/plugins/delivery.py) |
+| Event catalogue, envelope | [plugins/events.py](../BackEnd/src/plugins/events.py) |
+| Signing | [plugins/signing.py](../BackEnd/src/plugins/signing.py) |
+| Sync hooks | [plugins/hooks.py](../BackEnd/src/plugins/hooks.py) |
+| Outbox and delivery loop | [plugins/outbox.py](../BackEnd/src/plugins/outbox.py) |
+| Redeem links | [plugins/redemption.py](../BackEnd/src/plugins/redemption.py) |
+| Service API | [plugins/service_api.py](../BackEnd/src/plugins/service_api.py) |
+| Contract version, range check | [plugins/contract.py](../BackEnd/src/plugins/contract.py) |
+| Published spec generator | [plugins/contract_spec.py](../BackEnd/src/plugins/contract_spec.py) |
+| Holds | [holds.py](../BackEnd/src/holds.py) |
+| Shared tables | [shared_db.py](../BackEnd/src/shared_db.py) |
+| Registration pipeline | [user_management.py](../BackEnd/src/user_management.py) |
+| Web display and 403 handling | [Web/src/main.py](../Web/src/main.py), [apiClient.py](../Web/src/locol-lib/apiClient.py), [plainText.py](../Web/src/locol-lib/plainText.py) |
+| Tests | `BackEnd/tests/test_plugin_*.py`, `test_hooks.py`, `test_outbox.py`, `test_redemption.py`, `test_service_api.py`, … |
+
+## 14. What this protects against — and what it doesn't
+
+**Protects against:**
+
+- **A slow or broken plugin hanging requests.** Per-call timeouts, an overall sync
+  budget and size caps bound it, and `on_failure` decides the outcome explicitly.
+- **A plugin outage losing events.** The outbox is durable and retried.
+- **Forged or replayed deliveries**, for plugins that verify: HMAC over a timestamp
+  with a five-minute window.
+- **A misconfigured URL reaching internal services.** Bifrost, core and loopback/metadata
+  addresses are refused, and redirects are never followed.
+- **One plugin unlocking another's accounts.** Holds are owned, and redeem links go
+  only to their owner.
+- **A plugin reading user content.** The service API touches shared account tables
+  only.
+- **Plugin text injecting markup.** It's cleaned in core and escaped in Web.
+- **Enumeration through holds.** Hold messages appear only after a correct password,
+  and every redeem failure gets one message.
+- **A broken config silently skipping policy.** Registration fails closed.
+
+**Doesn't protect against:**
+
+- **Plugins receive emails** and, if opted in, passwords. Choose plugins you trust with
+  that. Passwords are never stored or logged by core, but a plugin can do what it likes
+  with what it receives.
+- **Same-namespace plain http is not confidential** against anything that can observe
+  pod traffic. That matters most for opted-in passwords. There is no NetworkPolicy
+  (`security-management.md` §11).
+- **DNS is checked once, at startup.** A name that later resolves to an internal
+  address (DNS rebinding) isn't caught. That's acceptable for operator-configured URLs.
+- **Redeem tokens appear in ingress access logs**, because they travel in a query
+  string. They're single-use, short-lived and stored only as hashes.
+- **The outbox, rate limits and the delivery loop assume one replica.** Rows are
+  claimed with a guard, but crash recovery would be wrong with two pods
+  (`application-architecture.md` §11).
+- **A plugin that never verifies signatures** can be fed forged events by anything that
+  can reach it. Verification is the plugin's job.

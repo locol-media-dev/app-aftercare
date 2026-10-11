@@ -62,6 +62,8 @@ FrontEnd (built into /www)┘        (OpenAI / Gemini / Claude / local)
 
 <sub>* Default ports — both are configurable via `LOCOL_WEB_PORT` / `LOCOL_BACKEND_PORT`; see [docs/deploy-local.md](./docs/deploy-local.md#9-configuration-reference).</sub>
 
+In the hosted deployment, operator-configured **plugins** (separate HTTP services) can take part in sign-up, for things like password rules, email verification or a waitlist, through signed webhooks and a small callback API. They're off by default and unused by the self-hosted install. See [docs/plugins.md](./docs/plugins.md).
+
 See each subproject's README for details: [BackEnd](./BackEnd/README.md), [Web](./Web/README.md), [FrontEnd](./FrontEnd/README.md). For how `Web` hands off to the Content Editor and what happens from there — the endpoints, payloads and the round trip back — see [docs/content-editor-flow.md](./docs/content-editor-flow.md).
 
 ## Getting started
@@ -117,5 +119,7 @@ Copyright (C) 2026 Locol Media. This project is licensed under the [GNU General 
 Third-party components vendored into this repository keep their own licenses — [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md) lists each one, its version, and the paths it occupies.
 
 `FrontEnd/` is built on [stencil-quill](https://github.com/KillerCodeMonkey/stencil-quill), which remains under its original MIT license — see [FrontEnd/LICENSE](./FrontEnd/LICENSE) and [FrontEnd/VENDOR_README.md](./FrontEnd/VENDOR_README.md). The Locol-specific additions in that folder are covered by this repository's GPLv3 license: `src/index.html` and the Locol files in `src/includes/` (`auth.js`, `dynamic-*`, `getting-started.js`, `grid-master.*`, `prompt-window.*`, `quill-editor-window.js`) — but *not* the vendored Quill and Intro.js files that also live under `src/includes/`.
+
+**Exception: the plugin contract.** [`plugin-contract/`](./plugin-contract/) (schemas, OpenAPI, signed fixtures, the reference verifier) and the reference plugin in [`examples/plugins/`](./examples/plugins/) are licensed **Apache-2.0**, as stated in the `LICENSE` and `NOTICE` files in each directory, so plugins in separate, possibly proprietary repositories can build against them. Plugins are separate programs that talk to this application only through that documented JSON-over-HTTP contract ([docs/plugins.md §11](./docs/plugins.md#11-versioning-and-the-licence-boundary)). Contributions to those directories are accepted under Apache-2.0.
 
 One of those vendored components, [Intro.js](https://introjs.com), is licensed under the **AGPL-3.0**. GPLv3 §13 permits the combination, but AGPL §13 then applies to it: if you deploy this application, you must offer its source to users who interact with it over the network — linking this repository from the running app is enough. See [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md#introjs--agpl-30-or-a-commercial-license) for the detail and the alternatives.

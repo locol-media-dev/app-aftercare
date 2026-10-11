@@ -193,10 +193,10 @@ inside it.
 Logging in takes two steps in two different services, on purpose.
 
 **Step one — check the password.** `Web` POSTs your username and password to
-[`POST /api/login-user`](../BackEnd/src/main.py#L420-L428). That endpoint only compares
+[`POST /api/login-user`](../BackEnd/src/main.py#L468-L476). That endpoint only compares
 the bcrypt hash (see [password-hashing.md](./password-hashing.md)) and answers
 `{authenticated, user_id}`. It issues no token, and the code says so at
-[main.py:426-427](../BackEnd/src/main.py#L426-L427):
+[main.py:474-475](../BackEnd/src/main.py#L474-L475):
 
 ```python
 # If login successful and authenticated, the web frontend should create the JWT token
@@ -204,7 +204,7 @@ the bcrypt hash (see [password-hashing.md](./password-hashing.md)) and answers
 ```
 
 **Step two — mint the token.** `Web` takes the returned `user_id` and signs it, at
-[`Web/src/main.py:111-113`](../Web/src/main.py#L111-L113):
+[`Web/src/main.py:131-133`](../Web/src/main.py#L131-L133):
 
 ```python
 if result.get("authenticated"):
@@ -232,9 +232,9 @@ here. Note `claims` on the inner token is a dict and on the outer one a string; 
 outer token's content is the compact serialization of the inner, not JSON.
 
 The token is then kept in Streamlit's **server-side session state** —
-[`Web/src/main.py:148-151`](../Web/src/main.py#L148-L151) — initialised to `None` at
-[:52-53](../Web/src/main.py#L52-L53) and cleared on logout at
-[:233](../Web/src/main.py#L233). It isn't in a browser cookie at this stage; it lives on
+[`Web/src/main.py:179-182`](../Web/src/main.py#L179-L182) — initialised to `None` at
+[:54-55](../Web/src/main.py#L54-L55) and cleared on logout by `sign_out()` in
+[session.py:35-40](../Web/src/locol-lib/session.py#L35-L40). It isn't in a browser cookie at this stage; it lives on
 the `Web` server, attached to your session.
 
 ```mermaid
@@ -397,7 +397,7 @@ There are two ways to ask for the user behind a request:
 | [`get_user_from_header`](../BackEnd/src/jwt_auth.py#L148-L161) | Lenient — returns `None` instead of raising | The rate limiter (section 8) |
 
 Routes don't depend on either directly. They depend on `ensure_user_context`
-([main.py:116-125](../BackEnd/src/main.py#L116-L125)), which sits on top of the strict
+([main.py:158-173](../BackEnd/src/main.py#L158-L173)), which sits on top of the strict
 helper and does the thing that makes the whole scheme useful:
 
 ```python
@@ -410,11 +410,11 @@ Every user has their own SQLite database file, and `set_current_user()` is what 
 all subsequent database access at *yours*. So the token isn't only a gate — it's what
 selects the data you see. Around 48 routes declare
 `user_id: str = Depends(ensure_user_context)`, from
-[`/api/load-buttons/{button}`](../BackEnd/src/main.py#L127-L128) onward.
+[`/api/load-buttons/{button}`](../BackEnd/src/main.py#L175-L176) onward.
 
 Exactly **two** endpoints skip it, and they have to:
-[`/api/register-user`](../BackEnd/src/main.py#L414-L418) and
-[`/api/login-user`](../BackEnd/src/main.py#L420-L428) are how you get a token in the
+[`/api/register-user`](../BackEnd/src/main.py#L462-L466) and
+[`/api/login-user`](../BackEnd/src/main.py#L468-L476) are how you get a token in the
 first place. Both are rate-limited (5/hour and 10/minute) precisely because anyone can
 reach them.
 
@@ -430,7 +430,7 @@ dependency now breaks the suite instead of going unnoticed.
 
 The endpoints that call an LLM cost real money per request, so they're capped. The
 interesting part is *what* the cap counts against, at
-[`_user_rate_limit_key()`](../BackEnd/src/main.py#L81-L88):
+[`_user_rate_limit_key()`](../BackEnd/src/main.py#L123-L130):
 
 ```python
 user_id = get_user_from_header(request.headers.get("Authorization"))
@@ -438,12 +438,12 @@ return f"user:{user_id}" if user_id else _rate_limit_key(request)
 ```
 
 The obvious key would be your IP address, but as the comment at
-[:82-86](../BackEnd/src/main.py#L82-L86) notes, colleagues in one office share one
+[:124-128](../BackEnd/src/main.py#L124-L128) notes, colleagues in one office share one
 public IP and would eat each other's budget. A valid token identifies the account
 actually spending the credit, so it makes the fairer key; requests without a usable
-token fall back to the IP key ([:72-79](../BackEnd/src/main.py#L72-L79)) since they're
+token fall back to the IP key ([:114-121](../BackEnd/src/main.py#L114-L121)) since they're
 about to be rejected anyway. The limits themselves are 20 LLM calls a minute and 5 batch
-calls ([:94-95](../BackEnd/src/main.py#L94-L95)).
+calls ([:136-137](../BackEnd/src/main.py#L136-L137)).
 
 This is also why token verification had to be made cheap. The limiter's key function runs
 *before* the route's own dependency, so a rate-limited endpoint decodes the same token
@@ -526,14 +526,14 @@ same four files, or every request fails. See
 | Minting a token (sign + encrypt) | [`create_jwt_token`](../Web/src/jwt_utils.py#L52-L75) — jwt_utils.py:52-75 |
 | Loading the signing key | [`load_private_key`](../Web/src/jwt_utils.py#L29-L38) — jwt_utils.py:29-38 |
 | Loading the encryption key | [`load_enc_public_key`](../Web/src/jwt_utils.py#L41-L49) — jwt_utils.py:41-49 |
-| The login flow that calls it | [`login_user`](../Web/src/main.py#L95-L127) — Web/src/main.py:95-127 |
+| The login flow that calls it | [`login_user`](../Web/src/main.py#L111-L158) — Web/src/main.py:111-158 |
 | Building the bearer header (Python) | [`get_api_headers`](../Web/src/locol-lib/apiClient.py#L39-L44) — apiClient.py:39-44 |
 | Building it (browser) | [`getAPIHeaders`](../FrontEnd/src/includes/auth.js#L54-L66) — auth.js:54-66 |
 | The browser handoff | [`captureSessionToken`](../FrontEnd/src/includes/auth.js#L11-L39) — auth.js:11-39 |
 | Verifying a token (decrypt + verify) | [`decode_jwt_token`](../BackEnd/src/jwt_auth.py#L86-L138) — jwt_auth.py:86-138 |
 | Loading the decryption key | [`load_enc_private_key`](../BackEnd/src/jwt_auth.py#L76-L84) — jwt_auth.py:76-84 |
-| The dependency every route uses | [`ensure_user_context`](../BackEnd/src/main.py#L116-L125) — BackEnd/src/main.py:116-125 |
-| Rate-limit key by user | [`_user_rate_limit_key`](../BackEnd/src/main.py#L81-L88) — BackEnd/src/main.py:81-88 |
+| The dependency every route uses | [`ensure_user_context`](../BackEnd/src/main.py#L158-L173) — BackEnd/src/main.py:158-173 |
+| Rate-limit key by user | [`_user_rate_limit_key`](../BackEnd/src/main.py#L123-L130) — BackEnd/src/main.py:123-130 |
 | Key generation | [generate-jwt-keys.sh](../scripts/generate-jwt-keys.sh) / [.ps1](../scripts/generate-jwt-keys.ps1) |
 | Tests — token format | [tests/test_jwt_auth.py](../BackEnd/tests/test_jwt_auth.py) |
 | Tests — every route is authenticated | [tests/test_route_auth.py](../BackEnd/tests/test_route_auth.py) |
@@ -591,10 +591,18 @@ Some honest gaps in the current implementation:
 > **No refresh, and no revocation.** Nothing renews a token, so a Streamlit session older
 > than 24 hours simply starts returning 401s and you log in again. More importantly,
 > nothing can *cancel* a token early: logout clears the client's copy
-> ([Web/src/main.py:233](../Web/src/main.py#L233)), but a token already copied elsewhere
+> ([session.py:35-40](../Web/src/locol-lib/session.py#L35-L40)), but a token already copied elsewhere
 > keeps working until it expires. That's the price of the wristband design — the gate
 > isn't consulted again. Undoing a compromise today means regenerating the key pair,
 > which logs everyone out.
+>
+> **Holds are a partial, per-account exception** (cloud, with plugins enabled). An
+> account hold placed after a token was minted makes the next request with that token
+> fail with `403 account_on_hold` (`ensure_user_context` checks the shared
+> `account_holds` table first), and Web signs the session out. This revokes *an
+> account's* tokens, not one token: it needs a plugin or operator to place the hold,
+> and lifting it makes any still-unexpired copy valid again
+> ([plugins.md §8](./plugins.md#8-holds-and-redeem-links)).
 >
 > **The editor's cookie is readable by scripts.** It cannot be `HttpOnly`, because
 > `auth.js` has to read it back to build the bearer header. Recorded as an accepted

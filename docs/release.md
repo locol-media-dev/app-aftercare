@@ -93,6 +93,19 @@ and uploads the package with `--clobber`.
 5. Deploy it by pinning the tag in `k8s/03-deployment.yaml` and following
    [deploy-k8s.md](deploy-k8s.md).
 
+**The plugin contract is part of a release.** Plugins in other repositories pin a
+contract version and vendor [`plugin-contract/`](../plugin-contract/) from a release tag.
+Before tagging, if the release changes the event catalogue, the decision format or the
+plugin service API:
+
+- bump `PLUGIN_CONTRACT_VERSION` in `BackEnd/src/plugins/contract.py`: minor for
+  additions, major for changes or removals ([plugins.md §11](plugins.md#11-versioning-and-the-licence-boundary));
+- run `uv run --project BackEnd python scripts/generate_plugin_contract.py`;
+- add an entry to `plugin-contract/CHANGELOG.md` naming this release.
+
+`test_plugin_contract_spec.py` fails if the generated files are stale, but not if the
+CHANGELOG or the version bump is forgotten. Those are on you.
+
 The release tag is what the workflow reads, so `v` is required (`v0.2.0`, not
 `0.2.0`) — `type=semver` strips it when naming the image tags.
 

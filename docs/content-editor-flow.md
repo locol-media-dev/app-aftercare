@@ -85,7 +85,7 @@ headers['Authorization'] = `Bearer ${jwt}`;
 ```
 
 On the server, each API route depends on `ensure_user_context`
-([`BackEnd/src/main.py:116-125`](../BackEnd/src/main.py#L116-L125)), which verifies
+([`BackEnd/src/main.py:158-173`](../BackEnd/src/main.py#L158-L173)), which verifies
 the token — decrypting it with `enc_private_key.pem`, then checking the signature
 inside against `public_key.pem` — sets the current user in a `ContextVar`, and
 repairs any missing default channels/LLMs/prompts. All subsequent SQLite access
@@ -361,7 +361,7 @@ an item" is by definition its newest row.
 `src/includes/` verbatim — including `includes/vendor/`, which holds the
 third-party runtime assets (Quill, intro.js) the page used to pull from CDNs.
 `BackEnd` mounts that directory at `/www`
-([`main.py:102`](../BackEnd/src/main.py#L102)).
+([`main.py:144`](../BackEnd/src/main.py#L144)).
 
 The built output is **committed**, and `FrontEnd/` is excluded from the Docker
 build — by image-build time the compiled assets already live under
@@ -459,7 +459,7 @@ brainstorm-idea record behind them, so they never appear in the Web UI.
 
 The LLM endpoint limits (`LOCOL_LLM_RATE_LIMIT=20/minute`,
 `LOCOL_LLM_BATCH_RATE_LIMIT=5/minute`, keyed by authenticated user via
-[`_user_rate_limit_key()`](../BackEnd/src/main.py#L81-L88)) use slowapi's
+[`_user_rate_limit_key()`](../BackEnd/src/main.py#L123-L130)) use slowapi's
 **in-memory** storage. That is right for the single replica in
 `k8s/03-deployment.yaml`, but the counters live in the process — with two
 replicas each would allow the full quota. Scaling out needs a shared backend

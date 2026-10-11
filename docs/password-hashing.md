@@ -26,8 +26,9 @@ when you log in? Section 4 answers that.
 
 ## 2. What actually gets stored
 
-User accounts live in a single SQLite table, created by `init_users_table()` at
-[user_management.py:40-58](../BackEnd/src/user_management.py#L40-L58):
+User accounts live in a single SQLite table, created with the other shared tables by
+`init_shared_schema()` at [shared_db.py:71-80](../BackEnd/src/shared_db.py#L71-L80)
+(`init_users_table()` in user_management.py delegates to it):
 
 ```sql
 CREATE TABLE IF NOT EXISTS users (
@@ -66,7 +67,7 @@ every password*, and section 3 explains why that matters so much.
 ## 3. What happens when you register
 
 One small function does the work, at
-[user_management.py:11-13](../BackEnd/src/user_management.py#L11-L13):
+[user_management.py:16-18](../BackEnd/src/user_management.py#L16-L18):
 
 ```python
 def _hash_password(password: str) -> str:
@@ -101,18 +102,39 @@ multiplies into years or centuries of computer time. Slowness is the defence. A 
 algorithm would let them try billions of guesses per second; bcrypt at cost 12 drops
 that to a few thousand.
 
-The hashing happens once, inline in the `INSERT`, at
-[user_management.py:79-82](../BackEnd/src/user_management.py#L79-L82):
+The hashing happens once in `register_user()`
+([user_management.py](../BackEnd/src/user_management.py)), just before the insert. It's
+done *before* the database transaction opens, so the shared database isn't locked for
+the few hundred milliseconds bcrypt takes:
 
 ```python
-cursor.execute("""
-    INSERT INTO users (id, username, email, password_hash, created_at)
-    VALUES (?, ?, ?, ?, ?)
-""", (user_id, request.username, request.email, _hash_password(request.password), request.created_at))
+password_hash = _hash_password(request.password)
+
+with shared_db.connection() as conn:
+    ...
+    conn.execute("""
+        INSERT INTO users (id, username, email, password_hash, created_at)
+        VALUES (?, ?, ?, ?, ?)
+    """, (user_id, request.username, email, password_hash, created_at))
 ```
 
 The plaintext password exists only as a local variable for the duration of that one
 request. It is never written to disk and never logged.
+
+**The order of a registration.**
+
+1. Built-in checks: every field present, the email shaped like an address, the
+   username free. Any problem comes back as a list of reasons, all at once.
+2. With plugins enabled (cloud only), the configured plugins are asked. One can
+   reject the sign-up (a password-strength plugin, say) or place a hold on it.
+   **The password goes only to a plugin the operator explicitly opted in**, only on that
+   one synchronous call, and is never stored or logged on the way
+   ([plugins.md §6](./plugins.md#6-sync-decisions)). Plugins are asked only after step 1
+   passes, so the password is never sent for a sign-up that would fail anyway.
+3. The user row and any holds are written in one transaction.
+
+A failure is logged server-side with a short reference, and only that reference is
+returned, never the exception text. `created_at` is stamped by the server.
 
 ## 4. What happens when you log in
 
@@ -126,7 +148,7 @@ whole trick: we never learn your password, we only ever confirm that a fresh scr
 matches the old one.
 
 This has a consequence worth pointing out, because the code carries a comment
-explaining it — [user_management.py:119-125](../BackEnd/src/user_management.py#L119-L125):
+explaining it, in `login_user()` ([user_management.py](../BackEnd/src/user_management.py)):
 
 ```python
 # Find user by username; verification happens in Python since bcrypt
@@ -141,8 +163,7 @@ cursor.execute("""
 A naive login would query `WHERE username = ? AND password_hash = ?`. That's
 impossible here: every hash contains its own random salt, so we have to fetch the
 stored hash *first* to learn the salt, then do the comparison in Python. The
-comparison itself is one call, at
-[user_management.py:15-17](../BackEnd/src/user_management.py#L15-L17):
+comparison itself is one call, `_verify_password()` in the same file:
 
 ```python
 def _verify_password(password: str, stored_hash: str) -> bool:
@@ -153,13 +174,20 @@ def _verify_password(password: str, stored_hash: str) -> bool:
 `bcrypt.checkpw` reads the salt and cost factor out of the stored string, re-runs the
 scramble on what you typed, and compares.
 
-One more deliberate detail: whether the username doesn't exist
-([:129-135](../BackEnd/src/user_management.py#L129-L135)) or the password was wrong
-([:146-152](../BackEnd/src/user_management.py#L146-L152)), you get the *same* message —
+One more deliberate detail: whether the username doesn't exist or the password was
+wrong, you get the *same* message —
 `"Invalid username or password"`. That's not laziness. If the two cases gave different
 answers, an attacker could feed in usernames and learn which accounts exist before
 starting to guess passwords at all. Disabled accounts (`is_active = 0`) are
 indistinguishable from non-existent ones for the same reason.
+
+**Held accounts are the one exception, and only after the right password.** An account
+can carry *holds*, such as "email not verified" or "on the waitlist"
+([plugins.md §8](./plugins.md#8-holds-and-redeem-links)). If the password is correct
+but the account is held, login doesn't succeed. It says "Your account isn't ready yet"
+and lists what's outstanding, so the person knows what to do instead of resetting a
+password that was fine. A wrong password on a held account still gets the identical
+"Invalid username or password", so holds tell someone guessing usernames nothing.
 
 ## 5. Where the code lives
 
@@ -167,12 +195,13 @@ Everything in one table, for anyone who wants to read the source directly:
 
 | Concern | Location |
 |---|---|
-| Hashing a new password | [`_hash_password`](../BackEnd/src/user_management.py#L11-L13) — user_management.py:11-13 |
-| Checking a password | [`_verify_password`](../BackEnd/src/user_management.py#L15-L17) — user_management.py:15-17 |
-| The `users` table definition | [`init_users_table`](../BackEnd/src/user_management.py#L40-L58) — user_management.py:40-58 |
-| Registration flow | [`register_user`](../BackEnd/src/user_management.py#L60-L110) — user_management.py:60-110 |
-| Login flow | [`login_user`](../BackEnd/src/user_management.py#L112-L177) — user_management.py:112-177 |
-| The HTTP endpoints | [main.py:414-428](../BackEnd/src/main.py#L414-L428) |
+| Hashing a new password | [`_hash_password`](../BackEnd/src/user_management.py#L16-L18) — user_management.py:16-18 |
+| Checking a password | [`_verify_password`](../BackEnd/src/user_management.py#L20-L22) — user_management.py:20-22 |
+| The `users` table definition | [`init_shared_schema`](../BackEnd/src/shared_db.py#L71-L80) — shared_db.py:71-80 |
+| Registration flow | [`register_user`](../BackEnd/src/user_management.py#L114-L221) — user_management.py:114-221 |
+| Login flow | [`login_user`](../BackEnd/src/user_management.py#L223-L302) — user_management.py:223-302 |
+| Account holds | [`holds.py`](../BackEnd/src/holds.py) |
+| The HTTP endpoints | [main.py:462-476](../BackEnd/src/main.py#L462-L476) |
 
 Supporting facts:
 
@@ -184,10 +213,10 @@ Supporting facts:
 - Accounts live in `BackEnd/db/persistent_data.sqlite`. The per-user content databases
   under `db/users/` hold no credentials at all.
 - Both endpoints are rate limited — 5 registrations per hour, 10 login attempts per
-  minute ([main.py:415](../BackEnd/src/main.py#L415),
-  [main.py:421](../BackEnd/src/main.py#L421)) — which further limits online guessing.
+  minute ([main.py:463](../BackEnd/src/main.py#L463),
+  [main.py:469](../BackEnd/src/main.py#L469)) — which further limits online guessing.
 - `get_user_by_id()`
-  ([user_management.py:179-209](../BackEnd/src/user_management.py#L179-L209))
+  ([user_management.py:304-333](../BackEnd/src/user_management.py#L304-L333))
   deliberately selects every column *except* `password_hash`, so the hash never leaves
   this module.
 
@@ -217,7 +246,7 @@ Some honest gaps in the current implementation:
 
 **The password does travel in plaintext to the API.** The Streamlit UI POSTs the raw
 password to `/api/login-user`
-([Web/src/main.py:95-127](../Web/src/main.py#L95-L127)) — that's unavoidable, since the
+([Web/src/main.py:111-158](../Web/src/main.py#L111-L158)) — that's unavoidable, since the
 server has to see the password to hash it. Protecting that hop is TLS's job, which is
 a deployment concern (see [deploy-k8s.md](./deploy-k8s.md)) and is not enforced by the
 application code. Over plain HTTP, hashing at rest doesn't help you.

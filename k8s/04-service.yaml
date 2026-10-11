@@ -22,3 +22,20 @@ spec:
     targetPort: web
     protocol: TCP
   type: ClusterIP
+---
+# Deliberately has no selector, so it has no endpoints. 05-ingress.yaml routes
+# /api/plugin/* here, and ingress-nginx answers 503: the plugin service API
+# (docs/plugins.md) is for in-cluster plugins calling core directly at
+# http://locol-ai-service:8000, never for the internet. The routes also require a
+# plugin token; this keeps them off the public edge as well.
+apiVersion: v1
+kind: Service
+metadata:
+  name: locol-ai-plugin-api-blocked
+  namespace: locol-ai
+spec:
+  ports:
+  - name: blocked
+    port: 80
+    protocol: TCP
+  type: ClusterIP
