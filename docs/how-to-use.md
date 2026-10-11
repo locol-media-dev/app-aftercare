@@ -46,9 +46,14 @@ What you might see when signing up or logging in:
 | **Too many attempts** | Wait a while; sign-ups and logins are rate-limited. |
 
 **Links in emails.** If a hosted deployment emails you a link (for example to verify
-your address), opening it brings you to this page and says either **"Done — you can log
-in now"** or what is still outstanding. A link works once and expires; a used or old
-one says **"This link is invalid or has expired."** Opening a link doesn't log you in.
+your address), opening it brings you to this page with **"You opened a link from an
+email."** and a **Continue** button. Press it, and the page says either **"Done — you
+can log in now"** or what is still outstanding. A link works once and expires; a used
+or old one says **"This link is invalid or has expired."**, and if you've already used
+it, just log in. Opening a link doesn't log you in.
+
+The extra press is deliberate. Some workplace email systems open links before you do,
+to check them for malware. Without the button, that check could use up your link.
 
 If you're signed out in the middle of a session with **"Your account needs attention
 before you can continue"**, log in again to see what's needed.

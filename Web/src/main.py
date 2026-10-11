@@ -274,6 +274,9 @@ def redeem_hold_link(token):
                 "success": bool(result.get("success")),
                 "message": result.get("message") or REDEEM_INVALID,
                 "remaining": _hold_lines(result.get("remaining_holds")),
+                # BackEnd answered, and said no: unknown, used or expired. Worth the
+                # "already used?" hint, unlike a connection or server problem.
+                "link_refused": not result.get("success"),
             }
         if response.status_code == 429:
             return {"success": False, "message": TOO_MANY_ATTEMPTS, "remaining": []}
@@ -285,18 +288,22 @@ def redeem_hold_link(token):
 
 
 def consume_redeem_link():
-    """Handle /?redeem=<token> (an emailed verification link, say) once.
+    """Pick up /?redeem=<token> (an emailed verification link, say), without using it.
 
-    The token is removed from the address bar straight away, so a refresh, a
-    bookmark or a screenshot cannot reuse it. The result is kept in session state and
-    shown above the login form (show_auth_notices). Redeeming never logs anyone in.
+    The token is removed from the address bar straight away, so a refresh, a bookmark
+    or a screenshot cannot reuse it, and kept server-side in session state until the
+    person presses Continue (show_auth_notices). It is not redeemed on page load: some
+    mail security products open links in a sandboxed browser that runs JavaScript, and
+    would otherwise use up a single-use link before the person ever clicks it.
+    Scanners don't press buttons. Redeeming never logs anyone in.
     """
     token = st.query_params.get("redeem")
     if token is None:
         return
     del st.query_params["redeem"]
     if token:
-        st.session_state["_redeem_result"] = redeem_hold_link(token)
+        st.session_state["_redeem_token"] = token
+        st.session_state.pop("_redeem_result", None)
 
 
 def show_auth_notices():
@@ -305,11 +312,22 @@ def show_auth_notices():
     if notice:
         st.warning(notice)
 
+    if st.session_state.get("_redeem_token"):
+        st.info("You opened a link from an email.")
+        if st.button("Continue", key="redeem_continue", type="primary"):
+            token = st.session_state.pop("_redeem_token")
+            st.session_state["_redeem_result"] = redeem_hold_link(token)
+            st.rerun()
+        return
+
     result = st.session_state.pop("_redeem_result", None)
     if not result:
         return
     if not result["success"]:
-        st.error(escape_markdown(result["message"]))
+        message = escape_markdown(result["message"])
+        if result.get("link_refused"):
+            message += "\n\nIf you've already used this link, try logging in."
+        st.error(message)
     elif result["remaining"]:
         # Hold messages come from plugins: escaped like every other plugin text.
         st.info(escape_markdown(result["message"]) + "\n\n" + bullet_list(result["remaining"]))

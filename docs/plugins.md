@@ -294,8 +294,11 @@ invalidates the old.
 
 1. The URL `<LOCOL_WEB_URL>/?redeem=<token>` goes into `user.registered`, **only to the
    plugin that owns the hold**, which emails it.
-2. Opening it, Web removes the token from the address bar and calls the public
-   `POST /api/holds/redeem`, rate-limited to 10/minute per IP.
+2. Opening it, Web removes the token from the address bar and keeps it server-side.
+   Only when the person presses **Continue** does it call the public
+   `POST /api/holds/redeem`, rate-limited to 10/minute per IP. Mail scanners that open
+   links in a JavaScript-capable sandbox don't press buttons, so they can't use up the
+   link (CORE-16).
 3. Core lifts that one hold and emits `user.hold.lifted` (`lifted_by: redemption`).
 4. Web shows "Done — you can log in now", or what is still outstanding.
 

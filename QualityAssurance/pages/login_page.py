@@ -120,6 +120,11 @@ class LoginPage(StreamlitPage):
         """A correct-password login on a held account."""
         return self.main.info("Your account isn't ready yet")
 
+    @property
+    def redeem_continue_button(self) -> Locator:
+        """Shown after opening /?redeem=<token>; pressing it redeems the link."""
+        return self.main.button_by_key("redeem_continue")
+
     def hold_messages(self) -> list[str]:
         """Each hold's message, after a held sign-up or a held login."""
         return [t.strip() for t in self.main.info().locator("li").all_text_contents()]
