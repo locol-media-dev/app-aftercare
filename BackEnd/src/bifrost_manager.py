@@ -560,6 +560,27 @@ def _needs_provisioning(row) -> bool:
     return not (plaintext and plaintext.startswith(VK_PREFIX))
 
 
+def is_provisioned(user_id: str) -> bool:
+    """Read-only: does this user's default LLM row hold a Bifrost virtual key?
+
+    Used before deleting an account (accounts.py). Bifrost customers and keys are found
+    by *username*, and nothing here can delete them yet, so deleting a provisioned
+    account would let a later sign-up with the same username inherit its key and its
+    spend. When the answer can't be determined (no database file is fine; a broken one
+    isn't), this says True: refusing a deletion is the safe mistake.
+    """
+    from db_manager import get_user_db_path
+
+    try:
+        path = get_user_db_path(user_id)
+        if not os.path.exists(path):
+            return False
+        row = _read_default_llm(path)
+    except Exception:
+        return True
+    return row is not None and not _needs_provisioning(row)
+
+
 def _repair_key_scope(user_id: str, row, username: str = None) -> bool:
     """
     Widen an already-provisioned user's virtual key to cover the model on their row.

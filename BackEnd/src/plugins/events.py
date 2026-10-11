@@ -81,6 +81,12 @@ class HoldLinkReissued(BaseModel):
     redeem_links: dict[str, str] = Field(default_factory=dict)
 
 
+class UserDeleted(BaseModel):
+    """An account was deleted. Only the id: subscribers key their own data by it, and purge."""
+    user_id: str
+    deleted_by: str = Field(description="The plugin that requested it.")
+
+
 # ---- catalogue --------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -104,6 +110,7 @@ CATALOGUE: dict[str, EventSpec] = {
         EventSpec("user.hold.lifted", 1, frozenset({ASYNC}), HoldLifted),
         EventSpec("user.hold.link_reissued", 1, frozenset({ASYNC}), HoldLinkReissued,
                   owner_only_field="hold"),
+        EventSpec("user.deleted", 1, frozenset({ASYNC}), UserDeleted),
     )
 }
 

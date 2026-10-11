@@ -52,7 +52,7 @@ MIN_SECRET_LENGTH = 32
 _NAME = re.compile(r"^[a-z0-9-]{1,63}$")
 _HOLD = re.compile(r"^[a-z0-9_]{1,64}$")
 _PLUGIN_KEYS = {"name", "url", "contract", "signing_secret_file", "api_token_file",
-                "owns_holds", "sensitive_fields", "subscriptions"}
+                "owns_holds", "sensitive_fields", "subscriptions", "may_delete_held_accounts"}
 _SUBSCRIPTION_KEYS = {"event", "mode", "timeout_seconds", "on_failure"}
 _ON_FAILURE = ("allow", "deny")
 
@@ -92,6 +92,8 @@ class Plugin:
     subscriptions: tuple = ()
     owns_holds: frozenset = frozenset()
     sensitive_fields: frozenset = frozenset()
+    # May delete accounts that hold one of its holds and never got in (CORE-15).
+    may_delete_held_accounts: bool = False
 
 
 class Subscriber(NamedTuple):
@@ -262,6 +264,15 @@ def _parse_plugin(raw, index: int, settings: EgressSettings, errors: list, warni
         if extra:
             errors.append(f"{label}: sensitive_fields {extra} are not carried by any event it subscribes to")
 
+    may_delete = raw.get("may_delete_held_accounts", False)
+    if not isinstance(may_delete, bool):
+        errors.append(f"{label}: may_delete_held_accounts must be true or false")
+    elif may_delete and not owns_holds:
+        errors.append(f"{label}: may_delete_held_accounts needs owns_holds: it only covers "
+                      f"accounts holding the plugin's own holds")
+    elif may_delete and not raw.get("api_token_file"):
+        errors.append(f"{label}: may_delete_held_accounts needs an api_token_file to call the service API")
+
     owner_only = sorted(s.event for s in subscriptions if CATALOGUE[s.event].owner_only_field)
     if owner_only and not owns_holds:
         errors.append(f"{label}: {owner_only} are delivered only to a hold's owner, so the plugin "
@@ -272,7 +283,7 @@ def _parse_plugin(raw, index: int, settings: EgressSettings, errors: list, warni
     return Plugin(
         name=name, url=url.strip(), contract=range_spec, signing_secret=signing_secret,
         api_token=api_token, subscriptions=subscriptions, owns_holds=owns_holds,
-        sensitive_fields=sensitive,
+        sensitive_fields=sensitive, may_delete_held_accounts=may_delete is True,
     )
 
 
@@ -340,7 +351,8 @@ def _log(state: RegistryState) -> None:
         )
         holds = ", ".join(sorted(p.owns_holds)) or "none"
         sensitive = f"; receives {', '.join(sorted(p.sensitive_fields))}" if p.sensitive_fields else ""
-        print(f"[PLUGINS] {p.name}: {subs}; owns holds: {holds}{sensitive}")
+        deletes = "; may delete never-admitted accounts" if p.may_delete_held_accounts else ""
+        print(f"[PLUGINS] {p.name}: {subs}; owns holds: {holds}{sensitive}{deletes}")
     for warning in state.warnings:
         print(f"[WARN] [PLUGINS] {warning}")
     for error in state.errors:

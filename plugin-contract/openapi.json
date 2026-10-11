@@ -1,6 +1,24 @@
 {
   "components": {
     "schemas": {
+      "AccountDeleted": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "deleted"
+        ],
+        "title": "AccountDeleted",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -344,6 +362,52 @@
       }
     },
     "/api/plugin/v1/users/{user_id}": {
+      "delete": {
+        "description": "Delete an account that holds one of this plugin's holds and never got in.\n\nOpt-in per plugin (may_delete_held_accounts). 409 with a reason when a guard\nrefuses: not_permitted, no_owned_hold, has_logged_in or provisioned (accounts.py).",
+        "operationId": "delete_user_api_plugin_v1_users__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDeleted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete User",
+        "tags": [
+          "plugin service API"
+        ]
+      },
       "get": {
         "operationId": "get_user_api_plugin_v1_users__user_id__get",
         "parameters": [

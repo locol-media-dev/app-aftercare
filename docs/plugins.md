@@ -101,6 +101,7 @@ plugins:
     api_token_file: example-plugin.token          # optional: service API token, ≥ 32 chars
     owns_holds: [example_hold]                # holds it may place, lift, resend
     sensitive_fields: [password]              # optional; sync-only plugins only
+    may_delete_held_accounts: false           # optional; see §9 (contract 1.1)
     subscriptions:
       - { event: user.registration.requested, mode: sync, timeout_seconds: 2, on_failure: deny }
 ```
@@ -112,6 +113,7 @@ plugins:
 | `on_failure` | sync only: `deny` (the default) or `allow` (§6) |
 | `owns_holds` | `^[a-z0-9_]+$`; a hold may be owned by only one plugin |
 | `sensitive_fields` | each must be carried by an event the plugin subscribes to; the plugin may have **no** async subscriptions |
+| `may_delete_held_accounts` | `true` lets the plugin delete never-admitted accounts holding its holds (§9). Default `false`; needs `owns_holds` and `api_token_file` |
 
 Any problem is reported, and none crashes BackEnd:
 
@@ -158,6 +160,7 @@ Every variable below is read by BackEnd only.
 | `user.registration.requested` v1 | sync | `username`, `email`, `password` (only for plugins with `sensitive_fields: [password]`) |
 | `user.registered` v1 | async | `user_id`, `username`, `email`, `holds: [{name, owner}]`, `redeem_links: {hold: url}` (only the recipient's own holds) |
 | `user.hold.lifted` v1 | async | `user_id`, `username`, `email`, `hold`, `lifted_by: plugin\|redemption\|operator`, `remaining_holds` |
+| `user.deleted` v1 | async | `user_id`, `deleted_by`. An account was deleted (§9); purge what you keep about it. No username or email (contract 1.1) |
 | `user.hold.link_reissued` v1 | async, **owner-only** | `user_id`, `username`, `email`, `hold`, `redeem_links: {hold: url}`. The account owner asked for a fresh link from the login screen. Delivered only to the plugin owning `hold`; core minted the link (contract 1.1) |
 
 Every delivery is a `POST` with this body (JSON Schemas in
@@ -337,6 +340,7 @@ plugin token. Each plugin is rate-limited to 120 requests/minute. Responses carr
 | `PUT /api/plugin/v1/users/{user_id}/holds/{hold}` `{message}` | Place a hold → `{changed}` |
 | `DELETE /api/plugin/v1/users/{user_id}/holds/{hold}` | Lift it, emitting `user.hold.lifted` (`lifted_by: plugin`) → `{changed}` |
 | `POST /api/plugin/v1/users/{user_id}/holds/{hold}/redeem-links` `{ttl_hours?}` | Fresh link, invalidating the old: `{url, ttl_hours}`; 404 if the user doesn't have the hold |
+| `DELETE /api/plugin/v1/users/{user_id}` | Delete an account that never got in → `{user_id, deleted}`. Only with `may_delete_held_accounts: true`, only while the account holds one of the caller's holds, has never logged in, and has no Bifrost key; otherwise 409 `not_permitted` / `no_owned_hold` / `has_logged_in` / `provisioned`. Emits `user.deleted` and frees the username (contract 1.1) |
 
 Acting on a hold the plugin doesn't own is a 403, and is logged. The API touches only
 the shared `users` and `account_holds` tables: no survey answers, drafts, LLM config or
@@ -470,6 +474,10 @@ part of every release ([release.md](./release.md)).
   addresses are refused, and redirects are never followed.
 - **One plugin unlocking another's accounts.** Holds are owned, and redeem links go
   only to their owner.
+- **A plugin deleting real users.** Deletion is opt-in per plugin and limited to
+  accounts that hold that plugin's hold, have never logged in, and have no Bifrost key
+  ([accounts.py](../BackEnd/src/accounts.py)). The checks and the deletion share one
+  transaction.
 - **A plugin reading user content.** The service API touches shared account tables
   only.
 - **Plugin text injecting markup.** It's cleaned in core and escaped in Web.

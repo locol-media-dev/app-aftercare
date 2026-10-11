@@ -198,6 +198,12 @@ property is unchanged. Two new public routes come with holds:
 
 See [plugins.md §8](./plugins.md#8-holds-and-redeem-links).
 
+**One destructive plugin capability.** With `may_delete_held_accounts: true`, a plugin
+may delete an account, but only one holding that plugin's own hold, never logged in,
+and never given a Bifrost key, all checked in the same transaction as the delete
+([accounts.py](../BackEnd/src/accounts.py)). A stolen plugin token can therefore at
+worst remove sign-ups that the same plugin was already keeping out.
+
 ## 5. Handling text we didn't write
 
 Three kinds of text arrive that we didn't author: what users type, what operators put in

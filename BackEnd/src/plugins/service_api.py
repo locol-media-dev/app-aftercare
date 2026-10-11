@@ -17,6 +17,7 @@ Routes:
     PUT    /users/{user_id}/holds/{hold}   {message}     place a hold
     DELETE /users/{user_id}/holds/{hold}                 lift it (emits user.hold.lifted)
     POST   /users/{user_id}/holds/{hold}/redeem-links    fresh redeem link ("resend")
+    DELETE /users/{user_id}                              delete a never-admitted account (opt-in)
 
 The routes are always registered. With plugins disabled, or without a valid token,
 every one answers 401, so the route inventory (tests/test_route_auth.py) sees the
@@ -140,6 +141,11 @@ class HoldChange(BaseModel):
     changed: bool        # False when the hold was already in the requested state
 
 
+class AccountDeleted(BaseModel):
+    user_id: str
+    deleted: bool
+
+
 class RedeemLinkRequest(BaseModel):
     ttl_hours: int = Field(default=48, ge=1, le=168)
 
@@ -245,6 +251,26 @@ def build_router(limiter) -> APIRouter:
         if changed is None:
             raise _not_found("user_not_found")
         return HoldChange(user_id=user_id, hold=hold, changed=changed)
+
+    @router.delete("/users/{user_id}", response_model=AccountDeleted)
+    @limit
+    async def delete_user(request: Request, user_id: str,
+                          plugin: registry.Plugin = Depends(ensure_plugin_client)):
+        """Delete an account that holds one of this plugin's holds and never got in.
+
+        Opt-in per plugin (may_delete_held_accounts). 409 with a reason when a guard
+        refuses: not_permitted, no_owned_hold, has_logged_in or provisioned (accounts.py).
+        """
+        import accounts
+
+        status = await run_in_threadpool(accounts.delete_never_admitted_account, user_id, plugin)
+        if status == accounts.NOT_FOUND:
+            raise _not_found("user_not_found")
+        if status != accounts.OK:
+            print(f"[PLUGINS] service api: {plugin.name} delete refused ({status})")
+            raise HTTPException(status_code=409, detail=status,
+                                headers={CONTRACT_HEADER: PLUGIN_CONTRACT_VERSION})
+        return AccountDeleted(user_id=user_id, deleted=True)
 
     @router.post("/users/{user_id}/holds/{hold}/redeem-links", response_model=RedeemLink)
     @limit

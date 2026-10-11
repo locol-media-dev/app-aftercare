@@ -26,7 +26,8 @@ from pydantic import BaseModel, Field
 
 from plugins.contract import PLUGIN_CONTRACT_VERSION, TEST_ONLY_SIGNING_SECRET
 from plugins.events import (
-    CATALOGUE, HoldLifted, HoldLinkReissued, HoldRef, RegistrationRequested, UserRegistered,
+    CATALOGUE, HoldLifted, HoldLinkReissued, HoldRef, RegistrationRequested, UserDeleted,
+    UserRegistered,
 )
 from plugins.hooks import MAX_HOLDS_PER_PLUGIN, MAX_MESSAGES_PER_PLUGIN, MAX_REDEEM_TTL_HOURS
 from plugins.signing import sign
@@ -204,6 +205,8 @@ def _fixture_payloads() -> dict:
         "user.registered": registered.model_dump(mode="json"),
         "user.hold.lifted": lifted.model_dump(mode="json"),
         "user.hold.link_reissued": reissued.model_dump(mode="json"),
+        "user.deleted": UserDeleted(user_id="0192f000-0000-7000-8000-000000000001",
+                                    deleted_by="example-plugin").model_dump(mode="json"),
     }
 
 
