@@ -89,11 +89,17 @@ def enqueue(event: str, data: BaseModel, conn) -> int:
     """
     if not plugins.enabled():
         return 0
+    spec = CATALOGUE[event]
     subscribers = registry.get_subscribers(event, ASYNC)
+    if spec.owner_only_field:
+        # Owner-only events (a fresh redeem link, say) go to the plugin that owns the
+        # hold named in the payload, never to other subscribers.
+        owned = getattr(data, spec.owner_only_field)
+        subscribers = [s for s in subscribers if owned in s.plugin.owns_holds]
     if not subscribers:
         return 0
 
-    sensitive = CATALOGUE[event].sensitive_fields
+    sensitive = spec.sensitive_fields
     now = time.time()
     occurred_at = datetime.now(timezone.utc).isoformat()
     for plugin, _subscription in subscribers:

@@ -22,6 +22,11 @@ PUBLIC_ROUTES = {
     # they cannot log in to get a token. Lifts only the one hold its single-use,
     # hash-stored token names, and answers every failure identically (CORE-08).
     "/api/holds/redeem",
+    # 5/minute per IP, plus 3 per account per day. A held account can't log in, so it
+    # proves the correct password with a 15-minute, hash-stored hold session from its
+    # login response instead. Mints only the named hold's link; answers generically
+    # (CORE-14).
+    "/api/holds/resend-link",
 }
 
 

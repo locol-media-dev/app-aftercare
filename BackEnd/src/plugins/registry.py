@@ -262,6 +262,11 @@ def _parse_plugin(raw, index: int, settings: EgressSettings, errors: list, warni
         if extra:
             errors.append(f"{label}: sensitive_fields {extra} are not carried by any event it subscribes to")
 
+    owner_only = sorted(s.event for s in subscriptions if CATALOGUE[s.event].owner_only_field)
+    if owner_only and not owns_holds:
+        errors.append(f"{label}: {owner_only} are delivered only to a hold's owner, so the plugin "
+                      f"must list the holds it owns in owns_holds")
+
     if len(errors) > before:
         return None
     return Plugin(

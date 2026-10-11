@@ -54,6 +54,19 @@ def connection() -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+def _add_column_if_missing(conn: sqlite3.Connection, table: str, column: str, decl: str) -> None:
+    """Add `column` to an existing shared table once. The schema's only migration step.
+
+    CREATE TABLE IF NOT EXISTS leaves an older table as it was, so a column added
+    later has to be added explicitly. `table`, `column` and `decl` are constants from
+    this module, never input, so formatting them into the statement is safe (and SQLite
+    cannot bind identifiers).
+    """
+    existing = {row[1] for row in conn.execute(f'PRAGMA table_info("{table}")')}
+    if column not in existing:
+        conn.execute(f'ALTER TABLE "{table}" ADD COLUMN "{column}" {decl}')
+
+
 def init_shared_schema() -> None:
     """Create every shared table that does not exist yet. Idempotent.
 
@@ -132,4 +145,20 @@ def init_shared_schema() -> None:
         conn.execute("""
             CREATE INDEX IF NOT EXISTS hold_redemptions_by_hold
             ON hold_redemptions (user_id, hold)
+        """)
+        # Added with CORE-14 (resend from the login screen). Rows minted before it
+        # have NULLs: no recorded TTL (treated as the 48h default) and no issue time
+        # (never counted against the resend limit).
+        _add_column_if_missing(conn, "hold_redemptions", "ttl_hours", "INTEGER")
+        _add_column_if_missing(conn, "hold_redemptions", "created_at", "REAL")
+        _add_column_if_missing(conn, "hold_redemptions", "issued_by", "TEXT")
+        # Short-lived proof that someone just entered the right password for a held
+        # account, so it may ask for a fresh hold link (plugins/resend.py). Only the
+        # SHA-256 of each token is stored.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS hold_sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                expires_at REAL NOT NULL
+            )
         """)

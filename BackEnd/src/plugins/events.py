@@ -68,6 +68,19 @@ class HoldLifted(BaseModel):
     remaining_holds: list[str] = Field(default_factory=list)
 
 
+class HoldLinkReissued(BaseModel):
+    """The account owner asked, from the login screen, for a fresh link for one hold.
+
+    Core has already minted the link (and expired the previous one). The plugin that
+    owns the hold, and only that plugin, receives it and sends it.
+    """
+    user_id: str
+    username: str
+    email: str
+    hold: str
+    redeem_links: dict[str, str] = Field(default_factory=dict)
+
+
 # ---- catalogue --------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -77,6 +90,9 @@ class EventSpec:
     modes: frozenset
     payload: type
     sensitive_fields: frozenset = field(default_factory=frozenset)
+    # When set, the event is delivered only to the subscriber whose owns_holds contains
+    # the payload's value for this field (e.g. "hold"), never to other subscribers.
+    owner_only_field: Optional[str] = None
 
 
 CATALOGUE: dict[str, EventSpec] = {
@@ -86,6 +102,8 @@ CATALOGUE: dict[str, EventSpec] = {
                   frozenset({"password"})),
         EventSpec("user.registered", 1, frozenset({ASYNC}), UserRegistered),
         EventSpec("user.hold.lifted", 1, frozenset({ASYNC}), HoldLifted),
+        EventSpec("user.hold.link_reissued", 1, frozenset({ASYNC}), HoldLinkReissued,
+                  owner_only_field="hold"),
     )
 }
 

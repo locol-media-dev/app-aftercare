@@ -158,6 +158,7 @@ Every variable below is read by BackEnd only.
 | `user.registration.requested` v1 | sync | `username`, `email`, `password` (only for plugins with `sensitive_fields: [password]`) |
 | `user.registered` v1 | async | `user_id`, `username`, `email`, `holds: [{name, owner}]`, `redeem_links: {hold: url}` (only the recipient's own holds) |
 | `user.hold.lifted` v1 | async | `user_id`, `username`, `email`, `hold`, `lifted_by: plugin\|redemption\|operator`, `remaining_holds` |
+| `user.hold.link_reissued` v1 | async, **owner-only** | `user_id`, `username`, `email`, `hold`, `redeem_links: {hold: url}`. The account owner asked for a fresh link from the login screen. Delivered only to the plugin owning `hold`; core minted the link (contract 1.1) |
 
 Every delivery is a `POST` with this body (JSON Schemas in
 [`plugin-contract/schemas/`](../plugin-contract/schemas/)):
@@ -304,6 +305,20 @@ invalidates the old.
 
 Unknown, expired and used tokens all get "This link is invalid or has expired.".
 Redeeming never logs anyone in.
+
+**Resending from the login screen (contract 1.1).** A correct-password login on an
+account with a redeemable hold also returns a **hold session**: 32 random bytes, valid
+15 minutes, only its hash stored. Web keeps it server-side and shows "Send the link
+again". Pressing it calls the public `POST /api/holds/resend-link {hold_session, hold}`,
+rate-limited to 5/minute per IP and 3 per account per day. Core then:
+
+1. mints a fresh link with the hold's original TTL, which expires the old one;
+2. sends `user.hold.link_reissued` only to the hold's owner;
+3. shows "We've sent a new link to a•••@example.com".
+
+It offers the button, and mints, only when the owning plugin subscribes to that event,
+so a working link is never expired with nobody to send the new one
+([resend.py](../BackEnd/src/plugins/resend.py)).
 
 Because core mints and redeems the link, a plugin never holds anything that unlocks
 accounts by itself, and it needs no public ingress.

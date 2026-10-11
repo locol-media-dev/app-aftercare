@@ -125,6 +125,10 @@ class LoginPage(StreamlitPage):
         """Shown after opening /?redeem=<token>; pressing it redeems the link."""
         return self.main.button_by_key("redeem_continue")
 
+    def resend_link_button(self, hold: str) -> Locator:
+        """"Send the link again" under a held login, for one hold (e.g. email_verification)."""
+        return self.main.button_by_key(f"resend_{hold}")
+
     def hold_messages(self) -> list[str]:
         """Each hold's message, after a held sign-up or a held login."""
         return [t.strip() for t in self.main.info().locator("li").all_text_contents()]

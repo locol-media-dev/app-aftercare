@@ -27,6 +27,7 @@ from business_models import SaveBusinessSurveyRequest, GetBusinessSurveyResponse
 from user_models import (
     RegisterUserRequest, RegisterUserResponse, LoginUserRequest, LoginUserResponse,
     HoldInfo, RedeemHoldRequest, RedeemHoldResponse,
+    ResendHoldLinkRequest, ResendHoldLinkResponse,
 )
 from rag_run import invoke, save_content, content_agent_create
 from brainstorm_agent import brainstorm_agent_create, brainstorm_agent_invoke
@@ -52,6 +53,7 @@ from plugins import delivery as plugin_delivery
 from plugins import outbox as plugin_outbox
 from plugins import registry as plugin_registry
 from plugins.redemption import redeem as redeem_hold_link
+from plugins import resend as hold_resend
 from plugins.service_api import build_router as build_plugin_router
 from prompt import get_prompt_templates
 from persist_history import retrieve_query_history
@@ -506,6 +508,33 @@ async def redeem_hold_endpoint(request: Request, body: RedeemHoldRequest):
         message=REDEEM_MORE if remaining else REDEEM_DONE,
         remaining_holds=remaining,
     )
+
+RESEND_EXPIRED = "This request has expired. Please log in again."
+RESEND_LIMITED = ("You've asked for several links recently. Please check your inbox and spam "
+                  "folder, or try again tomorrow.")
+RESEND_UNAVAILABLE = "Sending a new link isn't available right now."
+
+@app.post("/api/holds/resend-link", response_model=ResendHoldLinkResponse)
+@limiter.limit("5/minute")
+async def resend_hold_link_endpoint(request: Request, body: ResendHoldLinkRequest):
+    """Mint a fresh link for one of a held account's holds and have its plugin send it.
+
+    Public on purpose: the person is held, so they have no session token. What they
+    have instead is a 15-minute hold session from a correct-password login
+    (plugins/resend.py), which this route accepts and nothing else does. Listed in
+    PUBLIC_ROUTES (tests/test_route_auth.py), rate-limited per IP here and per account
+    in resend.reissue().
+    """
+    if not plugins.enabled():
+        return ResendHoldLinkResponse(success=False, message=RESEND_EXPIRED)
+    result = await run_in_threadpool(hold_resend.reissue, body.hold_session, body.hold)
+    if result.status == hold_resend.SENT:
+        return ResendHoldLinkResponse(success=True, message=f"We've sent a new link to {result.masked_email}.")
+    message = {
+        hold_resend.LIMITED: RESEND_LIMITED,
+        hold_resend.UNAVAILABLE: RESEND_UNAVAILABLE,
+    }.get(result.status, RESEND_EXPIRED)
+    return ResendHoldLinkResponse(success=False, message=message)
 
 # SECURITY NOTE: The following administrative endpoints have been removed for security:
 # - /api/recreate-users-table - Could delete all user data (no authentication)

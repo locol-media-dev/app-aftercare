@@ -142,6 +142,9 @@ def login_user(username, password):
                     "success": False,
                     "message": result.get("message") or "Your account isn't ready yet",
                     "holds": result["holds"],
+                    # Proof of the correct password for "Send the link again". Kept in
+                    # session state only, never rendered (CORE-14).
+                    "hold_session": result.get("hold_session"),
                 }
             if result.get("success") is False:
                 ref = result.get("error")
@@ -169,6 +172,7 @@ def show_login_form():
         if submit_login:
             if username and password:
                 result = login_user(username, password)
+                st.session_state.pop("_held_login", None)
                 if result["success"]:
                     # Clear context if different user is signing in
                     previous_user_id = st.session_state.get('user_id')
@@ -185,15 +189,61 @@ def show_login_form():
                 elif result.get("holds"):
                     # Right password, account held: say what is outstanding rather
                     # than "invalid password", which would send them to reset it.
-                    lines = _hold_lines(result["holds"])
-                    body = escape_markdown(result["message"])
-                    if lines:
-                        body += "\n\n" + bullet_list(lines)
-                    st.info(body)
+                    # Rendered after the form (show_held_login), because the resend
+                    # buttons can't live inside a form and must survive a rerun.
+                    st.session_state["_held_login"] = {
+                        "message": result["message"],
+                        "holds": result["holds"],
+                        "hold_session": result.get("hold_session"),
+                    }
                 else:
                     st.error(result["message"])
             else:
                 st.error("Please enter both username and password")
+
+    show_held_login()
+
+
+def resend_hold_link(hold_session, hold):
+    """Ask BackEnd to mint a fresh link for `hold` and have its plugin email it."""
+    try:
+        response = requests.post(f"{LOCOL_API_URL}/api/holds/resend-link",
+                                 json={"hold_session": hold_session, "hold": hold}, timeout=10)
+        if response.status_code == 200:
+            result = response.json()
+            return {"success": bool(result.get("success")), "message": result.get("message") or ""}
+        if response.status_code == 429:
+            return {"success": False, "message": TOO_MANY_ATTEMPTS}
+    except requests.exceptions.ConnectionError:
+        return {"success": False, "message": f"Could not connect to server at {LOCOL_API_URL}"}
+    except Exception as e:
+        print(f"[ERROR] Resend request failed: {e!r}")
+    return {"success": False, "message": f"Something went wrong. {GENERIC_TRY_LATER}"}
+
+
+def show_held_login():
+    """A held account's login result: what's outstanding, and resend buttons where offered."""
+    held = st.session_state.get("_held_login")
+    if not held:
+        return
+    lines = _hold_lines(held["holds"])
+    body = escape_markdown(held["message"])
+    if lines:
+        body += "\n\n" + bullet_list(lines)
+    st.info(body)
+
+    if not held.get("hold_session"):
+        return
+    for hold in held["holds"]:
+        if not hold.get("resendable"):
+            continue
+        # Hold names are ^[a-z0-9_]+$ (plugins.yaml), so safe as a widget key.
+        if st.button("Send the link again", key=f"resend_{hold['name']}"):
+            result = resend_hold_link(held["hold_session"], hold["name"])
+            if result["success"]:
+                st.success(escape_markdown(result["message"]))
+            else:
+                st.warning(escape_markdown(result["message"]))
 
 def show_registration_result(result):
     """Render what register_user() returned. All plugin-sourced text is escaped."""

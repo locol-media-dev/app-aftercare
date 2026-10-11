@@ -55,6 +55,11 @@ it, just log in. Opening a link doesn't log you in.
 The extra press is deliberate. Some workplace email systems open links before you do,
 to check them for malware. Without the button, that check could use up your link.
 
+**Need the email again?** When logging in shows "Your account isn't ready yet" for
+something with a link, there's a **Send the link again** button. It sends a fresh link
+to your address (shown partly hidden, e.g. a•••@example.com), and the old one stops
+working. You can ask a few times a day.
+
 If you're signed out in the middle of a session with **"Your account needs attention
 before you can continue"**, log in again to see what's needed.
 

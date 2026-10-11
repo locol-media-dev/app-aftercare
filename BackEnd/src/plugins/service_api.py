@@ -191,7 +191,7 @@ def _new_link(user_id: str, hold: str, ttl_hours: int) -> Optional[str]:
     with shared_db.connection() as conn:
         if not any(h["name"] == hold for h in holds.get_holds(user_id, conn=conn)):
             return None
-        return mint(user_id, hold, ttl_hours, conn)
+        return mint(user_id, hold, ttl_hours, conn, issued_by="plugin")
 
 
 # ---- routes -----------------------------------------------------------------

@@ -76,20 +76,34 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def mint(user_id: str, hold: str, ttl_hours: int, conn: sqlite3.Connection) -> str:
+ISSUED_BY = ("registration", "plugin", "login")
+
+
+def mint(user_id: str, hold: str, ttl_hours: int, conn: sqlite3.Connection,
+         issued_by: str = "registration") -> str:
     """Issue a link that lifts `hold` from `user_id`, replacing any unused earlier one.
 
     Runs on the caller's connection, so at registration the token commits with the
-    account and its holds, or not at all.
+    account and its holds, or not at all. Earlier unused links are expired rather than
+    deleted: their rows record when links were issued, which the login-screen resend
+    limit counts (plugins/resend.py). `issued_by` says who asked: registration, the
+    owning plugin (service API), or the person from the login screen.
     """
+    if issued_by not in ISSUED_BY:
+        raise ValueError(f"issued_by must be one of {ISSUED_BY}")
     token = secrets.token_urlsafe(TOKEN_BYTES)
+    now = time.time()
     conn.execute(
-        "DELETE FROM hold_redemptions WHERE user_id = ? AND hold = ? AND used_at IS NULL",
+        "UPDATE hold_redemptions SET expires_at = 0 WHERE user_id = ? AND hold = ? AND used_at IS NULL",
         (user_id, hold),
     )
     conn.execute(
-        "INSERT INTO hold_redemptions (token_hash, user_id, hold, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)",
-        (_hash(token), user_id, hold, time.time() + ttl_hours * 3600),
+        """
+        INSERT INTO hold_redemptions
+            (token_hash, user_id, hold, expires_at, used_at, ttl_hours, created_at, issued_by)
+        VALUES (?, ?, ?, ?, NULL, ?, ?, ?)
+        """,
+        (_hash(token), user_id, hold, now + ttl_hours * 3600, ttl_hours, now, issued_by),
     )
     return f"{web_url()}/?redeem={token}"
 

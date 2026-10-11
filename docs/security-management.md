@@ -190,8 +190,13 @@ outside `/api/plugin/`.
 before a hold is refused (`403 account_on_hold`) by the same `ensure_user_context`
 dependency, so holds are a partial, per-account revocation that no route can forget.
 Hold messages appear only after a correct password, so login's non-enumeration
-property is unchanged. The one new public route, `POST /api/holds/redeem`, is
-rate-limited and answers every failure identically ([plugins.md §8](./plugins.md#8-holds-and-redeem-links)).
+property is unchanged. Two new public routes come with holds:
+- `POST /api/holds/redeem` is rate-limited and answers every failure identically;
+- `POST /api/holds/resend-link` accepts only a 15-minute, hash-stored hold session
+  issued after a correct password, is rate-limited per IP and per account, and can only
+  mint a fresh link for that account's own hold.
+
+See [plugins.md §8](./plugins.md#8-holds-and-redeem-links).
 
 ## 5. Handling text we didn't write
 

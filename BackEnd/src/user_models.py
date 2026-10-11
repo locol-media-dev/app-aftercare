@@ -5,6 +5,8 @@ class HoldInfo(BaseModel):
     """A hold as shown to the account's owner: which condition, and what to do about it."""
     name: str
     message: str
+    # True when the owner can ask for this hold's link again from the login screen.
+    resendable: bool = False
 
 class RegisterUserRequest(BaseModel):
     username: str
@@ -47,3 +49,15 @@ class LoginUserResponse(BaseModel):
     error: Optional[str] = None
     # Only ever filled after a correct password (see holds.py).
     holds: list[HoldInfo] = Field(default_factory=list)
+    # Issued with holds when any is resendable: proof of the correct password that
+    # POST /api/holds/resend-link accepts for 15 minutes (plugins/resend.py). Web keeps
+    # it server-side. Never set on a failed login.
+    hold_session: Optional[str] = None
+
+class ResendHoldLinkRequest(BaseModel):
+    hold_session: str
+    hold: str
+
+class ResendHoldLinkResponse(BaseModel):
+    success: bool
+    message: str

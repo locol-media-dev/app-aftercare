@@ -264,7 +264,7 @@
   "info": {
     "description": "Plugins call core back with `Authorization: Bearer <api token>`. Every route is rate-limited per plugin (120/minute). Holds can only be acted on by the plugin that owns them (403 otherwise).",
     "title": "Locol Content AI plugin service API",
-    "version": "1.0.0"
+    "version": "1.1.0"
   },
   "openapi": "3.1.0",
   "paths": {

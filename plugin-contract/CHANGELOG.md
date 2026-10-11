@@ -3,6 +3,18 @@
 Versions follow semver: minor releases only add, major releases change or remove.
 Each entry names the core release it shipped in.
 
+## 1.1.0
+
+Additions only. Plugins built for 1.0 keep working.
+
+- **Event `user.hold.link_reissued` v1** (async, **owner-only**): the account owner
+  asked, from the login screen, for a fresh link for one hold. `data` is `{user_id,
+  username, email, hold, redeem_links: {hold: url}}`. Core has already minted the link
+  and expired the previous one. Only the plugin whose `owns_holds` contains `hold`
+  receives it. Subscribing to it requires a non-empty `owns_holds`.
+- **Owner-only events:** a new delivery rule. An owner-only event goes only to the
+  owner of the hold it names, whatever else subscribes.
+
 ## 1.0.0
 
 First published contract.

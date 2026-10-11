@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field
 
 from plugins.contract import PLUGIN_CONTRACT_VERSION, TEST_ONLY_SIGNING_SECRET
 from plugins.events import (
-    CATALOGUE, HoldLifted, HoldRef, RegistrationRequested, UserRegistered,
+    CATALOGUE, HoldLifted, HoldLinkReissued, HoldRef, RegistrationRequested, UserRegistered,
 )
 from plugins.hooks import MAX_HOLDS_PER_PLUGIN, MAX_MESSAGES_PER_PLUGIN, MAX_REDEEM_TTL_HOURS
 from plugins.signing import sign
@@ -192,12 +192,18 @@ def _fixture_payloads() -> dict:
         user_id="0192f000-0000-7000-8000-000000000001", username="example-user",
         email="user@example.com", hold="example_hold", lifted_by="redemption", remaining_holds=[],
     )
+    reissued = HoldLinkReissued(
+        user_id="0192f000-0000-7000-8000-000000000001", username="example-user",
+        email="user@example.com", hold="example_hold",
+        redeem_links={"example_hold": "https://app.example.com/?redeem=EXAMPLE-TOKEN-NOT-REAL-2"},
+    )
     requested_data = requested.model_dump(mode="json")
     requested_data["password"] = requested.password.get_secret_value()
     return {
         "user.registration.requested": requested_data,
         "user.registered": registered.model_dump(mode="json"),
         "user.hold.lifted": lifted.model_dump(mode="json"),
+        "user.hold.link_reissued": reissued.model_dump(mode="json"),
     }
 
 

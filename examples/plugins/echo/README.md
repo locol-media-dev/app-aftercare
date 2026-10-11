@@ -62,6 +62,7 @@ plugins:
       - { event: user.registration.requested, mode: sync, timeout_seconds: 2, on_failure: deny }
       - { event: user.registered, mode: async }
       - { event: user.hold.lifted, mode: async }
+      - { event: user.hold.link_reissued, mode: async }   # "Send the link again" (contract 1.1)
 ```
 
 Then register in the Web app:

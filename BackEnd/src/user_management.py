@@ -10,6 +10,7 @@ from plugins.events import HoldRef, RegistrationRequested, UserRegistered
 from plugins.outbox import enqueue as enqueue_event
 from plugins.redemption import mint as mint_redeem_link
 from plugins.hooks import run_decision_hook
+from plugins.resend import issue_hold_session, owner_can_send, resendable_holds
 from plugins import registry as plugin_registry
 import password_policy
 import shared_db
@@ -271,11 +272,22 @@ def login_user(request: LoginUserRequest) -> LoginUserResponse:
             # rather than being let in by a config change nobody meant as approval.
             held = get_holds(user_id, conn=conn)
             if held:
+                # Holds whose link the owner may ask for again (CORE-14). Only offered
+                # when the owning plugin can actually send it.
+                resendable = {
+                    name for name in resendable_holds(user_id, conn)
+                    if owner_can_send(name)
+                }
                 return LoginUserResponse(
                     success=True,
                     authenticated=False,
                     message=ACCOUNT_NOT_READY,
-                    holds=[HoldInfo(name=h["name"], message=h["message"]) for h in held],
+                    holds=[
+                        HoldInfo(name=h["name"], message=h["message"],
+                                 resendable=h["name"] in resendable)
+                        for h in held
+                    ],
+                    hold_session=issue_hold_session(user_id, conn) if resendable else None,
                 )
 
             # Update last login time
