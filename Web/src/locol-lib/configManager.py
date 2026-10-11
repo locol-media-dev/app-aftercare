@@ -3,6 +3,7 @@ import requests
 import uuid
 from datetime import datetime
 
+from apiClient import api_get, api_post, api_put, api_delete
 from apiClient import LOCOL_API_URL, get_api_headers as get_auth_headers
 
 # =============================================================================
@@ -12,7 +13,7 @@ from apiClient import LOCOL_API_URL, get_api_headers as get_auth_headers
 def fetch_llms():
     """Fetch all LLM records"""
     try:
-        response = requests.get(
+        response = api_get(
             f"{LOCOL_API_URL}/api/llms",
             headers=get_auth_headers(),
             timeout=10
@@ -28,7 +29,7 @@ def fetch_llms():
 def create_llm(data):
     """Create a new LLM record"""
     try:
-        response = requests.post(
+        response = api_post(
             f"{LOCOL_API_URL}/api/llms",
             json=data,
             headers=get_auth_headers(),
@@ -47,7 +48,7 @@ def create_llm(data):
 def update_llm(llm_id, data):
     """Update an LLM record"""
     try:
-        response = requests.put(
+        response = api_put(
             f"{LOCOL_API_URL}/api/llms/{llm_id}",
             json=data,
             headers=get_auth_headers(),
@@ -61,7 +62,7 @@ def update_llm(llm_id, data):
 def delete_llm(llm_id):
     """Delete an LLM record"""
     try:
-        response = requests.delete(
+        response = api_delete(
             f"{LOCOL_API_URL}/api/llms/{llm_id}",
             headers=get_auth_headers(),
             timeout=10
@@ -78,7 +79,7 @@ def delete_llm(llm_id):
 def fetch_channels():
     """Fetch all channel records"""
     try:
-        response = requests.get(
+        response = api_get(
             f"{LOCOL_API_URL}/api/channels",
             headers=get_auth_headers(),
             timeout=10
@@ -94,7 +95,7 @@ def fetch_channels():
 def create_channel(data):
     """Create a new channel record"""
     try:
-        response = requests.post(
+        response = api_post(
             f"{LOCOL_API_URL}/api/channels",
             json=data,
             headers=get_auth_headers(),
@@ -113,7 +114,7 @@ def create_channel(data):
 def update_channel(channel_id, data):
     """Update a channel record"""
     try:
-        response = requests.put(
+        response = api_put(
             f"{LOCOL_API_URL}/api/channels/{channel_id}",
             json=data,
             headers=get_auth_headers(),
@@ -127,7 +128,7 @@ def update_channel(channel_id, data):
 def delete_channel(channel_id):
     """Delete a channel record"""
     try:
-        response = requests.delete(
+        response = api_delete(
             f"{LOCOL_API_URL}/api/channels/{channel_id}",
             headers=get_auth_headers(),
             timeout=10
@@ -144,7 +145,7 @@ def delete_channel(channel_id):
 def fetch_prompts():
     """Fetch all prompt records"""
     try:
-        response = requests.get(
+        response = api_get(
             f"{LOCOL_API_URL}/api/prompts",
             headers=get_auth_headers(),
             timeout=10
@@ -160,7 +161,7 @@ def fetch_prompts():
 def create_prompt(data):
     """Create a new prompt record"""
     try:
-        response = requests.post(
+        response = api_post(
             f"{LOCOL_API_URL}/api/prompts",
             json=data,
             headers=get_auth_headers(),
@@ -179,7 +180,7 @@ def create_prompt(data):
 def update_prompt(prompt_id, data):
     """Update a prompt record"""
     try:
-        response = requests.put(
+        response = api_put(
             f"{LOCOL_API_URL}/api/prompts/{prompt_id}",
             json=data,
             headers=get_auth_headers(),
@@ -193,7 +194,7 @@ def update_prompt(prompt_id, data):
 def delete_prompt(prompt_id):
     """Delete a prompt record"""
     try:
-        response = requests.delete(
+        response = api_delete(
             f"{LOCOL_API_URL}/api/prompts/{prompt_id}",
             headers=get_auth_headers(),
             timeout=10

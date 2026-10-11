@@ -8,6 +8,7 @@ import time
 import requests
 import yaml
 from uuid_utils import uuid7
+from apiClient import api_get, api_post
 from apiClient import (
     LOCOL_API_URL,
     LOCOL_WWW_URL,
@@ -158,7 +159,7 @@ def send_to_brainstorm_llm(survey_data, strategic_data=None):
         }
         
         # Send POST request to LLM endpoint
-        response = requests.post(
+        response = api_post(
             f"{LOCOL_API_URL}/api/invoke-brainstorm-llm",
             json=combined_data,
             headers=get_api_headers(),
@@ -200,7 +201,7 @@ def send_to_brainstorm_llm(survey_data, strategic_data=None):
 def get_saved_story_ideas():
     """Retrieve previously saved story ideas from the backend"""
     try:
-        response = requests.get(
+        response = api_get(
             f"{LOCOL_API_URL}/api/get-story-ideas",
             headers=get_api_headers(),
             timeout=10
@@ -221,7 +222,7 @@ def send_to_story_creation_llm(survey_data):
             "business_survey": survey_data,
             "timestamp": datetime.now().isoformat()
         }
-        response = requests.post(
+        response = api_post(
             f"{LOCOL_API_URL}/api/invoke-story-creation-llm",
             json=payload,
             headers=get_api_headers(),
@@ -273,7 +274,7 @@ def create_story_project(project_name, summary_text, skill_content):
     """Create a new project pre-filled with Generated Story survey data."""
     try:
         # Fetch existing projects
-        response = requests.get(f"{LOCOL_API_URL}/api/get-projects", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{LOCOL_API_URL}/api/get-projects", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             existing = response.json()
         else:
@@ -287,7 +288,7 @@ def create_story_project(project_name, summary_text, skill_content):
         existing.append(new_item)
 
         # Persist updated project list
-        persist_resp = requests.post(
+        persist_resp = api_post(
             f"{LOCOL_API_URL}/api/persist-projects",
             json={"dropdownList": existing},
             headers=get_api_headers(),
@@ -307,7 +308,7 @@ def create_story_project(project_name, summary_text, skill_content):
             "question_set": "Generated Story",
             "timestamp": now,
         }
-        save_resp = requests.post(
+        save_resp = api_post(
             f"{LOCOL_API_URL}/api/save-project",
             json=survey_payload,
             headers=get_api_headers(),
@@ -329,7 +330,7 @@ def save_business_survey_data(survey_data):
             "survey_data": survey_data,
             "timestamp": datetime.now().isoformat()
         }
-        response = requests.post(f"{LOCOL_API_URL}/api/save-business-survey", json=payload, headers=get_api_headers(), timeout=10)
+        response = api_post(f"{LOCOL_API_URL}/api/save-business-survey", json=payload, headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             return {"success": True, "message": "Business survey saved successfully!"}
         else:
@@ -342,7 +343,7 @@ def save_business_survey_data(survey_data):
 def get_business_survey_data():
     """Get business survey data from the API"""
     try:
-        response = requests.get(f"{LOCOL_API_URL}/api/get-business-survey", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{LOCOL_API_URL}/api/get-business-survey", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             return response.json()
         else:

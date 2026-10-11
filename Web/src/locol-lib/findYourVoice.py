@@ -1,6 +1,7 @@
 import requests
 import streamlit as st
 
+from apiClient import api_post, api_put, api_delete
 from apiClient import LOCOL_API_URL, LLM_REQUEST_TIMEOUT, get_api_headers, FIND_YOUR_VOICE_ENABLED
 from voices import fetch_voices, name_exists
 
@@ -38,7 +39,7 @@ if st.button("Analyze Voice", type="primary", disabled=not FIND_YOUR_VOICE_ENABL
     else:
         with st.spinner(f"Searching for u/{reddit_username.strip()}'s writing style..."):
             try:
-                response = requests.post(
+                response = api_post(
                     f"{LOCOL_API_URL}/api/findYourVoice",
                     json={"reddit_username": reddit_username.strip()},
                     headers=get_api_headers(),
@@ -83,7 +84,7 @@ if st.session_state.get("voice_prompt"):
             st.error(f"A voice named '{voice_name.strip()}' already exists. Please choose a different name.")
         else:
             try:
-                resp = requests.post(
+                resp = api_post(
                     f"{LOCOL_API_URL}/api/voices",
                     json={"name": voice_name.strip(), "voice_prompt": st.session_state.voice_prompt},
                     headers=get_api_headers(),
@@ -137,7 +138,7 @@ if created:
         st.error(f"A voice named '{new_voice_name.strip()}' already exists. Please choose a different name.")
     else:
         try:
-            resp = requests.post(
+            resp = api_post(
                 f"{LOCOL_API_URL}/api/voices",
                 json={"name": new_voice_name.strip(), "voice_prompt": new_voice_prompt.strip()},
                 headers=get_api_headers(),
@@ -208,7 +209,7 @@ else:
                                 st.error(f"A voice named '{new_name.strip()}' already exists. Please choose a different name.")
                             else:
                                 try:
-                                    resp = requests.post(
+                                    resp = api_post(
                                         f"{LOCOL_API_URL}/api/voices",
                                         json={"name": new_name.strip(), "voice_prompt": edit_prompt.strip()},
                                         headers=get_api_headers(),
@@ -237,7 +238,7 @@ else:
                                 st.error(f"A voice named '{edit_name.strip()}' already exists. Please choose a different name.")
                             else:
                                 try:
-                                    resp = requests.put(
+                                    resp = api_put(
                                         f"{LOCOL_API_URL}/api/voices/{vid}",
                                         json={"name": edit_name.strip(), "voice_prompt": edit_prompt.strip()},
                                         headers=get_api_headers(),
@@ -269,7 +270,7 @@ else:
                 with col_yes:
                     if st.button("🗑 Yes, Delete", key=f"confirm_del_{vid}", type="primary"):
                         try:
-                            resp = requests.delete(
+                            resp = api_delete(
                                 f"{LOCOL_API_URL}/api/voices/{vid}",
                                 headers=get_api_headers(),
                                 timeout=10,

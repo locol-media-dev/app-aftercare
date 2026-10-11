@@ -3,7 +3,6 @@ import sys
 import os
 import requests
 import json
-from datetime import datetime
 
 # Add the current directory and locol-lib to Python path so we can import survey modules
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -15,7 +14,10 @@ for path in (current_dir, locol_lib_dir):
 # Logo path
 LOGO_PATH = os.path.join(current_dir, "locol-logo.png")
 
+from apiClient import api_get
 from apiClient import LOCOL_API_URL, LOCOL_WWW_URL, get_api_headers
+from plainText import escape_markdown, bullet_list
+from session import NOTICE_KEY, clear_user_context, sign_out
 # Shared library modules only - never import a page module (projectSurvey.py,
 # survey.py, ...) from here: that re-runs the page's top-level Streamlit code on
 # every page and makes any error in it break the whole app's sidebar.
@@ -52,101 +54,118 @@ def init_auth_session():
     if 'jwt_token' not in st.session_state:
         st.session_state.jwt_token = None
 
-def clear_user_context():
-    """Clear all user-specific session state when a different user signs in"""
-    # Business survey context
-    keys_to_clear = [
-        'survey_data', 'survey_completed', 'business_survey_current_page',
-        'content_ideas', 'llm_response', 'llm_loading', 'business_survey_loaded',
-        # Project survey context
-        'dropdown_list', 'selected_project', 'strategic_survey_data',
-        'strategic_survey_completed', 'current_strategic_page', 'strategic_insights',
-        'brainstorming_data', 'strategic_llm_loading', 'questions_config',
-        'show_create_project', 'available_question_sets'
-    ]
-    for key in keys_to_clear:
-        if key in st.session_state:
-            del st.session_state[key]
+GENERIC_TRY_LATER = "Please try again later."
+TOO_MANY_ATTEMPTS = "Too many attempts. Please wait a while and try again."
+
+
+def _hold_lines(holds):
+    """The non-empty messages from a list of holds, in order."""
+    return [h.get("message", "") for h in holds or [] if str(h.get("message", "")).strip()]
+
 
 def register_user(username, email, password):
-    """Register a new user"""
+    """Register a new user.
+
+    Returns a dict the form can display without parsing strings:
+    {success, message, user_id, reasons: [str], holds: [{name, message}], ref}.
+    `reasons` and hold messages can come from plugins, so they are untrusted text and
+    are only ever shown through plainText.escape_markdown (show_registration_result).
+    """
     try:
         payload = {
             "username": username,
             "email": email,
             "password": password,
-            "created_at": datetime.now().isoformat()
         }
-        
-        response = requests.post(f"{LOCOL_API_URL}/api/register-user", 
-                                json=payload, 
+
+        response = requests.post(f"{LOCOL_API_URL}/api/register-user",
+                                json=payload,
                                 timeout=10)
-        
+
         if response.status_code == 200:
             result = response.json()
             # A refusal the backend handled itself - a username already taken,
             # say - comes back as a 200 carrying success: false, so the status
             # code alone would report a rejected registration as a new account.
             # Same shape as login_user() below, which reads `authenticated`.
-            if not result.get("success"):
-                message = result.get("message") or "Registration failed"
-                error = result.get("error")
-                return {"success": False, "message": f"{message} ({error})" if error else message}
             return {
-                "success": True,
-                "message": result.get("message") or "User registered successfully!",
-                "user_id": result.get("user_id")
+                "success": bool(result.get("success")),
+                "message": result.get("message") or "Registration failed",
+                "user_id": result.get("user_id"),
+                "reasons": result.get("reasons") or [],
+                "holds": result.get("holds") or [],
+                # On failure the backend sends a log reference, never exception text.
+                "ref": result.get("error"),
             }
-        else:
-            return {"success": False, "message": f"Registration failed: {response.text}"}
+        if response.status_code == 429:
+            return {"success": False, "message": TOO_MANY_ATTEMPTS}
+        # Not the response body: a 422 or a proxy error page is not something to
+        # show a person signing up.
+        return {"success": False, "message": f"Registration failed. {GENERIC_TRY_LATER}"}
     except requests.exceptions.ConnectionError:
         return {"success": False, "message": f"Could not connect to server at {LOCOL_API_URL}"}
     except Exception as e:
-        return {"success": False, "message": f"Error registering user: {str(e)}"}
+        print(f"[ERROR] Registration request failed: {e!r}")
+        return {"success": False, "message": f"Registration failed. {GENERIC_TRY_LATER}"}
 
 def login_user(username, password):
-    """Login user"""
+    """Login user.
+
+    Returns {success, message, user_id, jwt_token, holds}. `holds` is non-empty only
+    when the password was right but the account is held. No token is minted then.
+    """
     try:
         from jwt_utils import create_jwt_token
-        
+
         payload = {
             "username": username,
             "password": password
         }
-        
-        response = requests.post(f"{LOCOL_API_URL}/api/login-user", 
-                                json=payload, 
+
+        response = requests.post(f"{LOCOL_API_URL}/api/login-user",
+                                json=payload,
                                 timeout=10)
-        
+
         if response.status_code == 200:
             result = response.json()
             if result.get("authenticated"):
                 user_id = result.get("user_id")
                 jwt_token = create_jwt_token(user_id)
                 return {
-                    "success": True, 
-                    "message": "Login successful!", 
+                    "success": True,
+                    "message": "Login successful!",
                     "user_id": user_id,
                     "jwt_token": jwt_token
                 }
-            else:
-                return {"success": False, "message": "Invalid username or password"}
-        else:
-            return {"success": False, "message": f"Login failed: {response.text}"}
+            if result.get("holds"):
+                return {
+                    "success": False,
+                    "message": result.get("message") or "Your account isn't ready yet",
+                    "holds": result["holds"],
+                }
+            if result.get("success") is False:
+                ref = result.get("error")
+                suffix = f" (ref: {ref})" if ref else ""
+                return {"success": False, "message": f"Login failed. {GENERIC_TRY_LATER}{suffix}"}
+            return {"success": False, "message": "Invalid username or password"}
+        if response.status_code == 429:
+            return {"success": False, "message": TOO_MANY_ATTEMPTS}
+        return {"success": False, "message": f"Login failed. {GENERIC_TRY_LATER}"}
     except requests.exceptions.ConnectionError:
         return {"success": False, "message": f"Could not connect to server at {LOCOL_API_URL}"}
     except Exception as e:
-        return {"success": False, "message": f"Error logging in: {str(e)}"}
+        print(f"[ERROR] Login request failed: {e!r}")
+        return {"success": False, "message": f"Login failed. {GENERIC_TRY_LATER}"}
 
 def show_login_form():
     """Display login form"""
     st.subheader("🔐 Login")
-    
+
     with st.form("login_form"):
         username = st.text_input("Username")
         password = st.text_input("Password", type="password")
         submit_login = st.form_submit_button("Login", type="primary", use_container_width=True)
-        
+
         if submit_login:
             if username and password:
                 result = login_user(username, password)
@@ -163,40 +182,142 @@ def show_login_form():
                     st.session_state.username = username
                     st.success(result["message"])
                     st.rerun()
+                elif result.get("holds"):
+                    # Right password, account held: say what is outstanding rather
+                    # than "invalid password", which would send them to reset it.
+                    lines = _hold_lines(result["holds"])
+                    body = escape_markdown(result["message"])
+                    if lines:
+                        body += "\n\n" + bullet_list(lines)
+                    st.info(body)
                 else:
                     st.error(result["message"])
             else:
                 st.error("Please enter both username and password")
 
+def show_registration_result(result):
+    """Render what register_user() returned. All plugin-sourced text is escaped."""
+    if result["success"]:
+        lines = _hold_lines(result.get("holds"))
+        if result.get("holds"):
+            # Logging in will not work until the holds are cleared, so this must not
+            # say "please login".
+            st.success("Account created")
+            if lines:
+                st.info(bullet_list(lines))
+            else:
+                st.info("Your account isn't ready to use yet.")
+        else:
+            st.success(escape_markdown(result["message"]))
+            st.info("Please login with your new credentials")
+        return
+
+    if result.get("reasons"):
+        st.error(escape_markdown(result["message"]) + "\n\n" + bullet_list(result["reasons"]))
+    elif result.get("ref"):
+        st.error(f"Registration failed. {GENERIC_TRY_LATER} (ref: {escape_markdown(result['ref'])})")
+    else:
+        st.error(escape_markdown(result["message"]))
+
 def show_registration_form():
-    """Display registration form"""
+    """Display registration form.
+
+    The backend's answer is shown after a rerun rather than inline, because the
+    password fields have to be emptied once a registration has been submitted, and a
+    widget's value can only be changed before it is drawn. Everything else the person
+    typed stays, so a rejected sign-up only needs the passwords re-entered.
+    """
     st.subheader("📝 Register")
-    
+
+    if st.session_state.pop("_registration_clear_passwords", False):
+        st.session_state["registration_password"] = ""
+        st.session_state["registration_confirm_password"] = ""
+
     with st.form("registration_form"):
-        username = st.text_input("Username")
-        email = st.text_input("Email")
-        password = st.text_input("Password", type="password")
-        confirm_password = st.text_input("Confirm Password", type="password")
+        username = st.text_input("Username", key="registration_username")
+        email = st.text_input("Email", key="registration_email")
+        password = st.text_input("Password", type="password", key="registration_password")
+        confirm_password = st.text_input("Confirm Password", type="password",
+                                         key="registration_confirm_password")
         submit_register = st.form_submit_button("Register", type="secondary", use_container_width=True)
-        
+
         if submit_register:
             if username and email and password and confirm_password:
                 if password == confirm_password:
-                    result = register_user(username, email, password)
-                    if result["success"]:
-                        st.success(result["message"])
-                        st.info("Please login with your new credentials")
-                    else:
-                        st.error(result["message"])
+                    st.session_state["_registration_result"] = register_user(username, email, password)
+                    st.session_state["_registration_clear_passwords"] = True
+                    st.rerun()
                 else:
                     st.error("Passwords do not match")
             else:
                 st.error("Please fill in all fields")
 
+    result = st.session_state.pop("_registration_result", None)
+    if result:
+        show_registration_result(result)
+
+REDEEM_INVALID = "This link is invalid or has expired."
+
+
+def redeem_hold_link(token):
+    """Ask BackEnd to redeem a hold link. Returns {success, message, remaining: [str]}."""
+    try:
+        response = requests.post(f"{LOCOL_API_URL}/api/holds/redeem",
+                                 json={"token": token}, timeout=10)
+        if response.status_code == 200:
+            result = response.json()
+            return {
+                "success": bool(result.get("success")),
+                "message": result.get("message") or REDEEM_INVALID,
+                "remaining": _hold_lines(result.get("remaining_holds")),
+            }
+        if response.status_code == 429:
+            return {"success": False, "message": TOO_MANY_ATTEMPTS, "remaining": []}
+    except requests.exceptions.ConnectionError:
+        return {"success": False, "message": f"Could not connect to server at {LOCOL_API_URL}", "remaining": []}
+    except Exception as e:
+        print(f"[ERROR] Redeem request failed: {e!r}")
+    return {"success": False, "message": f"Something went wrong. {GENERIC_TRY_LATER}", "remaining": []}
+
+
+def consume_redeem_link():
+    """Handle /?redeem=<token> (an emailed verification link, say) once.
+
+    The token is removed from the address bar straight away, so a refresh, a
+    bookmark or a screenshot cannot reuse it. The result is kept in session state and
+    shown above the login form (show_auth_notices). Redeeming never logs anyone in.
+    """
+    token = st.query_params.get("redeem")
+    if token is None:
+        return
+    del st.query_params["redeem"]
+    if token:
+        st.session_state["_redeem_result"] = redeem_hold_link(token)
+
+
+def show_auth_notices():
+    """One-off messages above the login form: a redeemed link, or a forced sign-out."""
+    notice = st.session_state.pop(NOTICE_KEY, None)
+    if notice:
+        st.warning(notice)
+
+    result = st.session_state.pop("_redeem_result", None)
+    if not result:
+        return
+    if not result["success"]:
+        st.error(escape_markdown(result["message"]))
+    elif result["remaining"]:
+        # Hold messages come from plugins: escaped like every other plugin text.
+        st.info(escape_markdown(result["message"]) + "\n\n" + bullet_list(result["remaining"]))
+    else:
+        st.success(escape_markdown(result["message"]))
+
+
 # Define page functions
 def home_page():
     """Home page with overview"""
     init_auth_session()
+    consume_redeem_link()
 
     col_logo, col_title, col_badge = st.columns([0.5, 3, 2])
     with col_logo:
@@ -239,11 +360,7 @@ def home_page():
             _, logout_col = st.columns([3, 1])
             with logout_col:
                 if st.button("🚪 Logout", type="secondary", use_container_width=True):
-                    clear_user_context()
-                    st.session_state.authenticated = False
-                    st.session_state.user_id = None
-                    st.session_state.jwt_token = None
-                    st.session_state.username = None
+                    sign_out()
                     st.success("Logged out successfully!")
                     st.rerun()
     
@@ -428,6 +545,8 @@ def home_page():
                 'or create a free account below.</p>',
                 unsafe_allow_html=True,
             )
+
+            show_auth_notices()
 
             tab1, tab2 = st.tabs(["🔐 Login", "📝 Register"])
 
@@ -677,7 +796,7 @@ def render_stage_overview():
 def _fetch_sidebar_projects():
     """Fetch the project list for the sidebar nav."""
     try:
-        response = requests.get(f"{LOCOL_API_URL}/api/get-projects/", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{LOCOL_API_URL}/api/get-projects/", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             return response.json()
         st.error(f"Failed to fetch projects ({response.status_code}): {response.text}")
@@ -689,7 +808,7 @@ def _fetch_sidebar_projects():
 def _fetch_sidebar_project_ideas(project_id):
     """Fetch a single project's ideas for the sidebar nav."""
     try:
-        response = requests.get(
+        response = api_get(
             f"{LOCOL_API_URL}/api/get-project-brainstorming-ideas",
             params={"project_id": project_id},
             headers=get_api_headers(),
