@@ -37,9 +37,9 @@ def test_defaults(password, expected):
 
 def test_characters_are_counted_after_nfkc():
     # "é" written as e + combining accent is 2 code points, 1 after NFKC.
-    decomposed = "é" * 8
+    decomposed = "e\u0301" * 8
     assert password_policy.problems(decomposed) == []
-    assert password_policy.problems("é" * 7) == ["Use at least 8 characters."]
+    assert password_policy.problems("e\u0301" * 7) == ["Use at least 8 characters."]
 
 
 def test_byte_limit_applies_within_the_character_limit():
