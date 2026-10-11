@@ -1,0 +1,26 @@
+{
+  "description": "Before an account is created. Plugins may reject it or place holds.",
+  "properties": {
+    "email": {
+      "title": "Email",
+      "type": "string"
+    },
+    "password": {
+      "description": "Sensitive. Sent only to plugins whose plugins.yaml entry lists 'password' in sensitive_fields, only on sync calls; absent otherwise. Never log or store it.",
+      "format": "password",
+      "title": "Password",
+      "type": "string",
+      "writeOnly": true
+    },
+    "username": {
+      "title": "Username",
+      "type": "string"
+    }
+  },
+  "required": [
+    "username",
+    "email"
+  ],
+  "title": "user.registration.requested v1 payload",
+  "type": "object"
+}

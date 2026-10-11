@@ -1,0 +1,9 @@
+{
+  "decision": "allow",
+  "holds": [
+    {
+      "message": "Check your inbox to verify your email.",
+      "name": "example_hold"
+    }
+  ]
+}

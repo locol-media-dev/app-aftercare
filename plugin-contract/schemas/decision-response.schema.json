@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "DecisionHold": {
+      "properties": {
+        "message": {
+          "default": "",
+          "description": "Plain text shown to the account owner. One line, max 300 chars.",
+          "title": "Message",
+          "type": "string"
+        },
+        "name": {
+          "description": "Must be one of the plugin's owns_holds, or it is dropped.",
+          "title": "Name",
+          "type": "string"
+        },
+        "redeem_ttl_hours": {
+          "default": 48,
+          "maximum": 168,
+          "minimum": 1,
+          "title": "Redeem Ttl Hours",
+          "type": "integer"
+        },
+        "redeemable": {
+          "default": false,
+          "description": "true: core mints a single-use redeem link for this hold.",
+          "title": "Redeemable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "title": "DecisionHold",
+      "type": "object"
+    }
+  },
+  "description": "A sync subscriber's answer (HTTP 2xx, JSON). Unknown keys are ignored.",
+  "properties": {
+    "decision": {
+      "enum": [
+        "allow",
+        "reject"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "holds": {
+      "description": "Only honoured with decision=allow.",
+      "items": {
+        "$ref": "#/$defs/DecisionHold"
+      },
+      "maxItems": 10,
+      "title": "Holds",
+      "type": "array"
+    },
+    "messages": {
+      "description": "Plain text reasons, shown on reject.",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 10,
+      "title": "Messages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "decision"
+  ],
+  "title": "DecisionResponse",
+  "type": "object"
+}

@@ -1,0 +1,18 @@
+{
+  "body": "{\"event\":\"user.registered\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000002\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"user_id\":\"0192f000-0000-7000-8000-000000000001\",\"username\":\"example-user\",\"email\":\"user@example.com\",\"holds\":[{\"name\":\"example_hold\",\"owner\":\"example-plugin\"}],\"redeem_links\":{\"example_hold\":\"https://app.example.com/?redeem=EXAMPLE-TOKEN-NOT-REAL\"}}}",
+  "description": "A valid user.registered delivery",
+  "expect": {
+    "contract_compatible": true,
+    "signature_valid": true
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Locol-Contract-Version": "1.0.0",
+    "X-Locol-Delivery": "00000000-0000-4000-8000-000000000002",
+    "X-Locol-Event": "user.registered",
+    "X-Locol-Signature": "v1=54d31bb1a71e71bf5a0edc88ddd938bc73cd60e1e3f22e06d7f3b3898c526e03",
+    "X-Locol-Timestamp": "1791590400"
+  },
+  "signing_secret": "locol-plugin-contract-test-only-secret-never-deploy",
+  "verify_at": 1791590430
+}

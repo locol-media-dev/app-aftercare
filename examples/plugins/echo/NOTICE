@@ -1,0 +1,8 @@
+Locol Content AI echo plugin (reference plugin)
+Copyright (C) 2026 Locol Media
+
+This directory (examples/plugins/echo/) is licensed under the Apache License,
+Version 2.0 (see LICENSE in this directory), like plugin-contract/. The rest of
+the Locol Content AI repository is licensed under the GNU General Public License
+v3.0; this directory is an exception. verify.py is a verbatim copy of
+plugin-contract/verify.py.

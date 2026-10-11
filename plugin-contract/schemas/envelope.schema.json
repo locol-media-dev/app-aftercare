@@ -1,0 +1,37 @@
+{
+  "description": "Every delivery's body. `data` is the event's payload (schemas/events/).",
+  "properties": {
+    "data": {
+      "additionalProperties": true,
+      "title": "Data",
+      "type": "object"
+    },
+    "delivery_id": {
+      "description": "UUID. Stable across retries of one delivery: deduplicate on it.",
+      "title": "Delivery Id",
+      "type": "string"
+    },
+    "event": {
+      "title": "Event",
+      "type": "string"
+    },
+    "occurred_at": {
+      "description": "ISO-8601, UTC.",
+      "title": "Occurred At",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "event",
+    "version",
+    "delivery_id",
+    "occurred_at",
+    "data"
+  ],
+  "title": "Envelope",
+  "type": "object"
+}

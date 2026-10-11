@@ -1,0 +1,18 @@
+{
+  "body": "{\"event\":\"user.registration.requested\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000001\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"username\":\"example-user\",\"email\":\"user@example.com\",\"password\":\"correct horse battery staple\"}}",
+  "description": "A valid user.registration.requested delivery to a plugin that opted in to the password",
+  "expect": {
+    "contract_compatible": true,
+    "signature_valid": true
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Locol-Contract-Version": "1.0.0",
+    "X-Locol-Delivery": "00000000-0000-4000-8000-000000000001",
+    "X-Locol-Event": "user.registration.requested",
+    "X-Locol-Signature": "v1=6aa4b09d59d970cccb6e0f917951018e318021068007e0812bdf4c6bcee040c3",
+    "X-Locol-Timestamp": "1791590400"
+  },
+  "signing_secret": "locol-plugin-contract-test-only-secret-never-deploy",
+  "verify_at": 1791590430
+}

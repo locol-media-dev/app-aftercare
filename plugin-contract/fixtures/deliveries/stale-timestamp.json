@@ -1,0 +1,18 @@
+{
+  "body": "{\"event\":\"user.registered\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000102\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"user_id\":\"0192f000-0000-7000-8000-000000000001\",\"username\":\"example-user\",\"email\":\"user@example.com\",\"holds\":[{\"name\":\"example_hold\",\"owner\":\"example-plugin\"}],\"redeem_links\":{\"example_hold\":\"https://app.example.com/?redeem=EXAMPLE-TOKEN-NOT-REAL\"}}}",
+  "description": "Correctly signed, but the timestamp is 10 minutes before verify_at: reject as a replay.",
+  "expect": {
+    "contract_compatible": true,
+    "signature_valid": false
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Locol-Contract-Version": "1.0.0",
+    "X-Locol-Delivery": "00000000-0000-4000-8000-000000000102",
+    "X-Locol-Event": "user.registered",
+    "X-Locol-Signature": "v1=9ef7cc8e1486339281cf80a12c489018fe8174bd9dec036baf9fda7ed47bd21a",
+    "X-Locol-Timestamp": "1791589830"
+  },
+  "signing_secret": "locol-plugin-contract-test-only-secret-never-deploy",
+  "verify_at": 1791590430
+}
