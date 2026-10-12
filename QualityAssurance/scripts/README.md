@@ -42,9 +42,9 @@ shuffling up.
 From the `QualityAssurance` folder, with Web on :8501 and BackEnd on :8000:
 
 ```bash
-.venv/Scripts/python scripts/register_user.py                                  # test02 / blahTest02
+.venv/Scripts/python scripts/register_user.py                                  # QA_USERNAME / QA_PASSWORD, default user01 / user01
 .venv/Scripts/python scripts/register_user.py --username test03 --password blahTest03
-.venv/Scripts/python scripts/register_user.py --email qa+test02@example.com
+.venv/Scripts/python scripts/register_user.py --email qa+user01@example.com
 
 .venv/Scripts/python scripts/01_business_survey_and_story_ideas.py             # Linux/macOS: .venv/bin/python
 .venv/Scripts/python scripts/01_business_survey_and_story_ideas.py --headed --slow-mo 300
@@ -67,9 +67,12 @@ From the `QualityAssurance` folder, with Web on :8501 and BackEnd on :8000:
 .venv/Scripts/python scripts/05_content_editor.py --keep                     # leave the probe idea behind
 ```
 
-`register_user.py` runs against the login page rather than an account, so
-`QA_USERNAME` / `QA_PASSWORD` do not apply to it — pass `--username` and
-`--password` instead. It verifies the new account by signing in as it, rather
+`register_user.py` creates the account the other scripts sign in as —
+`QA_USERNAME` / `QA_PASSWORD`, so `user01` / `user01` by default — and
+`--username` / `--password` override that for this script alone. A new account
+still needs an LLM key before anything that generates will work (see the
+[main README's Setup](../README.md#setup)), and Against a deployment
+that raises the 6-character password minimum, use a longer `QA_PASSWORD`. It verifies the new account by signing in as it, rather
 than trusting the form's confirmation message; that check is what caught Web
 reporting a registration the backend had refused as a success. BackEnd also
 rate-limits registration to **five attempts an hour**, so the script probes for
@@ -79,10 +82,8 @@ an existing account before spending one.
 BackEnd serves at `/www/index.html`, then comes back to the project page to
 confirm the edit arrived. It has no `--no-generate`, because a draft is its
 precondition rather than its finale — it always spends one LLM call unless
-`--idea` points it at an idea that is already drafted. Two things it found and
-now documents: the editor starts a guided tour on **every** load whose overlay
-swallows clicks until dismissed (`ContentEditorPage` handles this, so tests do
-not have to), and the toolbar's word count never updates — reported as a known
+`--idea` points it at an idea that is already drafted. One thing it found and
+now documents: the toolbar's word count never updates — reported as a known
 defect, not a failure. On a project with a dozen ideas the insights screen can
 take longer than the default 15s to settle; `QA_TIMEOUT_MS=60000` covers it.
 

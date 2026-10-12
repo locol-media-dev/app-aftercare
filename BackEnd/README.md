@@ -78,8 +78,8 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
 | `LOCOL_BIFROST_RETRY_INTERVAL` | `300` | Seconds a user is left alone after a failed provisioning attempt, so a Bifrost outage doesn't add a timed-out call to every request. |
 | `LOCOL_CORS_ALLOW_ORIGINS` | *(empty — no origin allowed)* | Comma-separated origins allowed to call the API from a browser. Empty leaves the CORS middleware inert, which is the intended state: the Content Editor is served from `/www` by this same app, and `Web` calls the API server-side where CORS never applies. Only set it if `LOCOL_WWW_URL` and `LOCOL_API_URL` point at different hosts — see [docs/security-management.md §7](../docs/security-management.md#7-the-network-edge) first, since the empty allowlist is one of three things standing in for a CSRF token. |
 | `DEBUG` | unset | Truthy values (`true`/`1`/`yes`) enable verbose LLM/agent logging. |
-| `LOCOL_PASSWORD_MIN_LENGTH` | `8` | Shortest password accepted at registration, in characters (after NFKC). Web reads it too, for the form hint. See `src/password_policy.py`. |
-| `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. A fixed 72-byte limit (bcrypt) applies on top. Invalid values: both fall back to 8/64, with an `[ERROR]`. |
+| `LOCOL_PASSWORD_MIN_LENGTH` | `6` | Shortest password accepted at registration, in characters (after NFKC). Web reads it too, for the form hint. A deliberately low floor; the cloud password-policy plugin enforces more. See `src/password_policy.py`. |
+| `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. A fixed 72-byte limit (bcrypt) applies on top. Invalid values: both fall back to 6/64, with an `[ERROR]`. |
 | `LOCOL_PLUGINS_ENABLED` | *(unset — off)* | Webhook plugins. Everything below is ignored unless this is truthy. See [docs/plugins.md](../docs/plugins.md). |
 | `LOCOL_PLUGINS_CONFIG_LOCATION` | `./config/plugins` | Directory holding `plugins.yaml`. |
 | `LOCOL_PLUGINS_SECRETS_LOCATION` | `../keys/plugins` | Directory holding each plugin's signing secret / API token files. |

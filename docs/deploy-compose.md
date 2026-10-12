@@ -225,7 +225,7 @@ variable reference, including the ones that only apply to a native run, is
 | `LOCOL_API_URL` | `http://localhost:8000` | What the browser calls for the API. See [§6](#6-reaching-it-from-another-machine) |
 | `LOCOL_WWW_URL` | `http://localhost:8000` | Base URL for Content Editor links |
 | `LOCOL_LLM_REQUEST_TIMEOUT` | `180` | Seconds the UI waits on an LLM-backed request |
-| `LOCOL_PASSWORD_MIN_LENGTH` | `8` | Shortest password allowed at registration, in characters |
+| `LOCOL_PASSWORD_MIN_LENGTH` | `6` | Shortest password allowed at registration, in characters |
 | `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. Passwords over 72 bytes are refused regardless ([password-hashing.md §3](./password-hashing.md#3-what-happens-when-you-register)) |
 | `DEBUG` | `false` | Verbose LLM/request logging |
 | `LOCOL_BOOTSTRAP` | `true` (set by the compose file; off in the image) | Whether the container creates missing keys and the accounts database ([§4](#4-what-the-first-start-creates)) |

@@ -106,9 +106,10 @@ data:
 
   # Password length rule at registration, in characters (BackEnd enforces it, the Web
   # form's hint shows it). Defaults shown. A fixed 72-byte limit (bcrypt) applies on
-  # top. Invalid values fall back to 8/64 with an [ERROR] in the log. The hosted
-  # deployment sets 12/64 to match the password-policy plugin, so the hint agrees.
-  # LOCOL_PASSWORD_MIN_LENGTH: "8"
+  # top. Invalid values fall back to 6/64 with an [ERROR] in the log. The hosted
+  # deployment sets 12/64 to match the password-policy plugin, so the hint agrees -
+  # without the plugin, 6 is a low floor for strangers signing up; raise it.
+  # LOCOL_PASSWORD_MIN_LENGTH: "6"
   # LOCOL_PASSWORD_MAX_LENGTH: "64"
 
   # ---- Plugins (off by default) ------------------------------------------------

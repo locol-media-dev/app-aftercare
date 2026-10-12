@@ -398,9 +398,8 @@ Each `plugins.yaml` entry declares `contract: "^1.0"` (`^`, `~`, exact, or compa
 such as `>=1.0, <2.0`). A range core doesn't satisfy is a config error. Every delivery
 and every service API response carries `X-Locol-Contract-Version`.
 
-**The licence boundary.** Core is GPLv3, and the combined work is AGPL-bound through
-Intro.js. Plugins are separate programs, in separate repositories, and may be
-proprietary. That rests on keeping them at arm's length:
+**The licence boundary.** Core is GPLv3. Plugins are separate programs, in separate
+repositories, and may be proprietary. That rests on keeping them at arm's length:
 
 - out-of-process;
 - talking only the documented JSON over HTTP;

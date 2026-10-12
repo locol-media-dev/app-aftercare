@@ -359,7 +359,7 @@ an item" is by definition its newest row.
 `FrontEnd/` compiles straight into `BackEnd/www/` via the `www` output target in
 [`stencil.config.ts`](../FrontEnd/stencil.config.ts), which also copies
 `src/includes/` verbatim — including `includes/vendor/`, which holds the
-third-party runtime assets (Quill, intro.js) the page used to pull from CDNs.
+third-party runtime assets (Quill) the page used to pull from CDNs.
 `BackEnd` mounts that directory at `/www`
 ([`main.py:144`](../BackEnd/src/main.py#L144)).
 

@@ -77,8 +77,7 @@ jobs:
           # org.opencontainers.image.source is emitted automatically from the repo and
           # is load-bearing, not cosmetic: it is what links the GHCR package back to
           # this repository in the GitHub UI. The licence label matches /LICENSE and
-          # /COPYRIGHT - note THIRD-PARTY-NOTICES.md records that bundled Intro.js is
-          # AGPL-3.0, so deploying this image carries a source-offer obligation.
+          # /COPYRIGHT.
           labels: |
             org.opencontainers.image.title=Locol Content AI
             org.opencontainers.image.description=AI content authoring app - FastAPI backend, Streamlit web UI and Content Editor in one container.
@@ -165,9 +164,8 @@ jobs:
           cp deploy/compose/docker-compose.yml "$NAME/"
           cp deploy/compose/.env.example "$NAME/"
           cp deploy/compose/README.md "$NAME/"
-          # The image bundles AGPL-3.0 Intro.js, so anyone deploying from this archive
-          # carries a source-offer obligation. Shipping the notices with it is the point,
-          # not decoration - see THIRD-PARTY-NOTICES.md.
+          # The archive is a distribution of a GPLv3 work, so the licence, copyright
+          # notice and third-party notices ship with it - see THIRD-PARTY-NOTICES.md.
           cp LICENSE COPYRIGHT THIRD-PARTY-NOTICES.md "$NAME/"
           # Empty, and that matters: the entrypoint fills them on the first start, and
           # their existing is what stops Docker creating them as root on Linux. `zip -r`

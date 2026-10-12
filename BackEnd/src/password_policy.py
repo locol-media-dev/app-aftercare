@@ -2,7 +2,7 @@
 
 Two operator settings, read once per process:
 
-    LOCOL_PASSWORD_MIN_LENGTH   default 8     characters
+    LOCOL_PASSWORD_MIN_LENGTH   default 6     characters
     LOCOL_PASSWORD_MAX_LENGTH   default 64    characters
 
 "Characters" are Unicode code points after NFKC normalisation, which is how people
@@ -22,8 +22,12 @@ for its form hint (Web/src/locol-lib/apiClient.py), with the same rules, so the 
 and the check agree. BackEnd and Web share a container, so one declaration reaches
 both (CLAUDE.md §4.10).
 
-Cloud deployments add stronger rules (common and breached passwords) through a plugin.
-This is the floor beneath it.
+Cloud deployments add stronger rules (a higher minimum, common and breached passwords)
+through a plugin. This is the floor beneath it, and the default minimum is deliberately
+low: 6 rather than NIST's 8, so a single-person or development install isn't made to
+invent a long password for an account only its owner uses (the QA suite's default
+account is `user01` / `user01`). A deployment that needs more raises the setting or
+runs the password-policy plugin, which refuses to go below 8 itself.
 """
 
 import os
@@ -31,7 +35,7 @@ import unicodedata
 from functools import lru_cache
 from typing import NamedTuple
 
-DEFAULT_MIN_LENGTH = 8
+DEFAULT_MIN_LENGTH = 6
 DEFAULT_MAX_LENGTH = 64
 LIMIT_CEILING = 1024
 BCRYPT_MAX_BYTES = 72

@@ -24,8 +24,8 @@ def configure(monkeypatch, min_length=None, max_length=None):
 # ---- the rule ---------------------------------------------------------------
 
 @pytest.mark.parametrize("password, expected", [
-    ("a" * 7, ["Use at least 8 characters."]),
-    ("a" * 8, []),
+    ("a" * 5, ["Use at least 6 characters."]),
+    ("a" * 6, []),
     ("a" * 64, []),
     ("a" * 65, ["Use at most 64 characters."]),
     ("", [password_policy.EMPTY]),
@@ -37,9 +37,9 @@ def test_defaults(password, expected):
 
 def test_characters_are_counted_after_nfkc():
     # "é" written as e + combining accent is 2 code points, 1 after NFKC.
-    decomposed = "e\u0301" * 8
+    decomposed = "e\u0301" * 6
     assert password_policy.problems(decomposed) == []
-    assert password_policy.problems("e\u0301" * 7) == ["Use at least 8 characters."]
+    assert password_policy.problems("e\u0301" * 5) == ["Use at least 6 characters."]
 
 
 def test_byte_limit_applies_within_the_character_limit():
@@ -66,7 +66,7 @@ def test_byte_limit_still_applies_when_max_is_above_72(monkeypatch):
 ])
 def test_invalid_settings_fall_back_to_defaults(monkeypatch, capsys, min_length, max_length):
     configure(monkeypatch, min_length, max_length)
-    assert password_policy.limits() == (8, 64)
+    assert password_policy.limits() == (6, 64)
     assert "[ERROR] Password length settings are invalid" in capsys.readouterr().out
 
 
@@ -92,7 +92,7 @@ def test_registration_reports_length_with_other_problems(shared_db_path, db_encr
     response = user_management.register_user(RegisterUserRequest(
         username=" ", email="nope", password="short"))
     assert response.success is False
-    assert "Use at least 8 characters." in response.reasons
+    assert "Use at least 6 characters." in response.reasons
     assert len(response.reasons) == 3
 
 

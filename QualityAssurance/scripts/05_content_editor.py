@@ -14,13 +14,8 @@ That costs **one LLM call**, because a draft is this script's precondition: the
 (projectSurvey.py checks `has_generated_content`). Pass `--idea` to work on an
 idea that is already drafted instead, which spends no LLM call.
 
-Five things about the editor decide how this is written:
+Four things about the editor decide how this is written:
 
-* **A guided tour covers the page on every load.** getting-started.js calls
-  `introJs().start()` unconditionally, remembering nothing between visits, and
-  its overlay intercepts every click - so the first thing any automation must do
-  is dismiss it. `ContentEditorPage.wait_until_loaded()` now does, and records
-  that it had to in `tour_seen`.
 * **Nothing is ready when the pane appears.** dynamic-dropdowns.js selects the
   item from the URL behind two chained `setTimeout`s, and only then looks up its
   channel/LLM combination and loads the draft - so the script waits for the item
@@ -267,9 +262,6 @@ def run(headed: bool, slow_mo: int, project_name: str | None,
             editor.wait_until_item_loaded()
             editor.wait_for_draft()
             checks.that("the editor opened in its own tab", editor.page != page)
-            # Not a defect, but worth stating: the tour is unconditional, so
-            # every visit starts behind it. ContentEditorPage dismisses it.
-            checks.that("the guided tour was up on open, and was dismissed", editor.tour_seen)
 
             loaded = editor.text()
             checks.that(f"the Content Editor pane holds the draft ({len(loaded)} chars)",

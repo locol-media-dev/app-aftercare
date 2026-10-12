@@ -123,6 +123,12 @@ def test_echo_plugin_imports_nothing_from_core():
 
     core_modules = {p.stem for p in (Path(main.__file__).parent).glob("*.py")} | {"plugins"}
     for path in ECHO_DIR.rglob("*.py"):
+        # Only the plugin's own code is under test. A local virtualenv (from running the
+        # echo plugin with uv) holds third-party packages, and one importing a module
+        # that happens to be called `main` would otherwise fail this as a core import.
+        if any(part.startswith(".") or part in ("venv", "__pycache__")
+               for part in path.relative_to(ECHO_DIR).parts[:-1]):
+            continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         imported = {
             (node.module or "").split(".")[0] if isinstance(node, ast.ImportFrom) else alias.name.split(".")[0]

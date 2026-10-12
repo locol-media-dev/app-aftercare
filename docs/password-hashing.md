@@ -128,7 +128,8 @@ request. It is never written to disk and never logged.
    ([password_policy.py](../BackEnd/src/password_policy.py)). Any problem comes back as a
    list of reasons, all at once.
 
-   The length rule is configurable: `LOCOL_PASSWORD_MIN_LENGTH` (default 8) and
+   The length rule is configurable: `LOCOL_PASSWORD_MIN_LENGTH` (default 6, a
+   deliberately low floor; the cloud password-policy plugin enforces more) and
    `LOCOL_PASSWORD_MAX_LENGTH` (default 64), counted in characters after Unicode NFKC
    normalisation. The registration form shows the same numbers. On top of that sits a
    fixed limit of **72 bytes**. bcrypt only uses the first 72 bytes of a password, and

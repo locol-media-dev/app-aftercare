@@ -45,13 +45,13 @@ def _password_limits():
     BackEnd logs the error; Web just shows the defaults it falls back to as well.
     """
     try:
-        low = int(os.environ.get('LOCOL_PASSWORD_MIN_LENGTH', '').strip() or 8)
+        low = int(os.environ.get('LOCOL_PASSWORD_MIN_LENGTH', '').strip() or 6)
         high = int(os.environ.get('LOCOL_PASSWORD_MAX_LENGTH', '').strip() or 64)
         if 1 <= low <= high <= 1024:
             return low, high
     except ValueError:
         pass
-    return 8, 64
+    return 6, 64
 
 
 PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH = _password_limits()
