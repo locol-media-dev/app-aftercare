@@ -193,7 +193,6 @@ the project's own notice. Third-party components keep their own licenses, listed
 `THIRD-PARTY-NOTICES.md`.
 
 [releases]: https://github.com/locol-media/locol-content-ai/releases/latest
-[releases]: https://github.com/locol-media/locol-content-ai/releases/latest
 [how-to-use]: https://github.com/locol-media/locol-content-ai/blob/main/docs/how-to-use.md
 [deploy-compose]: https://github.com/locol-media/locol-content-ai/blob/main/docs/deploy-compose.md
 [security]: https://github.com/locol-media/locol-content-ai/blob/main/docs/security-management.md
