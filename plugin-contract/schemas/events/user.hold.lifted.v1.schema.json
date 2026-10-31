@@ -1,0 +1,46 @@
+{
+  "description": "A hold was removed: by its plugin, by a redeemed link, or by an operator.",
+  "properties": {
+    "email": {
+      "title": "Email",
+      "type": "string"
+    },
+    "hold": {
+      "title": "Hold",
+      "type": "string"
+    },
+    "lifted_by": {
+      "enum": [
+        "plugin",
+        "redemption",
+        "operator"
+      ],
+      "title": "Lifted By",
+      "type": "string"
+    },
+    "remaining_holds": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Remaining Holds",
+      "type": "array"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    },
+    "username": {
+      "title": "Username",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "username",
+    "email",
+    "hold",
+    "lifted_by"
+  ],
+  "title": "user.hold.lifted v1 payload",
+  "type": "object"
+}

@@ -23,7 +23,6 @@ not two, and each copy carries its own license file.
 |---|---|---|---|
 | [Quill](https://quilljs.com/) | 2.0.2 | BSD-3-Clause | `FrontEnd/src/includes/vendor/`, `BackEnd/www/includes/vendor/` |
 | [stencil-quill](https://github.com/KillerCodeMonkey/stencil-quill) | 11.0.0 | MIT | `FrontEnd/` — `src/components/`, and the project scaffolding |
-| [Intro.js](https://introjs.com) | 7.2.0 | **AGPL-3.0**, or commercial | `FrontEnd/src/includes/`, `BackEnd/www/includes/` |
 
 ---
 
@@ -65,44 +64,7 @@ Copyright (c) 2018 Bengt Weiße
 ```
 
 Locol's own code in that folder — `src/index.html` and the Locol files in
-`src/includes/` (`auth.js`, `dynamic-*`, `getting-started.js`, `grid-master.*`,
-`prompt-window.*`, `quill-editor-window.js`) — is covered by this repository's
-GPLv3 license, not by the MIT license above. The vendored Quill and Intro.js
-files that also live under `src/includes/` are covered by their own licenses as
-listed here.
-
----
-
-### Intro.js — AGPL-3.0 (or a commercial license)
-
-Guided product tour, used by `FrontEnd/src/includes/getting-started.js`.
-
-- Files: `intro.min.js`, `introjs.min.css`
-- In: `FrontEnd/src/includes/` and `BackEnd/www/includes/`
-- License text: [`FrontEnd/src/includes/intro.LICENSE`](./FrontEnd/src/includes/intro.LICENSE)
-  (and the identical copy at `BackEnd/www/includes/intro.LICENSE`) — this is
-  upstream's own `license.md` from tag `v7.2.0`, verbatim: the dual-license
-  statement followed by the full GNU AGPL-3.0 text.
-
-```
-Copyright (C) 2012-2023 Afshin Mehrabani (afshin.meh@gmail.com)
-```
-
-The minified bundle's banner states only the copyright, so the license is easy
-to miss. It is **not** MIT. Upstream dual-licenses Intro.js from v2.0.0 onward:
-AGPL-3.0, or a paid commercial license from introjs.com for projects that need
-to keep their source proprietary.
-
-**What this adds for a deployed instance.** GPLv3 §13 expressly permits
-combining a GPLv3 work with AGPL-3.0 code, so this repository's license and
-Intro.js are compatible and it may be distributed as it stands. But AGPL §13
-then applies to the combination: users who interact with the running program
-*remotely over a network* must be offered the Corresponding Source. Plain GPLv3
-carries no such requirement — Intro.js is what brings it in.
-
-In practice, for anyone hosting this application: make the source available to
-your users, for example by linking this repository from the running app's UI.
-Publishing the repository is not by itself enough if your users cannot find it.
-If that does not suit your deployment, the alternatives are to purchase the
-Intro.js commercial license, or to replace it with a permissively licensed tour
-library.
+`src/includes/` (`auth.js`, `dynamic-*`, `grid-master.*`, `prompt-window.*`,
+`quill-editor-window.js`) — is covered by this repository's GPLv3 license, not
+by the MIT license above. The vendored Quill files that also live under
+`src/includes/vendor/` are covered by their own license as listed here.

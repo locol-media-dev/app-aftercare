@@ -2,8 +2,16 @@
 
 Unnumbered on purpose: this creates the account the numbered scripts run
 against, so it comes before all of them, but it consumes no state of its own and
-is not one of the app's stages. Defaults to the throwaway QA account `test02` /
-`blahTest02`.
+is not one of the app's stages. Defaults to the same account the rest of the
+suite signs in as - `QA_USERNAME` / `QA_PASSWORD`, so `user01` / `user01`
+unless overridden - so that registering and then running the suite needs no
+extra configuration.
+
+`user01` is six characters, exactly the app's default minimum
+(`LOCOL_PASSWORD_MIN_LENGTH`, BackEnd/src/password_policy.py). A deployment
+that raises it - the cloud password-policy plugin requires 12 - refuses the
+registration with its own password-length message; register with a longer
+password there and set `QA_PASSWORD` to match.
 
 Submitting the form is only half the job: the confirmation message says the
 call succeeded, not that the account is usable, so this script signs in as the
@@ -35,7 +43,7 @@ Usage, from the QualityAssurance folder:
     .venv/Scripts/python scripts/register_user.py
     .venv/Scripts/python scripts/register_user.py --headed --slow-mo 300
     .venv/Scripts/python scripts/register_user.py --username test03 --password blahTest03
-    .venv/Scripts/python scripts/register_user.py --email qa+test02@example.com
+    .venv/Scripts/python scripts/register_user.py --email qa+user01@example.com
 """
 from __future__ import annotations
 
@@ -58,11 +66,13 @@ from playwright.sync_api import Page, sync_playwright  # noqa: E402
 import config  # noqa: E402
 from pages import HomePage, LoginPage  # noqa: E402
 
-# The account this script exists to create. Overridable on the command line;
-# deliberately not config.USERNAME / config.PASSWORD, which name the *existing*
-# account the rest of the suite signs in as.
-USERNAME = "test02"
-PASSWORD = "blahTest02"
+# The account this script exists to create: the one the rest of the suite signs
+# in as, so a fresh account is immediately the one under test. It used to
+# default to a separate `test02`, which left the numbered scripts still signing
+# in as `user01` until QA_USERNAME was set - an easy trap. Overridable on the
+# command line.
+USERNAME = config.USERNAME
+PASSWORD = config.PASSWORD
 
 
 def default_email(username: str) -> str:
@@ -151,7 +161,9 @@ def run(headed: bool, slow_mo: int, username: str, email: str, password: str) ->
             home.logout()
 
             print(f"\n✅ '{username}' is registered and can sign in.")
-            print(f"   Point the suite at it with QA_USERNAME={username} and QA_PASSWORD=<password>")
+            if (username, password) != (config.USERNAME, config.PASSWORD):
+                print(f"   Point the suite at it with QA_USERNAME={username} and QA_PASSWORD=<password>")
+            print("   Give it an LLM key under ⚙️ Config Manager → 🤖 LLMs before running anything that generates.")
             return 0
 
         finally:

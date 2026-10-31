@@ -1,0 +1,58 @@
+{
+  "$defs": {
+    "HoldRef": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "owner": {
+          "title": "Owner",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "owner"
+      ],
+      "title": "HoldRef",
+      "type": "object"
+    }
+  },
+  "description": "After an account is created (and committed), with any holds it was given.",
+  "properties": {
+    "email": {
+      "title": "Email",
+      "type": "string"
+    },
+    "holds": {
+      "items": {
+        "$ref": "#/$defs/HoldRef"
+      },
+      "title": "Holds",
+      "type": "array"
+    },
+    "redeem_links": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Redeem Links",
+      "type": "object"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    },
+    "username": {
+      "title": "Username",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "username",
+    "email"
+  ],
+  "title": "user.registered v1 payload",
+  "type": "object"
+}

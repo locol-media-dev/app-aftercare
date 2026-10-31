@@ -20,15 +20,9 @@ import config
 class ContentEditorPage:
     """The editor tab: content pane, prompt input, history and prompt editor."""
 
-    #: intro.js's backdrop. It covers the whole page and swallows every click,
-    #: so nothing here works until the tour is dismissed.
-    TOUR_OVERLAY = ".introjs-overlay"
-
     def __init__(self, page: Page, base_url: str | None = None):
         self.page = page
         self.base_url = (base_url or config.API_URL).rstrip("/")
-        #: Whether a guided tour was up when this page finished loading.
-        self.tour_seen = False
 
     # ---- opening ----------------------------------------------------------
 
@@ -59,33 +53,7 @@ class ContentEditorPage:
 
     def wait_until_loaded(self, timeout: int | None = None) -> "ContentEditorPage":
         expect(self.content_editor).to_be_visible(timeout=timeout or config.DEFAULT_TIMEOUT)
-        self.tour_seen = self.dismiss_tour(timeout)
         return self
-
-    def dismiss_tour(self, timeout: int | None = None) -> bool:
-        """Close the guided tour, and report whether there was one to close.
-
-        getting-started.js calls `introJs().start()` unconditionally on every
-        load - nothing is remembered between visits - so the tour is up every
-        time the editor is opened, and its overlay intercepts every click until
-        it goes away. Dismissed through the tooltip's ✕, falling back to Escape
-        (`exitOnEsc` is on), because the overlay is exactly what a click would
-        have to pass through.
-        """
-        skip = self.page.locator(".introjs-skipbutton")
-        overlay = self.page.locator(self.TOUR_OVERLAY)
-        if not overlay.count() and not skip.count():
-            return False
-
-        if skip.count():
-            skip.first.click()
-        else:
-            self.page.keyboard.press("Escape")
-        expect(overlay).to_have_count(0, timeout=timeout or config.DEFAULT_TIMEOUT)
-        return True
-
-    def tour_visible(self) -> bool:
-        return self.page.locator(self.TOUR_OVERLAY).count() > 0
 
     def wait_until_item_loaded(self, timeout: int | None = None) -> "ContentEditorPage":
         """Wait for the item in the URL to finish selecting itself.

@@ -94,16 +94,17 @@ def main():
     sys.path.insert(0, BACKEND_SRC)
 
     import sqlite3
-    from db_manager import init_user_database, set_current_user, get_user_db_path, MAIN_DB_PATH
+    import shared_db
+    from db_manager import init_user_database, set_current_user, get_user_db_path
     from config_manager import get_channels_path, get_llms_path, get_prompt_templates_path
 
-    conn = sqlite3.connect(MAIN_DB_PATH)
+    conn = shared_db.connect()
     cursor = conn.cursor()
     cursor.execute("SELECT id, username FROM users")
     users = cursor.fetchall()
     conn.close()
 
-    print(f"Found {len(users)} account(s) in {MAIN_DB_PATH}")
+    print(f"Found {len(users)} account(s) in {shared_db.SHARED_DB_PATH}")
     for user_id, username in users:
         if args.dry_run:
             print(f"[dry-run] would backfill {username} ({user_id})")

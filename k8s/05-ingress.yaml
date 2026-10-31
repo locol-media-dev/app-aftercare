@@ -35,6 +35,17 @@ spec:
       paths:
       # Service ports by name (see 04-service.yaml), so a port change is confined to
       # 01-configmap.yaml and 03-deployment.yaml.
+      #
+      # The plugin service API is in-cluster only. The longest matching prefix wins,
+      # so this sends /api/plugin/* to a Service with no endpoints (503) before the
+      # /api rule below can reach BackEnd. See 04-service.yaml and docs/plugins.md.
+      - path: /api/plugin
+        pathType: Prefix
+        backend:
+          service:
+            name: locol-ai-plugin-api-blocked
+            port:
+              name: blocked
       - path: /api
         pathType: Prefix
         backend:

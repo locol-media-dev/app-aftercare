@@ -413,6 +413,21 @@ gateway-only key gets locked in the drawer.
 Several design choices around that are worth knowing, because each was made for a
 reason:
 
+**A held account gets its key later, not at registration.** With plugins enabled
+(cloud), a new account may carry a *hold*, such as an unverified email or a waitlist
+place ([plugins.md §8](./plugins.md#8-holds-and-redeem-links)). `register_user()`
+skips Bifrost for it: an account that may never be admitted shouldn't cost a budgeted
+virtual key. Nothing else is needed, because a held account can't make an
+authenticated request, and the first one it makes after its last hold is lifted runs
+the self-heal below.
+
+The same naming is why a plugin may only delete an account that was **never**
+provisioned (`DELETE /api/plugin/v1/users/{id}`, [plugins.md §9](./plugins.md#9-the-plugin-service-api)).
+Customers and virtual keys are found by username, and nothing here deletes them. A
+deleted provisioned account would hand its key, and its month's spend, to the next
+person who registers the same username. `bifrost_manager.is_provisioned()` is the
+read-only check.
+
 **It runs on every authenticated request, not just at registration.** That sounds
 wasteful and isn't: once the row holds a key, the whole thing costs one `SELECT`
 ([`_needs_provisioning`](../BackEnd/src/bifrost_manager.py#L548-L560) checks for the

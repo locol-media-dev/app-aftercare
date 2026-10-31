@@ -1,0 +1,36 @@
+{
+  "description": "The account owner asked, from the login screen, for a fresh link for one hold.\n\nCore has already minted the link (and expired the previous one). The plugin that\nowns the hold, and only that plugin, receives it and sends it.",
+  "properties": {
+    "email": {
+      "title": "Email",
+      "type": "string"
+    },
+    "hold": {
+      "title": "Hold",
+      "type": "string"
+    },
+    "redeem_links": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Redeem Links",
+      "type": "object"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    },
+    "username": {
+      "title": "Username",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "username",
+    "email",
+    "hold"
+  ],
+  "title": "user.hold.link_reissued v1 payload",
+  "type": "object"
+}

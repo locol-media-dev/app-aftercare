@@ -1,0 +1,6 @@
+{
+  "decision": "reject",
+  "messages": [
+    "Password must be at least 12 characters"
+  ]
+}

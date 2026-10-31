@@ -4,12 +4,12 @@ from typing import Optional
 from contextvars import ContextVar
 
 from sql_identifiers import quote_identifier
+import shared_db
 
 # Context variable for current user context (works with async/await)
 _current_user_id: ContextVar[Optional[str]] = ContextVar('current_user_id', default=None)
 
-# Global database paths  
-MAIN_DB_PATH = "./db/persistent_data.sqlite"
+# Per-user database directory. The shared database's path lives in shared_db.py.
 USER_DB_DIR = "./db/users"
 
 def get_user_db_path(user_id: str) -> str:
@@ -57,12 +57,10 @@ def get_db_connection(user_specific: bool = True) -> sqlite3.Connection:
     Args:
         user_specific: If True, connect to current user's db. If False, connect to main db.
     """
-    if user_specific:
-        db_path = get_current_user_db_path()
-    else:
-        db_path = MAIN_DB_PATH
-    
-    return sqlite3.connect(db_path)
+    if not user_specific:
+        return shared_db.connect()
+
+    return sqlite3.connect(get_current_user_db_path())
 
 def init_user_database(user_id: str):
     """Initialize a new user database with all required tables and data"""

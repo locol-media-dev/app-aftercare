@@ -21,6 +21,10 @@ One container, three processes under supervisord, exactly as in
 | BackEnd (FastAPI) — API, Content Editor at `/www`, docs at `/docs` | 8000 | yes → `http://localhost:8000` |
 | sqlite-web — database admin UI | 8080 | **no** — see [§7](#7-why-sqlite-web-is-not-published) |
 
+**Plugins are not supported in this deployment yet.** The webhook plugin architecture
+([plugins.md](./plugins.md)) is used by the hosted (Kubernetes) edition only. Compose
+leaves `LOCOL_PLUGINS_ENABLED` unset, so none of it runs.
+
 Both published ports are needed. The Content Editor runs in your browser and calls the
 BackEnd directly, so `:8000` is not an internal detail — see
 [content-editor-flow.md](./content-editor-flow.md).
@@ -223,6 +227,8 @@ variable reference, including the ones that only apply to a native run, is
 | `LOCOL_API_URL` | `http://localhost:8000` | What the browser calls for the API. See [§6](#6-reaching-it-from-another-machine) |
 | `LOCOL_WWW_URL` | `http://localhost:8000` | Base URL for Content Editor links |
 | `LOCOL_LLM_REQUEST_TIMEOUT` | `180` | Seconds the UI waits on an LLM-backed request |
+| `LOCOL_PASSWORD_MIN_LENGTH` | `6` | Shortest password allowed at registration, in characters |
+| `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. Passwords over 72 bytes are refused regardless ([password-hashing.md §3](./password-hashing.md#3-what-happens-when-you-register)) |
 | `DEBUG` | `false` | Verbose LLM/request logging |
 | `LOCOL_BOOTSTRAP` | `true` (set by the compose file; off in the image) | Whether the container creates missing keys and the accounts database ([§4](#4-what-the-first-start-creates)) |
 

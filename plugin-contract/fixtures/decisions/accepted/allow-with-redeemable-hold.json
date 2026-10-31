@@ -1,0 +1,11 @@
+{
+  "decision": "allow",
+  "holds": [
+    {
+      "message": "Check your inbox to verify your email.",
+      "name": "example_hold",
+      "redeem_ttl_hours": 48,
+      "redeemable": true
+    }
+  ]
+}

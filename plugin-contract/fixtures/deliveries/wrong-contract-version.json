@@ -1,0 +1,18 @@
+{
+  "body": "{\"event\":\"user.registered\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000103\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"user_id\":\"0192f000-0000-7000-8000-000000000001\",\"username\":\"example-user\",\"email\":\"user@example.com\",\"holds\":[{\"name\":\"example_hold\",\"owner\":\"example-plugin\"}],\"redeem_links\":{\"example_hold\":\"https://app.example.com/?redeem=EXAMPLE-TOKEN-NOT-REAL\"}}}",
+  "description": "Correctly signed, but from a core whose contract major version this plugin does not support: the signature verifies, the version check should fail.",
+  "expect": {
+    "contract_compatible": false,
+    "signature_valid": true
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Locol-Contract-Version": "2.0.0",
+    "X-Locol-Delivery": "00000000-0000-4000-8000-000000000103",
+    "X-Locol-Event": "user.registered",
+    "X-Locol-Signature": "v1=b098d802d6fa01163d97d010285ef3eea9982a69beca81ef7010c8d2785fe886",
+    "X-Locol-Timestamp": "1791590400"
+  },
+  "signing_secret": "locol-plugin-contract-test-only-secret-never-deploy",
+  "verify_at": 1791590430
+}

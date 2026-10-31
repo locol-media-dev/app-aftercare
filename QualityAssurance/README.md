@@ -3,6 +3,134 @@
 Playwright page objects for the Locol Content AI UI, in Python — the same language as
 the app they drive.
 
+## Setup
+
+Four things have to be true before anything here runs: the app is up, the suite
+is installed, the account it signs in as exists, and **that account has a working
+LLM**. The last one is the easy one to miss, because nothing complains about it
+until the first AI call.
+
+### 1. The app is running
+
+Web on :8501 and BackEnd on :8000 — see
+[docs/deploy-local.md](../docs/deploy-local.md). The suite does not start them.
+A quick check that both answer:
+
+```powershell
+Invoke-WebRequest http://localhost:8501 -UseBasicParsing | Select-Object StatusCode
+Invoke-WebRequest http://localhost:8000/docs -UseBasicParsing | Select-Object StatusCode
+```
+
+### 2. The suite is installed
+
+```bash
+cd QualityAssurance
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt   # Linux/macOS: .venv/bin/python
+.venv/Scripts/python -m playwright install chromium
+```
+
+Unlike `BackEnd/` and `Web/`, this directory has no `pyproject.toml` — it is a plain
+`venv` + `requirements.txt` project, so `uv sync` does not apply here and reports
+"No `pyproject.toml` found". Note also that every command in this README invokes
+`.venv/Scripts/python -m <tool>` rather than `.venv/Scripts/pytest`. That is worth
+keeping: the `.exe` launchers pip installs carry the absolute path of the `python.exe`
+that created them, so they break with `Failed to canonicalize script path` if the
+checkout is ever moved or renamed, while `python -m` does not. To repair them after a
+move, rewrite just the launchers with
+`.venv/Scripts/python -m pip install --force-reinstall --no-deps pytest playwright`.
+
+### 3. An account to sign in as
+
+Everything signs in as `QA_USERNAME` / `QA_PASSWORD`, which default to
+`user01` / `user01`. `scripts/register_user.py` creates that same account if it
+does not exist yet, and does nothing if it does:
+
+```bash
+.venv/Scripts/python scripts/register_user.py
+```
+
+To work on a different account, set the variables once and every script,
+including `register_user.py`, follows them:
+
+```powershell
+# PowerShell
+$env:QA_USERNAME = 'test02'; $env:QA_PASSWORD = 'blahTest02'
+```
+
+```bash
+# bash
+export QA_USERNAME=test02 QA_PASSWORD=blahTest02
+```
+
+`user01` is exactly the app's default password minimum of 6 characters
+(`LOCOL_PASSWORD_MIN_LENGTH`, `BackEnd/src/password_policy.py`). Against a
+deployment that raises it — the cloud edition's password-policy plugin requires
+12 — pick a longer password and set `QA_PASSWORD` to match, as above.
+
+### 4. That account has a working LLM key
+
+**This is per account, not per install.** Each user has their own SQLite file
+(`BackEnd/db/users/<user_id>.sqlite`), and the LLM configuration lives in its
+`llms` table. Configuring a model for `user01` does nothing for `test02`.
+
+A new account is seeded with a single row, **Locol AI Default**, copied from
+[`BackEnd/config/default/llms/llm.yaml`](../BackEnd/config/default/llms/llm.yaml).
+That seed carries a name and an API style and nothing else — no URL, no model, no
+key. In the cloud deployment Bifrost fills the row in with a budget-capped virtual
+key on the user's first request ([docs/llm-keys.md](../docs/llm-keys.md)). Locally
+Bifrost is off, so **the row stays empty until someone fills it in by hand**:
+
+1. Sign in to the app as the account the suite will use.
+2. **⚙️ Settings and Tools → ⚙️ Config Manager → 🤖 LLMs**.
+3. On **Locol AI Default**, fill in **API URL**, **Model** and **API Key** for
+   your provider (any OpenAI-compatible endpoint works with the seeded `openai`
+   API style), and save. The key is encrypted at rest and shown masked after that.
+
+What happens without it depends on what you run:
+
+| What you run | Without an LLM key |
+|---|---|
+| `pytest -m smoke` | **Passes.** It is read-only and calls no LLM, so it cannot tell you whether the key works. |
+| `scripts/register_user.py` | Passes. Registration never touches the LLM. |
+| `scripts/01_…` | Fills in and **saves the business survey**, then fails at ✨ Generate Story Ideas with `❌ Failed to generate story ideas` and exits 1. The survey is still saved — the account is half-seeded. |
+| `scripts/02_…` | Fails: it needs the story ideas `01` did not produce. With `--no-generate` it would still need them. |
+| `scripts/03_…` | Needs a project with ideas. `--no-generate` skips its one brainstorm call. |
+| `scripts/05_…` | Fails at the draft it generates for itself, unless `--idea` names an idea that already has one. |
+
+The failure message the app shows is generic and does not say "no LLM
+configured", so if `01` dies at that step on a fresh account, check the 🤖 LLMs
+tab before anything else.
+
+### Configuration
+
+`config.py` reads everything from environment variables, so the same page
+objects can point at a local run, a container or a cluster without touching
+code:
+
+| Variable | Default | Notes |
+|---|---|---|
+| `QA_WEB_URL` | `http://localhost:8501` | The Streamlit app |
+| `QA_API_URL` | `http://localhost:8000` | BackEnd, which also serves the Content Editor under `/www` |
+| `QA_USERNAME` / `QA_PASSWORD` | `user01` / `user01` | The account every test and script signs in as, and the one `register_user.py` creates. `--username` / `--password` override it for that script alone |
+| `QA_TIMEOUT_MS` | `15000` | Ordinary waits. **Set `60000` for the scripts**: on a project with a dozen or more ideas the insights screen can take longer than 15s to settle |
+| `QA_LLM_TIMEOUT_MS` | `240000` | Waits on AI calls. Keep it above BackEnd's `LOCOL_LLM_REQUEST_TIMEOUT` (180s) so a backend timeout surfaces as the app's own error rather than as a Playwright one |
+
+A full scripted run against `user01`, from PowerShell, looks like this:
+
+```powershell
+$env:QA_TIMEOUT_MS = '60000'
+.venv\Scripts\python scripts/01_business_survey_and_story_ideas.py
+.venv\Scripts\python scripts/02_project_from_story_idea.py
+.venv\Scripts\python scripts/03_idea_box.py
+.venv\Scripts\python scripts/05_content_editor.py
+```
+
+Remember that the scripts **write to that account** (see [Scripts](#scripts)) —
+pick one whose data you do not mind losing.
+
+## What is covered
+
 Two applications are covered:
 
 | Page object | Screen | Route |
@@ -19,41 +147,58 @@ Two applications are covered:
 
 ## Running
 
-```bash
-cd QualityAssurance
-python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt   # Linux/macOS: .venv/bin/python
-.venv/Scripts/python -m playwright install chromium
+After [Setup](#setup):
 
-# with Web on :8501 and BackEnd on :8000 already running
+```bash
 .venv/Scripts/python -m pytest -m smoke
 .venv/Scripts/python -m pytest -m smoke --headed          # watch it
 ```
 
-Unlike `BackEnd/` and `Web/`, this directory has no `pyproject.toml` — it is a plain
-`venv` + `requirements.txt` project, so `uv sync` does not apply here and reports
-"No `pyproject.toml` found". Note also that every command above invokes
-`.venv/Scripts/python -m <tool>` rather than `.venv/Scripts/pytest`. That is worth
-keeping: the `.exe` launchers pip installs carry the absolute path of the `python.exe`
-that created them, so they break with `Failed to canonicalize script path` if the
-checkout is ever moved or renamed, while `python -m` does not. To repair them after a
-move, rewrite just the launchers with
-`.venv/Scripts/python -m pip install --force-reinstall --no-deps pytest playwright`.
-
-Point the suite somewhere else, or at another account, with environment
-variables — `config.py` reads them all:
-
-| Variable | Default |
-|---|---|
-| `QA_WEB_URL` | `http://localhost:8501` |
-| `QA_API_URL` | `http://localhost:8000` |
-| `QA_USERNAME` / `QA_PASSWORD` | `user01` / `user01` |
-| `QA_TIMEOUT_MS` | `15000` |
-| `QA_LLM_TIMEOUT_MS` | `240000` |
-
 `tests/test_smoke.py` is a small read-only suite whose job is to fail when a UI
 change breaks a locator. It writes nothing and calls no LLM. Tests that do
 either should carry the `writes` or `llm` marker.
+
+## BackEnd unit tests
+
+This folder only tests what a browser can see. The API, auth, registration and
+plugin rules are covered by BackEnd's own pytest suite, which is the place to start
+because it is fast and needs none of the setup above:
+
+```bash
+cd ../BackEnd
+uv run pytest tests/ -v        # about 370 tests, under a minute
+uv run pytest tests/test_password_policy.py -v    # one file
+```
+
+| | BackEnd unit tests | This suite |
+|---|---|---|
+| Needs the app running | No — hermetic | Yes, Web and BackEnd |
+| Needs an account or an LLM key | No — fixtures make throwaway keys and temp databases | Yes (see [Setup](#setup)) |
+| Installed with | `uv` (BackEnd has a `pyproject.toml`) | the `.venv` here |
+| Run from | `BackEnd/` — `main.py` mounts `www/` by relative path at import time | `QualityAssurance/` |
+| Covers | Every `/api/` route requires a token, session tokens, registration and the password rule, holds, the plugin architecture and its published contract | Locators, the Streamlit flows, the Content Editor |
+
+[BackEnd/README.md#tests](../BackEnd/README.md#tests) lists what each test file
+covers.
+
+`test_plugin_contract_spec.py::test_echo_plugin_imports_nothing_from_core`
+checks the licence boundary by parsing the echo plugin's own `.py` files under
+`examples/plugins/echo/`. It skips hidden folders, `venv/` and `__pycache__/`,
+because a `.venv` made there to run the plugin holds third-party packages, and one
+of them importing a module called `main` used to fail the test as a core import.
+A virtualenv under any other name would still be scanned.
+
+## A full run, in order
+
+Cheapest and most fundamental first, so a failure stops you before the slow parts:
+
+1. **BackEnd unit tests** — `uv run pytest tests/` from `BackEnd/`. No services,
+   under a minute.
+2. **Smoke** — `.venv/Scripts/python -m pytest -m smoke` from here. Read-only,
+   no LLM, about a minute.
+3. **Scripts** — `register_user.py`, then `01`, `02`, `03`, `05` with
+   `QA_TIMEOUT_MS=60000` (see [Configuration](#configuration)). These write to the
+   account and make real LLM calls; budget several minutes.
 
 ## Scripts
 
@@ -64,7 +209,8 @@ they follow the app's own stages. `scripts/README.md` has the full sequence and
 which numbers are still unwritten.
 
 ```bash
-# create the account the rest of them run against (default: test02 / blahTest02)
+# create the account the rest of them run against (QA_USERNAME / QA_PASSWORD,
+# default user01 / user01) - then give it an LLM key (see Setup)
 .venv/Scripts/python scripts/register_user.py
 
 # stage 2 and 2b: fill in the business survey as one persona, then generate story ideas

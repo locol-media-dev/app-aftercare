@@ -192,10 +192,7 @@ Copyright (C) 2026 Locol Media. GPLv3 — `LICENSE` is the license text and `COP
 the project's own notice. Third-party components keep their own licenses, listed in
 `THIRD-PARTY-NOTICES.md`.
 
-One of them, [Intro.js](https://introjs.com), is **AGPL-3.0**. If you deploy this for
-other people to use over a network, you must offer them its source — linking
-<https://github.com/locol-media/locol-content-ai> from the running app is enough.
-
+[releases]: https://github.com/locol-media/locol-content-ai/releases/latest
 [releases]: https://github.com/locol-media/locol-content-ai/releases/latest
 [how-to-use]: https://github.com/locol-media/locol-content-ai/blob/main/docs/how-to-use.md
 [deploy-compose]: https://github.com/locol-media/locol-content-ai/blob/main/docs/deploy-compose.md

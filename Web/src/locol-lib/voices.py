@@ -8,6 +8,7 @@ created or deleted on one page is reflected on the other.
 import requests
 import streamlit as st
 
+from apiClient import api_get, api_put
 from apiClient import LOCOL_API_URL, get_api_headers
 
 # Label for "generate in the neutral house style". Not a voice name - the picker
@@ -18,7 +19,7 @@ NO_VOICE_LABEL = "— No voice —"
 def fetch_voices():
     """Return every saved voice, newest first, or [] if the backend is unreachable."""
     try:
-        response = requests.get(
+        response = api_get(
             f"{LOCOL_API_URL}/api/voices",
             headers=get_api_headers(),
             timeout=10,
@@ -55,7 +56,7 @@ def fetch_project_voice(project_id: str):
     deleted voice comes back as no selection.
     """
     try:
-        response = requests.get(
+        response = api_get(
             f"{LOCOL_API_URL}/api/projects/{project_id}/voice",
             headers=get_api_headers(),
             timeout=10,
@@ -70,7 +71,7 @@ def fetch_project_voice(project_id: str):
 def save_project_voice(project_id: str, voice_id):
     """Persist (or clear, with voice_id None) the voice a project generates in."""
     try:
-        response = requests.put(
+        response = api_put(
             f"{LOCOL_API_URL}/api/projects/{project_id}/voice",
             json={"voice_id": voice_id},
             headers=get_api_headers(),

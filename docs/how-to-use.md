@@ -31,8 +31,37 @@ covers that in detail.
 ## 1. Getting started
 
 The landing page greets you with **"Your story, told in your *voice.*"** and two tabs:
-**🔐 Login** and **📝 Register**. Register once with a username and password, then log
-in — everything you create is private to your account.
+**🔐 Login** and **📝 Register**. Register once with a username, email and password,
+then log in. Everything you create is private to your account.
+
+What you might see when signing up or logging in:
+
+| You see | It means |
+|---|---|
+| **User registered successfully** + "Please login with your new credentials" | Done, so log in. |
+| **Registration was not completed** + a list | Fix each item (a taken username, an email that isn't an address, a password that's too short or too long, or on a hosted deployment another password rule) and submit again. The form shows the allowed password length under the field. Your username and email stay filled in; the passwords are cleared. |
+| **Account created** + one or more messages | The account exists but isn't ready yet. Do what each message says, for example click the link in the email you were sent, or wait for your place on a waitlist. Logging in won't work until then. |
+| **Your account isn't ready yet** (at login) | The same thing, shown when you log in with the right password before it's ready. |
+| **Registration failed. Please try again later. (ref: …)** | Something went wrong on the server. Quote the reference if you report it. |
+| **Too many attempts** | Wait a while; sign-ups and logins are rate-limited. |
+
+**Links in emails.** If a hosted deployment emails you a link (for example to verify
+your address), opening it brings you to this page with **"You opened a link from an
+email."** and a **Continue** button. Press it, and the page says either **"Done — you
+can log in now"** or what is still outstanding. A link works once and expires; a used
+or old one says **"This link is invalid or has expired."**, and if you've already used
+it, just log in. Opening a link doesn't log you in.
+
+The extra press is deliberate. Some workplace email systems open links before you do,
+to check them for malware. Without the button, that check could use up your link.
+
+**Need the email again?** When logging in shows "Your account isn't ready yet" for
+something with a link, there's a **Send the link again** button. It sends a fresh link
+to your address (shown partly hidden, e.g. a•••@example.com), and the old one stops
+working. You can ask a few times a day.
+
+If you're signed out in the middle of a session with **"Your account needs attention
+before you can continue"**, log in again to see what's needed.
 
 Once you are in, the home page shows **"Welcome back, *username*!"** followed by
 **Your workflow** — four cards describing the stages:

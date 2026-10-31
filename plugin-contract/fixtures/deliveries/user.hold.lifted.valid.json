@@ -1,0 +1,18 @@
+{
+  "body": "{\"event\":\"user.hold.lifted\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000003\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"user_id\":\"0192f000-0000-7000-8000-000000000001\",\"username\":\"example-user\",\"email\":\"user@example.com\",\"hold\":\"example_hold\",\"lifted_by\":\"redemption\",\"remaining_holds\":[]}}",
+  "description": "A valid user.hold.lifted delivery",
+  "expect": {
+    "contract_compatible": true,
+    "signature_valid": true
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Locol-Contract-Version": "1.1.0",
+    "X-Locol-Delivery": "00000000-0000-4000-8000-000000000003",
+    "X-Locol-Event": "user.hold.lifted",
+    "X-Locol-Signature": "v1=0db03112402e3f3ab966e631f02b02a047fdb4d951a5e878a927119582773f87",
+    "X-Locol-Timestamp": "1791590400"
+  },
+  "signing_secret": "locol-plugin-contract-test-only-secret-never-deploy",
+  "verify_at": 1791590430
+}

@@ -31,8 +31,9 @@ def main():
     os.makedirs(os.path.dirname(args.db_path), exist_ok=True)
 
     sys.path.insert(0, BACKEND_SRC)
+    import shared_db
     import user_management
-    user_management.DATABASE_PATH = args.db_path
+    shared_db.SHARED_DB_PATH = args.db_path
     user_management.init_users_table()
 
     print(f"Initialized users table in {args.db_path}")

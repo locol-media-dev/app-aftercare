@@ -11,7 +11,21 @@ Source lives in `src/`, grouped by concern:
 **Auth / accounts**
 - `jwt_auth.py` — decrypts session tokens with the EC private key, then verifies the RS256 signature inside with the RSA public key (it holds neither the signing key nor the encryption public key — those live with `Web/`), and exposes FastAPI dependencies for extracting the authenticated user. See [docs/jwt.md](../docs/jwt.md).
 - `user_management.py` — registration/login against the shared `users` table (bcrypt password hashing). See [docs/password-hashing.md](../docs/password-hashing.md) for a plain-English walkthrough of the hashing and the known gaps.
-- `user_models.py` — request/response models for register/login.
+- `user_models.py` — request/response models for register/login (and the redeem route).
+- `shared_db.py` — the one way to reach the shared database (`db/persistent_data.sqlite`): its path, connections with a busy timeout, and `init_shared_schema()` (users, account holds, plugin outbox, redeem tokens), run at startup.
+- `holds.py` — account holds: named conditions (e.g. "email not verified") that keep an existing account out until lifted. Login reports them after a correct password; `ensure_user_context` refuses a held account's token (403 `account_on_hold`) when plugins are enabled.
+- `plain_text.py` — reduces untrusted short strings (plugin messages) to one bounded line.
+- `password_policy.py` — the registration password rule: configurable min/max length (`LOCOL_PASSWORD_MIN_LENGTH`/`_MAX_LENGTH`) plus bcrypt's fixed 72-byte limit.
+
+**Plugins** (cloud only; inert unless `LOCOL_PLUGINS_ENABLED`) — see [docs/plugins.md](../docs/plugins.md)
+- `plugins/registry.py` — loads and validates the operator's `plugins.yaml` and secrets; a bad config blocks registration, never crashes.
+- `plugins/egress.py`, `plugins/delivery.py` — which plugin URLs may be called, and the one client that calls them (signed, no redirects, short timeouts, no bodies in logs).
+- `plugins/events.py`, `plugins/signing.py` — the event catalogue, per-recipient envelopes, HMAC signatures.
+- `plugins/hooks.py` — synchronous decision hooks (allow / reject / hold), run concurrently within a budget.
+- `plugins/outbox.py` — durable async events and the background delivery loop.
+- `plugins/redemption.py` — single-use redeem links that lift one hold.
+- `plugins/service_api.py` — `/api/plugin/v1`, the token-authenticated API plugins call back.
+- `plugins/contract.py`, `plugins/contract_spec.py` — the contract version and the generator for the published spec in [`plugin-contract/`](../plugin-contract/).
 
 **Per-user data & config**
 - `db_manager.py` — manages one SQLite database per user (`db/users/<user_id>.sqlite`), including path sanitization, an async-safe "current user" context, and first-time table creation/seeding.
@@ -41,7 +55,7 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
 
 > **Security note:** four endpoints that used to exist here were removed because they were unauthenticated. Three were admin-style and could delete/create arbitrary user data: `/api/recreate-users-table`, `/api/init-user-database/{user_id}` and `/api/set-current-user/{user_id}`. `init_user_database` and `set_current_user` are still used internally (during registration and JWT authentication respectively), just not exposed as routes; `recreate_users_table` has been deleted outright, since reissuing user ids orphans the `db/users/<user_id>.sqlite` files named after them.
 >
-> The fourth, `/api/current-user`, reported session state with no token. It was deleted rather than authenticated: giving it `ensure_user_context` would have made it echo back the `user_id` from the token the caller had just presented, which is no information they did not already hold. Nothing called it. [`tests/test_route_auth.py`](tests/test_route_auth.py) now asserts that every `/api/` route carries the dependency, with an explicit two-entry allowlist for register and login, so a future route added without it fails the suite.
+> The fourth, `/api/current-user`, reported session state with no token. It was deleted rather than authenticated: giving it `ensure_user_context` would have made it echo back the `user_id` from the token the caller had just presented, which is no information they did not already hold. Nothing called it. [`tests/test_route_auth.py`](tests/test_route_auth.py) now asserts that every `/api/` route carries the dependency (or, under `/api/plugin/`, the plugin-token dependency `ensure_plugin_client`, never both), with an explicit allowlist for register, login and the redeem route, so a future route added without it fails the suite.
 
 ## Configuration
 
@@ -64,6 +78,19 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
 | `LOCOL_BIFROST_RETRY_INTERVAL` | `300` | Seconds a user is left alone after a failed provisioning attempt, so a Bifrost outage doesn't add a timed-out call to every request. |
 | `LOCOL_CORS_ALLOW_ORIGINS` | *(empty — no origin allowed)* | Comma-separated origins allowed to call the API from a browser. Empty leaves the CORS middleware inert, which is the intended state: the Content Editor is served from `/www` by this same app, and `Web` calls the API server-side where CORS never applies. Only set it if `LOCOL_WWW_URL` and `LOCOL_API_URL` point at different hosts — see [docs/security-management.md §7](../docs/security-management.md#7-the-network-edge) first, since the empty allowlist is one of three things standing in for a CSRF token. |
 | `DEBUG` | unset | Truthy values (`true`/`1`/`yes`) enable verbose LLM/agent logging. |
+| `LOCOL_PASSWORD_MIN_LENGTH` | `6` | Shortest password accepted at registration, in characters (after NFKC). Web reads it too, for the form hint. A deliberately low floor; the cloud password-policy plugin enforces more. See `src/password_policy.py`. |
+| `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. A fixed 72-byte limit (bcrypt) applies on top. Invalid values: both fall back to 6/64, with an `[ERROR]`. |
+| `LOCOL_PLUGINS_ENABLED` | *(unset — off)* | Webhook plugins. Everything below is ignored unless this is truthy. See [docs/plugins.md](../docs/plugins.md). |
+| `LOCOL_PLUGINS_CONFIG_LOCATION` | `./config/plugins` | Directory holding `plugins.yaml`. |
+| `LOCOL_PLUGINS_SECRETS_LOCATION` | `../keys/plugins` | Directory holding each plugin's signing secret / API token files. |
+| `LOCOL_WEB_URL` | *(required with plugins)* | Web's public origin, used in redeem links. Registration is refused while it's missing. |
+| `LOCOL_PLUGINS_SYNC_BUDGET_SECONDS` | `5` | Overall budget for one sync decision hook (max 9; must stay under Web's 10s register timeout). |
+| `LOCOL_PLUGINS_MAX_ATTEMPTS` | `8` | Async delivery attempts before a row is dead. |
+| `LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS` | `30` | Days delivered and dead outbox rows (which hold emails) are kept. |
+| `LOCOL_PLUGINS_ALLOW_HTTP_HOSTS` | *(empty)* | Comma-separated hosts allowed over plain http besides Services in core's own namespace. |
+| `LOCOL_POD_NAMESPACE` | *(unset)* | Core's k8s namespace (downward API); plain http is allowed only to Services in it. |
+| `LOCOL_CLUSTER_DOMAIN` | `cluster.local` | Cluster DNS suffix for the same-namespace match. |
+| `LOCOL_SELF_SERVICE_NAME` | `locol-ai-service` | Core's own Service name, which plugins may never use. |
 
 `config/default/` holds the seed data loaded into every new user's database on first registration:
 - `channels/channels.yaml` — distribution channels content can target (LinkedIn, Bluesky, Reddit, etc.)
@@ -96,13 +123,14 @@ cd BackEnd
 uv run pytest tests/ -v
 ```
 
-Covers the session-token format (`tests/test_jwt_auth.py`) and the rule that every `/api/` route requires a token (`tests/test_route_auth.py`). The suite is hermetic — a fixture generates throwaway key pairs in a temp directory, so it needs no `keys/`, no database and no running service. Must be run from `BackEnd/`: `main.py` mounts `www/` by relative path at import time.
+Covers the session-token format (`tests/test_jwt_auth.py`), the rule that every `/api/` route requires a token (`tests/test_route_auth.py`), registration and holds, and the plugin architecture (`test_plugin_registry.py`, `test_egress.py`, `test_delivery.py`, `test_hooks.py`, `test_outbox.py`, `test_redemption.py`, `test_service_api.py`, and `test_plugin_contract_spec.py`, which fails if [`plugin-contract/`](../plugin-contract/) drifts from the code). The suite is hermetic — fixtures generate throwaway keys and put the databases in temp directories, a local `http.server` on 127.0.0.1 stands in for plugins, and nothing needs `keys/`, real DNS or a running service. Must be run from `BackEnd/`: `main.py` mounts `www/` by relative path at import time.
 
 ## API overview
 
 A representative (non-exhaustive) list of endpoints:
 
-- **Auth:** `POST /api/register-user`, `POST /api/login-user`
+- **Auth:** `POST /api/register-user`, `POST /api/login-user`, `POST /api/holds/redeem` (public, rate-limited)
+- **Plugin service API:** `/api/plugin/v1/*` — plugin token, not a user token; see [docs/plugins.md §9](../docs/plugins.md#9-the-plugin-service-api)
 - **LLM config:** `GET/POST/PUT/DELETE /api/llms`, `/api/llms/{llm_id}`
 - **Channel/prompt config:** `GET/POST/PUT/DELETE /api/channels`, `/api/prompts` (and their `{id}` variants)
 - **Content generation:** `POST /api/llm-invoke/`, `POST /api/persist-content/`, `POST /api/get-history/`

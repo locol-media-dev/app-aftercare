@@ -9,6 +9,11 @@ dependencies = [
     "bs4>=0.0.2",
     "cryptography>=45.0.6",
     "fastapi>=0.116.1",
+    # httpx (BSD-3-Clause) is the outbound client for plugin webhooks
+    # (src/plugins/delivery.py): it can refuse redirects and cap timeouts per call,
+    # which urllib's default opener does not. It was already installed transitively
+    # through pydantic-ai; declaring it means a change in that tree cannot remove it.
+    "httpx>=0.28.1",
     # jwcrypto handles both layers of the session token: the RS256 signature and the
     # ECDH-ES+A256KW / A256GCM envelope around it. See docs/jwt.md.
     #
@@ -24,6 +29,9 @@ dependencies = [
     "jwcrypto>=1.6.0",
     "pydantic>=2.11.7",
     "pydantic-ai>=0.4.4",
+    # PyYAML (MIT) reads plugins.yaml and the seed config (load_*.py). It was only
+    # installed transitively until the plugin registry made it load-bearing.
+    "pyyaml>=6.0.3",
     "slowapi>=0.1.10",
 ]
 

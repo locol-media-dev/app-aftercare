@@ -44,8 +44,8 @@ exactly the thing someone should be able to download and try.
 
 The `package` job stages [`deploy/compose/`](../deploy/compose) into
 `locol-content-ai-<version>/`, adds `LICENSE`, `COPYRIGHT` and `THIRD-PARTY-NOTICES.md`
-(the image bundles AGPL-3.0 Intro.js, so the notices travel with it), and uploads a zip
-and a tarball to the release.
+(so the licence and notices travel with the package), and uploads a zip and a tarball
+to the release.
 
 Two things worth knowing about it:
 
@@ -93,6 +93,19 @@ and uploads the package with `--clobber`.
 5. Deploy it by pinning the tag in `k8s/03-deployment.yaml` and following
    [deploy-k8s.md](deploy-k8s.md).
 
+**The plugin contract is part of a release.** Plugins in other repositories pin a
+contract version and vendor [`plugin-contract/`](../plugin-contract/) from a release tag.
+Before tagging, if the release changes the event catalogue, the decision format or the
+plugin service API:
+
+- bump `PLUGIN_CONTRACT_VERSION` in `BackEnd/src/plugins/contract.py`: minor for
+  additions, major for changes or removals ([plugins.md §11](plugins.md#11-versioning-and-the-licence-boundary));
+- run `uv run --project BackEnd python scripts/generate_plugin_contract.py`;
+- add an entry to `plugin-contract/CHANGELOG.md` naming this release.
+
+`test_plugin_contract_spec.py` fails if the generated files are stale, but not if the
+CHANGELOG or the version bump is forgotten. Those are on you.
+
 The release tag is what the workflow reads, so `v` is required (`v0.2.0`, not
 `0.2.0`) — `type=semver` strips it when naming the image tags.
 
@@ -135,8 +148,8 @@ Done once per repository, and not something the workflow can do for itself:
    publishes to the fork's own package, not upstream's.
 2. The first push creates the package, **private by default**. Set visibility under
    repo → Packages → `locol-content-ai` → Package settings. Public is the simpler
-   choice and sits consistently with the GPLv3 / AGPL source-offer obligation noted
-   in the root `README.md`; private means every cluster needs a pull secret
+   choice and sits consistently with the GPLv3 source offer that goes with
+   distributing the image (root `README.md`); private means every cluster needs a pull secret
    ([deploy-k8s.md](deploy-k8s.md#image-pull-secret-private-registries)).
 3. Check Package settings → *Manage Actions access* lists this repository with
    **Write**. GitHub adds it automatically when the package is first pushed by the

@@ -25,10 +25,3 @@ THIRD-PARTY COMPONENTS
 This repository also contains vendored third-party components under their
 own licenses. THIRD-PARTY-NOTICES.md lists each one, its version, its
 license and the paths it occupies.
-
-One of them, Intro.js, is licensed under the GNU Affero General Public
-License v3.0. GPLv3 section 13 permits the combination, but AGPL section 13
-then applies to it: anyone deploying this application must offer its source
-to users who interact with it remotely over a network. See
-THIRD-PARTY-NOTICES.md for what that means in practice and the
-alternatives.

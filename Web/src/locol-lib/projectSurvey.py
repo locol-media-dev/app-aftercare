@@ -10,6 +10,7 @@ import yaml
 import os
 import pandas as pd
 from uuid_utils import uuid7
+from apiClient import api_get, api_post
 from apiClient import (
     LOCOL_API_URL,
     LOCOL_WWW_URL,
@@ -162,7 +163,7 @@ def get_projects():
     global global_dropdown_list
     
     try:
-        response = requests.get(f"{LOCOL_API_URL}/api/get-projects", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{LOCOL_API_URL}/api/get-projects", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             data = response.json()
             global_dropdown_list = DropDowndropdownList.from_dict(data)
@@ -211,7 +212,7 @@ def save_project_data(project_id, survey_type, survey_data, question_set=None):
             "question_set": question_set,
             "timestamp": datetime.now().isoformat()
         }
-        response = requests.post(f"{LOCOL_API_URL}/api/save-project", json=payload, headers=get_api_headers(), timeout=10)
+        response = api_post(f"{LOCOL_API_URL}/api/save-project", json=payload, headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             return {"success": True, "message": "Project saved successfully!"}
         else:
@@ -233,7 +234,7 @@ def create_new_project(project_name, question_set_name):
         
         # Persist the updated dropdown list to the API
         payload = st.session_state.dropdown_list.to_dict()
-        response = requests.post(f"{LOCOL_API_URL}/api/persist-projects", json=payload, headers=get_api_headers(), timeout=10)
+        response = api_post(f"{LOCOL_API_URL}/api/persist-projects", json=payload, headers=get_api_headers(), timeout=10)
         
         if response.status_code == 200:
             # Save the question set for this project
@@ -483,7 +484,7 @@ def send_to_brainstorm_llm(strategic_data, business_survey_data=None):
         }
         
         # Send POST request to LLM endpoint
-        response = requests.post(
+        response = api_post(
             f"{LOCOL_API_URL}/api/invoke-brainstorm-llm",
             json=combined_data,
             headers=get_api_headers(),
@@ -528,7 +529,7 @@ def get_business_survey_data():
     
     if not survey_data:
         try:
-            response = requests.get(f"{LOCOL_API_URL}/api/get-business-survey", headers=get_api_headers(), timeout=10)
+            response = api_get(f"{LOCOL_API_URL}/api/get-business-survey", headers=get_api_headers(), timeout=10)
             if response.status_code == 200:
                 survey_data = response.json()
                 st.session_state.survey_data = survey_data
@@ -581,7 +582,7 @@ def save_brainstorming_ideas_to_db(project_id, brainstorm_data):
             "timestamp": datetime.now().isoformat()
         }
         
-        response = requests.post(f"{LOCOL_API_URL}/api/save-project-brainstorming-ideas", 
+        response = api_post(f"{LOCOL_API_URL}/api/save-project-brainstorming-ideas", 
                                 json=payload, 
                                 headers=get_api_headers(),
                                 timeout=10)
@@ -1020,7 +1021,7 @@ def show_insights_page():
             if hasattr(st.session_state, 'selected_project') and st.session_state.selected_project and brainstorm_ids_to_delete:
                 try:
                     # Get current items
-                    get_response = requests.get(
+                    get_response = api_get(
                         f"{LOCOL_API_URL}/api/get-items/{st.session_state.selected_project}",
                         headers=get_api_headers(),
                         timeout=10
@@ -1037,7 +1038,7 @@ def show_insights_page():
 
                         # Persist the filtered list back
                         payload = {"dropdownList": filtered_items}
-                        response = requests.post(
+                        response = api_post(
                             f"{LOCOL_API_URL}/api/persist-items/?parent={st.session_state.selected_project}",
                             json=payload,
                             headers=get_api_headers(),
@@ -1525,7 +1526,7 @@ def edit_idea_modal(idea, idea_id, index):
     # Load existing content snippets on first render
     if f"brainstorm_content_snippets_{idea_id}" not in st.session_state:
         try:
-            sub_resp = requests.get(
+            sub_resp = api_get(
                 f"{LOCOL_API_URL}/api/brainstorm-content-snippets",
                 params={"idea_id": idea_id},
                 headers=get_api_headers(),
@@ -1571,7 +1572,7 @@ def edit_idea_modal(idea, idea_id, index):
         else:
             with st.spinner("Brainstorming..."):
                 try:
-                    response = requests.post(
+                    response = api_post(
                         f"{LOCOL_API_URL}/api/brainstorm-idea",
                         json={
                             "idea_id": idea_id,
@@ -1589,7 +1590,7 @@ def edit_idea_modal(idea, idea_id, index):
                     if response.status_code == 200:
                         st.session_state[f"brainstorm_response_{idea_id}"] = response.json().get("response", "")
                         # Reload content snippets grid
-                        sub_resp = requests.get(
+                        sub_resp = api_get(
                             f"{LOCOL_API_URL}/api/brainstorm-content-snippets",
                             params={"idea_id": idea_id},
                             headers=get_api_headers(),
@@ -1753,7 +1754,7 @@ def generate_content_for_selected_ideas(df):
                 voice_note = f" in the voice of {voice_name}"
 
         with st.spinner(f"🤖 Generating content for {len(ideas_for_generation)} selected idea(s){voice_note}..."):
-            response = requests.post(
+            response = api_post(
                 f"{LOCOL_API_URL}/api/generate-project-items",
                 json=payload,
                 headers=get_api_headers(),

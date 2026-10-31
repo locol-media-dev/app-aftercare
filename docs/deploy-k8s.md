@@ -571,6 +571,58 @@ deliberately ClusterIP-only. If you put it behind a token, add it to
 `locol-ai-secrets` as `LOCOL_BIFROST_ADMIN_TOKEN`; the deployment already references
 that key as `optional: true`.
 
+### Optional: enabling plugins
+
+Plugins are operator-configured HTTP services that core calls at points such as
+registration, for example to check password strength, verify emails or run a waitlist.
+Read [plugins.md](./plugins.md) first. Real plugins live in their own repositories,
+with their own images and manifests; this repo ships only the generic mounts. To try
+the mechanism, the [echo plugin](../examples/plugins/echo/) works.
+
+1. **Deploy each plugin** as a Service in the `locol-ai` namespace, following its own
+   repo. Plain `http` is fine in-namespace (`http://<service>:<port>/hook`). Don't
+   name a plugin Service `bifrost` or `locol-ai-service`: core refuses those.
+2. **Create the secrets.** Each plugin needs a signing secret, plus an API token if it
+   calls core back. Each must be 32+ characters, and generated, never committed:
+   ```bash
+   mkdir -p plugin-secrets
+   openssl rand -hex 32 > plugin-secrets/example-plugin.signing
+   openssl rand -hex 32 > plugin-secrets/example-plugin.token
+   kubectl -n locol-ai create secret generic locol-ai-plugin-secrets      --from-file=plugin-secrets/
+   ```
+   Give the plugin the same files, through its own Secret.
+3. **Create `plugins.yaml`** ([plugins.md §3](./plugins.md#3-configuring-plugins)) and
+   load it as a ConfigMap. It's operator-private, so keep it with your other private
+   config (`local/`), not in this repo:
+   ```bash
+   kubectl -n locol-ai create configmap locol-ai-plugins-config --from-file=plugins.yaml
+   ```
+4. **Turn it on.** In `01-configmap.yaml`, uncomment `LOCOL_PLUGINS_ENABLED`,
+   `LOCOL_PLUGINS_CONFIG_LOCATION`, `LOCOL_PLUGINS_SECRETS_LOCATION` and
+   `LOCOL_WEB_URL` (your ingress host). In `03-deployment.yaml`, uncomment the plugin
+   env entries and the `plugins-config` / `plugins-secrets` volumes and mounts.
+   `LOCOL_POD_NAMESPACE` is already set from the downward API.
+5. **Apply and check the log:**
+   ```bash
+   kubectl apply -f k8s/
+   kubectl -n locol-ai logs deploy/locol-ai | grep PLUGINS
+   ```
+   You want one `[PLUGINS] <name>: …` line per plugin. Any `[ERROR] [PLUGINS]` line
+   means **registration is refused** until it's fixed; login and everything else keep
+   working.
+
+The ingress already routes `/api/plugin/*` to a Service with no endpoints
+(`04-service.yaml`, `05-ingress.yaml`). Plugins reach the service API in-cluster at
+`http://locol-ai-service:8000/api/plugin/v1/…`, never through the public host.
+
+Stuck or failed deliveries:
+`kubectl -n locol-ai exec deploy/locol-ai -- python3 /app/scripts/plugin_outbox.py list`
+([plugins.md §12](./plugins.md#12-operating-plugins)).
+
+To update `plugins.yaml` or a secret, recreate the ConfigMap or Secret
+(`--dry-run=client -o yaml | kubectl apply -f -`) and
+`kubectl -n locol-ai rollout restart deploy/locol-ai`. Config is read only at startup.
+
 ## 8. DNS and TLS
 
 1. Get the ingress load balancer address:
