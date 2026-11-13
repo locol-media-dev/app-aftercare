@@ -29,9 +29,10 @@ def test_landing_page_offers_login_and_register(login_page):
 
 def test_landing_page_names_no_channel(login_page):
     """The product is multi-channel (CORE-30): the landing copy names none of them."""
-    text = login_page.page.locator("body").inner_text()
-    assert "Reddit" not in text
-    assert "AI-Powered Storytelling" in text
+    # inner_text() applies CSS, and the badge is styled upper-case.
+    text = login_page.page.locator("body").inner_text().lower()
+    assert "reddit" not in text
+    assert "ai-powered storytelling" in text
 
 
 def test_login_rejects_empty_credentials(login_page):
@@ -47,7 +48,7 @@ def test_home_shows_the_four_stages(logged_in: HomePage):
         "Content Editor",
     ]
     assert logged_in.content_editor_locked_note().count() == 1
-    assert "Reddit" not in logged_in.page.locator("body").inner_text()
+    assert "reddit" not in logged_in.page.locator("body").inner_text().lower()
 
 
 def test_business_survey_pages_are_reachable_from_the_sidebar(logged_in: HomePage):
