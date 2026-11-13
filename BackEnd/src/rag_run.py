@@ -2,6 +2,7 @@
 
 
 from llm import LLM, DEFAULT_SYSTEM_PROMPT
+from llm_selection import resolve_pipeline_llm_id
 from prompt import prompt_rag, prompt
 from voice_manager import get_voice_prompt, compose_system_prompt
 from models import LLMQuery, LLMResponse
@@ -82,11 +83,12 @@ async def invoke(query: LLMQuery, response_model=LLMResponse):
         Exception: If content agent initialization fails
     """
     # Build the agent for the model this request actually asked for. The editor sends
-    # an empty llm whenever nothing is selected in its dropdown, hence the fallback.
+    # an empty llm whenever nothing is selected in its dropdown, so that falls back to
+    # the LLM the user chose for generation (CORE-23).
     # A voice_id naming a voice that has since been deleted resolves to None here, so
     # generation falls back to the house style rather than failing.
     agent = content_agent_create(
-        query.llm if query.llm else "default",
+        query.llm if query.llm else resolve_pipeline_llm_id(),
         get_voice_prompt(query.voice_id) if query.voice_id else None
     )
     # Record the id that actually served the request, not the one the client sent -

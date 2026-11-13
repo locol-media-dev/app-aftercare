@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Query, Header, HTTPException, Depends, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import os
 import uvicorn
 import asyncio
@@ -241,6 +241,24 @@ async def _get_channels(user_id: str = Depends(ensure_user_context)):
 @app.get("/api/get-llms/")
 async def _get_llms(user_id: str = Depends(ensure_user_context)):
     return get_llms()
+
+
+class LLMSelectionUpdate(BaseModel):
+    llm_id: str = Field(..., min_length=1, max_length=200)
+
+
+@app.get("/api/llm-selection")
+async def _get_llm_selection(user_id: str = Depends(ensure_user_context)):
+    """Which LLM row the pipeline uses for this user (CORE-23). Never returns a key."""
+    from llm_selection import get_selection
+    return get_selection()
+
+
+@app.put("/api/llm-selection")
+async def _set_llm_selection(body: LLMSelectionUpdate, user_id: str = Depends(ensure_user_context)):
+    """Choose the LLM row the pipeline uses. Only the user's own rows can be chosen."""
+    from llm_selection import set_selection
+    return set_selection(body.llm_id)
 
 # =============================================================================
 # Configuration CRUD Endpoints

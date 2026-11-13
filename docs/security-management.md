@@ -498,6 +498,19 @@ written down rather than forgotten.
 > It does *not* run as root — see [§8](#8-the-deployment) — so what it can reach is the
 > database files, which is quite enough.
 >
+> **A user's LLM `APIurl` can point inside the cluster.** Config Manager lets every user
+> add LLM rows with any **API URL**, and `LLM._build_model`
+> ([llm.py](../BackEnd/src/llm.py)) sends chat-completion requests there with that row's
+> key. In the cloud this means a user can aim BackEnd at an in-cluster address, such as
+> `http://bifrost:8080` (whose admin API is unauthenticated by default) or sqlite-web.
+> The request is a fixed-shape POST to `<url>/chat/completions` and its response is
+> only shown back as a draft. But the host and port are the user's choice, and nothing
+> checks them against the egress deny-list the plugin delivery path uses
+> ([plugins.md](./plugins.md)). Choosing a row for generation (Config Manager →
+> **✅ Use for generation**) makes such calls more frequent but doesn't widen what is
+> reachable. Tracked as a separate story: apply the plugin egress rules to `APIurl` on
+> save and before each call. Accepted residual risk until then.
+>
 > **The container's root filesystem is writable.** `readOnlyRootFilesystem` is the one
 > item of the standard hardening set left unset on both Deployments. `uv run` resolves the
 > virtualenv at start-up, Streamlit writes under `$HOME` and supervisord writes a pidfile,

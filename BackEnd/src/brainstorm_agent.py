@@ -201,9 +201,10 @@ Return your response as a JSON array with the key "brainstorm_ideas", where each
     return final_prompt
 
 async def brainstorm_agent_invoke(brainstorm_request: BrainstormRequest):
-    # BrainstormRequest carries no LLM id, so this always runs on the "default"
-    # configuration - but resolved against the requesting user's own llms table.
-    brainstorm_agent = brainstorm_agent_create("default")
+    # Runs on the LLM the user chose for generation (CORE-23), resolved against the
+    # requesting user's own llms table.
+    from llm_selection import resolve_pipeline_llm_id
+    brainstorm_agent = brainstorm_agent_create(resolve_pipeline_llm_id())
 
     # Note: Prompts tables are pre-created and loaded during user database initialization in db_manager.py
 

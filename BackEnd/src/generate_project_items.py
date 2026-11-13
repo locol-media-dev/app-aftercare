@@ -1,6 +1,7 @@
 from generate_items_models import GenerateItemsRequest, GenerateItemsResponse
 from buttons_handler import get_items, persist_items
 from prompt import resolve_draft_template, fill_draft_template
+from llm_selection import resolve_pipeline_llm_id
 from rag_run import invoke
 from models import LLMQuery, DropDownItem
 from datetime import datetime
@@ -100,7 +101,7 @@ async def process_generate_project_items(request: GenerateItemsRequest) -> Gener
                         prompt_id=prompt_template['id'],
                         content=context,
                         fields="",
-                        llm="default",
+                        llm=resolve_pipeline_llm_id(),
                         prompt_template=prompt_template['template'],
                         query=question,
                         panel_fractions="",

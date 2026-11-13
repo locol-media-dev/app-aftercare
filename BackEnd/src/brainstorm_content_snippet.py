@@ -99,7 +99,8 @@ async def idea_brainstorm_invoke(request: IdeaBrainstormRequest) -> dict:
     )
     user_prompt = idea_context + request.prompt
 
-    llm = LLM("default", system_prompt)
+    from llm_selection import resolve_pipeline_llm_id
+    llm = LLM(resolve_pipeline_llm_id(), system_prompt)
     result = await llm.invoke(user_prompt)
     response_text = result.output if hasattr(result, "output") else str(result)
 

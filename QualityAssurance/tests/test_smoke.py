@@ -79,6 +79,14 @@ NEW_TEMPLATES = {"Generic Post (any channel)", "LinkedIn - Story Post", "X - Thr
                  "First-person Narrative", "Open Ended Question", "Owned - Story to Lesson"}
 
 
+def test_exactly_one_llm_is_in_use_and_it_is_the_default(logged_in: HomePage):
+    config_page = ConfigManagerPage(logged_in.page, logged_in.base_url)
+    logged_in.nav.go_to_config_manager()
+    config_page.wait_until_loaded()
+    config_page.open_llms()
+    assert config_page.in_use_llms() == ["Locol AI Default"]
+
+
 def test_config_manager_lists_the_seeded_channels(logged_in: HomePage):
     config_page = ConfigManagerPage(logged_in.page, logged_in.base_url)
     logged_in.nav.go_to_config_manager()

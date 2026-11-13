@@ -91,6 +91,20 @@ class ConfigManagerPage(StreamlitPage):
     def delete_llm(self, record_id: str) -> None:
         self._submit_record(f"llm_id_{record_id}", "🗑️ Delete")
 
+    def use_for_generation(self, record_id: str) -> None:
+        """✅ Use for generation on one LLM row (CORE-23). Writes a per-user setting."""
+        self._submit_record(f"llm_id_{record_id}", "✅ Use for generation")
+
+    def in_use_llms(self) -> list[str]:
+        """Names of the LLM rows marked "(in use)". Exactly one is expected."""
+        summaries = self.main.root.locator('[data-testid="stExpander"] summary')
+        names = []
+        for i in range(summaries.count()):
+            text = summaries.nth(i).inner_text().strip()
+            if "🤖 " in text and text.endswith("(in use)"):
+                names.append(text.split("🤖 ", 1)[1].split(" (")[0].strip())
+        return names
+
     # ---- 📺 Channels -------------------------------------------------------
 
     def channel_names(self) -> list[str]:

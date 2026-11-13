@@ -441,6 +441,13 @@ Unlike a guess based on position or id, a name can never accidentally match an L
 configured yourself — so provisioning is structurally incapable of overwriting your own
 key.
 
+**The row with the virtual key isn't necessarily the row in use.** Which row generates
+content is a separate, per-user choice (Config Manager → **✅ Use for generation**,
+[`llm_selection.py`](../BackEnd/src/llm_selection.py)). It defaults to the row with id
+`default`, which is this same seeded row. A cloud user who picks a row of their own
+stops spending against the Bifrost budget, and pays their provider directly with their
+own key instead.
+
 **Everything is get-or-create, under a per-user lock.**
 ([:86-100](../BackEnd/src/bifrost_manager.py#L86-L100)) A single page load fires several
 requests in parallel; without the lock they'd race into creating duplicate customers and

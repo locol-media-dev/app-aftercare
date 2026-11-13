@@ -110,7 +110,8 @@ async def find_your_voice_invoke(request: FindYourVoiceRequest) -> dict:
         f"The prompt should be specific, actionable, and capture the nuances of their writing."
     )
 
-    llm = LLM("default", system_prompt, tools=[])
+    from llm_selection import resolve_pipeline_llm_id
+    llm = LLM(resolve_pipeline_llm_id(), system_prompt, tools=[])
     result = await llm.invoke(user_prompt)
     voice_prompt = result.output if hasattr(result, "output") else str(result)
     return {"voice_prompt": voice_prompt}

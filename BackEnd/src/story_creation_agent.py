@@ -68,9 +68,10 @@ Return as JSON with key "story_ideas", where each item includes:
 
 
 async def story_creation_agent_invoke(request: StoryCreationRequest):
-    # StoryCreationRequest carries no LLM id, so this always runs on the "default"
-    # configuration - but resolved against the requesting user's own llms table.
-    story_creation_agent = story_creation_agent_create("default")
+    # Runs on the LLM the user chose for generation (CORE-23), resolved against the
+    # requesting user's own llms table.
+    from llm_selection import resolve_pipeline_llm_id
+    story_creation_agent = story_creation_agent_create(resolve_pipeline_llm_id())
 
     prompt = _create_story_prompt(request)
     result = await story_creation_agent.invoke(prompt)

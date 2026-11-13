@@ -5,6 +5,9 @@ let projectDropdown
 let itemDropdown
 let channelDropdown
 let llmDropdown
+// The LLM the user chose for generation (CORE-23); the editor falls back to it
+// whenever an item has no single LLM of its own.
+let pipelineLLMId = null
 let promptArray
 
 // getAPIHeaders() lives in includes/auth.js, loaded ahead of this file. So does
@@ -74,6 +77,19 @@ fetch('/api/get-llms/', {
   }).then(res => res.json())
   .then(res => {
       llmDropdown = new Dropdown('locol-llm',doNothing, openSelectedLLM, res, readOnly=true);
+      // Start on the LLM the user chose for generation in Config Manager (CORE-23).
+      // An item's own history still wins: setLLMAndChannelSelections() overrides this.
+      return fetch('/api/llm-selection', { method: 'GET', headers: getAPIHeaders() })
+        .then(r => r.ok ? r.json() : null)
+        .then(selection => {
+          if (selection && selection.llm_id) {
+            pipelineLLMId = selection.llm_id;
+            if (!llmDropdown.selectedEntry) {
+              llmDropdown.updateSelectedLLM(pipelineLLMId);
+            }
+          }
+        })
+        .catch(error => console.warn(`Could not read the LLM in use: ${error.message}`));
   }
   );
 
@@ -248,7 +264,7 @@ function setLLMAndChannelSelections(llmId, channelId) {
 }
 
 function clearLLMAndChannelSelections() {
-  // Clear LLM dropdown selection
+  // Clear LLM dropdown selection, back to the LLM in use for generation if known
   if (llmDropdown && llmDropdown.singleEntryDiv && llmDropdown.scrollableContainer) {
     llmDropdown.selectedEntry = null;
     llmDropdown.singleEntryDiv.textContent = 'None';
@@ -259,6 +275,9 @@ function clearLLMAndChannelSelections() {
       });
     } catch (e) {
       console.log('LLM dropdown not fully initialized yet');
+    }
+    if (pipelineLLMId) {
+      llmDropdown.updateSelectedLLM(pipelineLLMId);
     }
   }
   

@@ -105,6 +105,15 @@ def init_user_database(user_id: str):
         from load_channels import sync_channel_table
         sync_channel_table("", get_channels_path())
 
+    # Per-user settings, such as which LLM the pipeline uses (llm_selection.py)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS user_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT
+        )
+    """)
+    conn.commit()
+
     # Create llms table
     cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='llms'")
     if not cursor.fetchone():

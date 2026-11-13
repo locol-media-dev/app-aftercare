@@ -493,6 +493,13 @@ with three tabs:
 
 - **🤖 LLMs** — the models available to the app and their API keys (masked after the
   first save). **At least one must be configured before any Generate button works.**
+  - One row is marked **(in use)**. It writes your story ideas, post ideas, drafts,
+    content snippets and voice analysis.
+  - Press **✅ Use for generation** on another row to switch. Until you do, **Locol AI
+    Default** is in use. If you delete the row in use, the page says so and goes back
+    to Locol AI Default.
+  - The Content Editor's LLM dropdown starts on the row in use, and you can still pick
+    another for a single re-prompt.
 - **📺 Channels** — the platforms content can be written for. Each channel has:
   - a **description**;
   - the **content types** it takes (for example story, discussion, how-to);

@@ -209,6 +209,28 @@ def delete_prompt(prompt_id):
         st.error(f"Error deleting prompt: {str(e)}")
         return False
 
+def fetch_llm_selection():
+    """Which LLM the pipeline uses (CORE-23): {llm_id, name, has_key, ...} or {}."""
+    try:
+        response = api_get(f"{LOCOL_API_URL}/api/llm-selection", headers=get_auth_headers(), timeout=10)
+        return response.json() if response.status_code == 200 else {}
+    except Exception:
+        return {}
+
+def set_llm_selection(llm_id):
+    """Choose the LLM the pipeline uses. Returns (selection, error_message)."""
+    try:
+        response = api_put(f"{LOCOL_API_URL}/api/llm-selection", json={"llm_id": llm_id},
+                           headers=get_auth_headers(), timeout=10)
+        if response.status_code == 200:
+            return response.json(), None
+        try:
+            return None, response.json().get("detail", "Failed to choose that LLM")
+        except Exception:
+            return None, "Failed to choose that LLM"
+    except Exception as e:
+        return None, f"Error choosing LLM: {str(e)}"
+
 # =============================================================================
 # UI Components
 # =============================================================================
@@ -225,6 +247,18 @@ def render_llms_tab():
 
     # Fetch current data
     llms = fetch_llms()
+    selection = fetch_llm_selection()
+    in_use_id = selection.get("llm_id")
+
+    # Messages from the previous run's "Use for generation" click
+    chosen_notice = st.session_state.pop("llm_selection_notice", None)
+    if chosen_notice:
+        st.success(chosen_notice)
+    if selection.get("chosen_was_deleted"):
+        st.warning("The LLM you chose for generation was deleted, so Locol AI Default is "
+                   "in use again.")
+    elif selection and not selection.get("has_key") and not selection.get("is_local_server"):
+        st.warning("This LLM has no API key yet. Generation will fail until you add one.")
 
     # Add new LLM form
     with st.expander("➕ Add New LLM", expanded=False):
@@ -269,7 +303,11 @@ def render_llms_tab():
     # Display existing LLMs
     if llms:
         for llm in llms:
-            with st.expander(f"🤖 {llm.get('name', 'Unnamed')} ({llm.get('model', 'N/A')})"):
+            in_use = llm['id'] == in_use_id
+            title = f"🤖 {llm.get('name', 'Unnamed')} ({llm.get('model', 'N/A')})"
+            if in_use:
+                title += " (in use)"
+            with st.expander(title):
                 with st.form(f"edit_llm_{llm['id']}"):
                     # Display ID (read-only)
                     st.text_input("ID (read-only)", value=llm.get('id', ''), key=f"llm_id_{llm['id']}", disabled=True)
@@ -294,7 +332,18 @@ def render_llms_tab():
                         )
                         edit_api_url = st.text_input("API URL", value=llm.get('APIurl', ''), key=f"llm_api_url_{llm['id']}")
 
-                    col1, col2 = st.columns(2)
+                    col1, col2, col3 = st.columns(3)
+                    with col3:
+                        if st.form_submit_button("✅ Use for generation", disabled=in_use,
+                                                 help="Story ideas, post ideas, drafts, content "
+                                                      "snippets and voice analysis use this LLM."):
+                            chosen, error_msg = set_llm_selection(llm['id'])
+                            if chosen:
+                                st.session_state["llm_selection_notice"] = (
+                                    f"{chosen.get('name') or llm['id']} is now used for generation.")
+                                st.rerun()
+                            else:
+                                st.error(error_msg)
                     with col1:
                         if st.form_submit_button("💾 Update", type="primary"):
                             data = {
