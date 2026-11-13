@@ -23,12 +23,6 @@ def get_items(parent):
     return retrieve_dropdown_values( 'items',parent)
 
 
-def persist_channels(channels):
-    return replace_dropdown_values(
-            'channels', 
-            channels
-    )
-
 def get_channels():
     return retrieve_dropdown_values( 'channels')
 

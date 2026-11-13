@@ -70,11 +70,21 @@ class LLMConfigUpdate(BaseModel):
 class ChannelConfig(BaseModel):
     id: str
     name: str
-    parent: Optional[str] = None
+    description: Optional[str] = None
+    content_types: Optional[List[str]] = None
+    guidance: Optional[str] = None
+    max_length: Optional[int] = None
+    enabled: Optional[bool] = True
+    tags: Optional[List[str]] = None
 
 class ChannelConfigUpdate(BaseModel):
     name: Optional[str] = None
-    parent: Optional[str] = None
+    description: Optional[str] = None
+    content_types: Optional[List[str]] = None
+    guidance: Optional[str] = None
+    max_length: Optional[int] = None
+    enabled: Optional[bool] = None
+    tags: Optional[List[str]] = None
 
 class PromptConfig(BaseModel):
     id: str

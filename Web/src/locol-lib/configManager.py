@@ -113,7 +113,7 @@ def create_channel(data):
         return False, f"Error creating channel: {str(e)}"
 
 def update_channel(channel_id, data):
-    """Update a channel record"""
+    """Update a channel record. Returns (ok, error_message)."""
     try:
         response = api_put(
             f"{LOCOL_API_URL}/api/channels/{channel_id}",
@@ -121,10 +121,14 @@ def update_channel(channel_id, data):
             headers=get_auth_headers(),
             timeout=10
         )
-        return response.status_code == 200
+        if response.status_code == 200:
+            return True, None
+        try:
+            return False, response.json().get("detail", "Failed to update channel")
+        except Exception:
+            return False, "Failed to update channel"
     except Exception as e:
-        st.error(f"Error updating channel: {str(e)}")
-        return False
+        return False, f"Error updating channel: {str(e)}"
 
 def delete_channel(channel_id):
     """Delete a channel record"""
@@ -316,6 +320,48 @@ def render_llms_tab():
     else:
         st.info("No LLMs configured. Add one above!")
 
+def _split_csv(text):
+    """'a, b,,c' -> ['a', 'b', 'c']"""
+    return [part.strip() for part in (text or "").split(",") if part.strip()]
+
+
+def _channel_form_fields(prefix, channel=None):
+    """The editable channel fields, shared by the add and edit forms. Returns a dict."""
+    channel = channel or {}
+    description = st.text_input(
+        "Description", value=channel.get("description", ""), key=f"{prefix}_description",
+        help="One line shown in the app, e.g. what the channel is and who reads it.")
+    content_types = st.text_input(
+        "Content types (comma-separated)", value=", ".join(channel.get("content_types", [])),
+        key=f"{prefix}_content_types",
+        help="The kinds of post this channel takes, e.g. story, discussion, how-to.")
+    guidance = st.text_area(
+        "Writing guidance", value=channel.get("guidance", ""), key=f"{prefix}_guidance",
+        height=150, max_chars=4000,
+        help="Instructions for the AI on how posts should read on this channel.")
+    col1, col2 = st.columns(2)
+    with col1:
+        max_length = st.number_input(
+            "Max length (characters, 0 = no limit)", min_value=0, max_value=100000,
+            value=int(channel.get("max_length") or 0), step=100, key=f"{prefix}_max_length")
+    with col2:
+        tags = st.text_input(
+            "Tags (comma-separated)", value=", ".join(channel.get("tags", [])),
+            key=f"{prefix}_tags",
+            help="The channel's own name tag plus a category such as Social or Owned. "
+                 "Editor templates sharing a tag are offered on this channel.")
+    enabled = st.checkbox("Enabled for new ideas", value=channel.get("enabled", True),
+                          key=f"{prefix}_enabled")
+    return {
+        "description": description,
+        "content_types": _split_csv(content_types),
+        "guidance": guidance,
+        "max_length": int(max_length),  # 0 clears the limit
+        "enabled": enabled,
+        "tags": _split_csv(tags),
+    }
+
+
 def render_channels_tab():
     """Render the Channels management tab"""
     st.subheader("Channel Configurations")
@@ -323,7 +369,7 @@ def render_channels_tab():
     # Clear the Add New Channel form fields before they're instantiated below,
     # if the previous run just successfully submitted it
     if st.session_state.pop("channel_form_clear", False):
-        for k in ["channel_new_id", "channel_new_name", "channel_new_parent"]:
+        for k in [k for k in st.session_state.keys() if str(k).startswith("channel_new_")]:
             st.session_state.pop(k, None)
 
     # Fetch current data
@@ -336,18 +382,12 @@ def render_channels_tab():
                                    key="channel_new_id",
                                    help="Unique identifier for this channel. Leave empty to auto-generate a UUID.")
             new_name = st.text_input("Name *", key="channel_new_name")
-            new_parent = st.text_input("Parent (optional)", key="channel_new_parent")
+            fields = _channel_form_fields("channel_new")
 
             if st.form_submit_button("Add Channel", type="primary"):
-                if new_name:
+                if new_name.strip():
                     channel_id = new_id.strip() if new_id.strip() else str(uuid.uuid4())
-
-                    data = {
-                        "id": channel_id,
-                        "name": new_name,
-                        "parent": new_parent if new_parent else None
-                    }
-                    success, error_msg = create_channel(data)
+                    success, error_msg = create_channel({"id": channel_id, "name": new_name, **fields})
                     if success:
                         st.success(f"Channel added successfully with ID: {channel_id}")
                         st.session_state["channel_form_clear"] = True
@@ -360,24 +400,29 @@ def render_channels_tab():
     # Display existing channels
     if channels:
         for channel in channels:
-            with st.expander(f"📺 {channel.get('name', 'Unnamed')}"):
+            label = channel.get('name', 'Unnamed')
+            if not channel.get("enabled", True):
+                label += " (disabled)"
+            with st.expander(f"📺 {label}"):
+                if channel.get("description"):
+                    st.caption(channel["description"])
                 with st.form(f"edit_channel_{channel['id']}"):
                     st.text_input("ID (read-only)", value=channel.get('id', ''), key=f"channel_id_{channel['id']}", disabled=True)
                     edit_name = st.text_input("Name", value=channel.get('name', ''), key=f"channel_name_{channel['id']}")
-                    edit_parent = st.text_input("Parent", value=channel.get('parent', '') or '', key=f"channel_parent_{channel['id']}")
+                    fields = _channel_form_fields(f"channel_{channel['id']}", channel)
 
                     col1, col2 = st.columns(2)
                     with col1:
                         if st.form_submit_button("💾 Update", type="primary"):
-                            data = {
-                                "name": edit_name,
-                                "parent": edit_parent if edit_parent else None
-                            }
-                            if update_channel(channel['id'], data):
+                            ok, error_msg = update_channel(channel['id'], {"name": edit_name, **fields})
+                            if ok:
+                                if edit_name.strip() != channel.get('name', ''):
+                                    st.warning("Ideas that use the old name won't find this "
+                                               "channel's templates.")
                                 st.success("Channel updated successfully!")
                                 st.rerun()
                             else:
-                                st.error("Failed to update channel")
+                                st.error(error_msg or "Failed to update channel")
                     with col2:
                         if st.form_submit_button("🗑️ Delete", type="secondary"):
                             if delete_channel(channel['id']):

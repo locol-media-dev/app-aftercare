@@ -623,11 +623,31 @@ window without disturbing the draft.</p>
 <p><strong>⚙️ Settings and Tools → ⚙️ Config Manager</strong> opens the <strong>⚙️ Configuration Manager</strong>
 with three tabs:</p>
 <ul>
-<li><strong>🤖 LLMs</strong> — the models available to the app and their API keys (masked after the
-first save). <strong>At least one must be configured before any Generate button works.</strong></li>
-<li><strong>📺 Channels</strong> — the platforms content can be written for.</li>
-<li><strong>📝 Prompts</strong> — the prompt templates used when drafting content. Each template is
-tagged with the platform it applies to, which is how Stage 3c picks one.</li>
+<li>
+<p><strong>🤖 LLMs</strong> — the models available to the app and their API keys (masked after the
+first save). <strong>At least one must be configured before any Generate button works.</strong></p>
+</li>
+<li>
+<p><strong>📺 Channels</strong> — the platforms content can be written for. Each channel has:</p>
+<ul>
+<li>a <strong>description</strong>;</li>
+<li>the <strong>content types</strong> it takes (for example story, discussion, how-to);</li>
+<li><strong>writing guidance</strong>, which is passed to the AI whenever it writes for that
+channel;</li>
+<li>an optional <strong>max length</strong>;</li>
+<li><strong>tags</strong>;</li>
+<li>an <strong>Enabled for new ideas</strong> switch. A disabled channel isn't offered for new
+ideas, but ideas already written for it still draft.</li>
+</ul>
+<p>Renaming a channel can strand ideas that still use the old name, and the page warns
+you when that could happen.</p>
+</li>
+<li>
+<p><strong>📝 Prompts</strong> — the prompt templates used when drafting content. A template tagged
+<code>platform:&lt;channel&gt;</code> drafts ideas for that channel. Ideas for a channel with no
+template of its own use the generic <code>platform:*</code> template, and their draft is marked
+&quot;(generic)&quot;.</p>
+</li>
 </ul>
 <p><strong>🎤 Find your voice</strong> is the same tool as <a href="#2-stage-1-optional--find-your-voice">Stage 1</a>,
 reachable at any time — create, edit and delete the voice profiles your projects write in.

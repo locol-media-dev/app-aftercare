@@ -15,12 +15,13 @@ DEBUG = os.environ.get("DEBUG", "").lower() in ("true", "1", "yes")
 
 
 def channel_writing_context(channel_id):
-    """Return (guidance, max_length) for a channel as strings, empty when unset.
-
-    Channels carry no writing guidance until CORE-26 adds the columns; until then this
-    returns empty strings so templates using {ChannelGuidance}/{MaxLength} still fill.
-    """
-    return "", ""
+    """Return (guidance, max_length) for a channel as strings, empty when unset."""
+    from channels import find_channel
+    channel = find_channel(channel_id)
+    if not channel:
+        return "", ""
+    max_length = channel.get("max_length")
+    return channel.get("guidance") or "", str(max_length) if max_length else ""
 
 
 async def process_generate_project_items(request: GenerateItemsRequest) -> GenerateItemsResponse:

@@ -99,13 +99,56 @@ class ConfigManagerPage(StreamlitPage):
     def channel(self, name: str) -> Locator:
         return self.main.expander(f"📺 {name}")
 
-    def add_channel(self, name: str, parent: str = "", record_id: str = "") -> None:
+    def add_channel(
+        self,
+        name: str,
+        record_id: str = "",
+        description: str = "",
+        content_types: str = "",
+        guidance: str = "",
+        max_length: int = 0,
+        tags: str = "",
+        enabled: bool = True,
+    ) -> None:
+        """Add a channel. Only Name is required; the id auto-generates.
+
+        `content_types` and `tags` are the raw comma-separated strings the form takes;
+        `max_length` 0 means no limit.
+        """
         self.main.expand("➕ Add New Channel")
         self.main.fill("channel_new_id", record_id)
         self.main.fill("channel_new_name", name)
-        self.main.fill("channel_new_parent", parent)
+        self.main.fill("channel_new_description", description)
+        self.main.fill("channel_new_content_types", content_types)
+        self.main.fill("channel_new_guidance", guidance)
+        self.main.fill("channel_new_max_length", str(max_length))
+        self.main.fill("channel_new_tags", tags)
+        self.main.set_checkbox("channel_new_enabled", enabled)
         self.main.button("Add Channel").click()
         self.wait_until_idle()
+
+    def channel_fields(self, record_id: str) -> dict:
+        """What one channel's edit form currently shows, read without saving.
+
+        The channel's expander must be open (`self.main.expand("📺 <name>")`).
+        """
+        prefix = f"channel_{record_id}"
+        return {
+            "name": self.main.value(f"channel_name_{record_id}"),
+            "description": self.main.value(f"{prefix}_description"),
+            "content_types": self.main.value(f"{prefix}_content_types"),
+            "guidance": self.main.value(f"{prefix}_guidance"),
+            "max_length": self.main.value(f"{prefix}_max_length"),
+            "tags": self.main.value(f"{prefix}_tags"),
+        }
+
+    def edit_channel(self, record_id: str, **fields: str) -> None:
+        """Update a channel by record id. Accepts `name`, `description`,
+        `content_types`, `guidance`, `max_length`, `tags` (as the form's strings)."""
+        for field, value in fields.items():
+            key = f"channel_name_{record_id}" if field == "name" else f"channel_{record_id}_{field}"
+            self.main.fill(key, str(value))
+        self._submit_record(f"channel_id_{record_id}", "💾 Update")
 
     def delete_channel(self, record_id: str) -> None:
         self._submit_record(f"channel_id_{record_id}", "🗑️ Delete")
@@ -153,7 +196,12 @@ class ConfigManagerPage(StreamlitPage):
             text = summaries.nth(i).inner_text().strip()
             if prefix in text:
                 name = text.split(prefix, 1)[1].strip()
-                names.append(name.split(" (")[0] if prefix == "🤖 " else name)
+                # LLM headers end " (<model>)"; a disabled channel ends " (disabled)".
+                if prefix == "🤖 ":
+                    name = name.split(" (")[0]
+                elif name.endswith(" (disabled)"):
+                    name = name[: -len(" (disabled)")]
+                names.append(name)
         return names
 
     def _submit_record(self, anchor_key: str, label: str) -> None:

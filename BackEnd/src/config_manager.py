@@ -129,50 +129,84 @@ def delete_llm(llm_id: str):
 # Channel CRUD Operations
 # =============================================================================
 
+def _check_channel(cursor, channel_id, name, guidance, max_length):
+    """Validate channel values; raise 422 on any problem, 409 on a duplicate name."""
+    from channels import validate_channel_fields
+    problems = validate_channel_fields(name, guidance, max_length)
+    if problems:
+        raise HTTPException(status_code=422, detail=" ".join(problems))
+    if name is not None:
+        cursor.execute(
+            "SELECT id FROM channels WHERE lower(name) = lower(?) AND id != ?",
+            (name.strip(), channel_id),
+        )
+        if cursor.fetchone():
+            raise HTTPException(status_code=409, detail=f"A channel named '{name.strip()}' already exists")
+
+def _replace_channel_tags(cursor, channel_id, tags):
+    cursor.execute("DELETE FROM channel_tags WHERE channel_id = ?", (channel_id,))
+    for tag in tags:
+        tag = (tag or "").strip()
+        if tag:
+            cursor.execute("INSERT INTO channel_tags (channel_id, tag) VALUES (?, ?)", (channel_id, tag))
+
 def get_all_channels():
-    """Get all channel configurations"""
-    conn = get_db_connection()
-    conn.row_factory = lambda cursor, row: {col[0]: row[idx] for idx, col in enumerate(cursor.description)}
-    cursor = conn.cursor()
-    cursor.execute("SELECT id, name FROM channels ORDER BY name ASC")
-    rows = cursor.fetchall()
-    conn.close()
-    return rows
+    """Get all channel configurations, with content types, guidance and tags."""
+    from channels import list_channels
+    return list_channels()
 
 def create_channel(config: ChannelConfig):
     """Create a new channel configuration"""
+    from channels import encode_content_types
     conn = get_db_connection()
     cursor = conn.cursor()
     try:
+        _check_channel(cursor, config.id, config.name, config.guidance, config.max_length)
         cursor.execute(
-            "INSERT INTO channels (id, name, parent) VALUES (?, ?, ?)",
-            (config.id, config.name, config.parent)
+            """INSERT INTO channels
+               (id, name, description, content_types, guidance, max_length, enabled)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (config.id, config.name.strip(), config.description,
+             encode_content_types(config.content_types), config.guidance, config.max_length or None,
+             0 if config.enabled is False else 1)
         )
+        _replace_channel_tags(cursor, config.id, config.tags or [])
         conn.commit()
     except sqlite3.IntegrityError:
-        conn.close()
         raise HTTPException(status_code=409, detail=f"A channel with id '{config.id}' already exists")
-    conn.close()
+    finally:
+        conn.close()
     return {"success": True, "id": config.id}
 
 def update_channel(channel_id: str, config: ChannelConfigUpdate):
-    """Update a channel configuration"""
+    """Update a channel configuration. Fields left as None are unchanged."""
+    from channels import encode_content_types
     conn = get_db_connection()
     cursor = conn.cursor()
-    updates = []
-    values = []
-    if config.name is not None:
-        updates.append("name = ?")
-        values.append(config.name)
-    if config.parent is not None:
-        updates.append("parent = ?")
-        values.append(config.parent)
-
-    if updates:
-        values.append(channel_id)
-        cursor.execute(f"UPDATE channels SET {', '.join(updates)} WHERE id = ?", values)
+    try:
+        _check_channel(cursor, channel_id, config.name, config.guidance, config.max_length)
+        columns = {
+            "name": config.name.strip() if config.name is not None else None,
+            "description": config.description,
+            "content_types": encode_content_types(config.content_types),
+            "guidance": config.guidance,
+            # 0 clears the limit; it's handled below as an explicit NULL.
+            "max_length": config.max_length or None,
+            "enabled": None if config.enabled is None else (1 if config.enabled else 0),
+        }
+        updates = {k: v for k, v in columns.items() if v is not None}
+        assignments = [f"{column} = ?" for column in updates]
+        values = list(updates.values())
+        if config.max_length == 0:
+            assignments.append("max_length = NULL")
+        if assignments:
+            cursor.execute(f"UPDATE channels SET {', '.join(assignments)} WHERE id = ?",
+                           [*values, channel_id])
+        if config.tags is not None:
+            _replace_channel_tags(cursor, channel_id, config.tags)
         conn.commit()
-    conn.close()
+    finally:
+        conn.close()
     return {"success": True, "id": channel_id}
 
 def delete_channel(channel_id: str):

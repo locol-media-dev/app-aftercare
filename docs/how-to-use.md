@@ -490,9 +490,22 @@ with three tabs:
 
 - **🤖 LLMs** — the models available to the app and their API keys (masked after the
   first save). **At least one must be configured before any Generate button works.**
-- **📺 Channels** — the platforms content can be written for.
-- **📝 Prompts** — the prompt templates used when drafting content. Each template is
-  tagged with the platform it applies to, which is how Stage 3c picks one.
+- **📺 Channels** — the platforms content can be written for. Each channel has:
+  - a **description**;
+  - the **content types** it takes (for example story, discussion, how-to);
+  - **writing guidance**, which is passed to the AI whenever it writes for that
+    channel;
+  - an optional **max length**;
+  - **tags**;
+  - an **Enabled for new ideas** switch. A disabled channel isn't offered for new
+    ideas, but ideas already written for it still draft.
+
+  Renaming a channel can strand ideas that still use the old name, and the page warns
+  you when that could happen.
+- **📝 Prompts** — the prompt templates used when drafting content. A template tagged
+  `platform:<channel>` drafts ideas for that channel. Ideas for a channel with no
+  template of its own use the generic `platform:*` template, and their draft is marked
+  "(generic)".
 
 **🎤 Find your voice** is the same tool as [Stage 1](#2-stage-1-optional--find-your-voice),
 reachable at any time — create, edit and delete the voice profiles your projects write in.

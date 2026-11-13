@@ -83,7 +83,11 @@ def init_user_database(user_id: str):
             CREATE TABLE IF NOT EXISTS channels (
                 id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
-                parent TEXT,
+                description TEXT,
+                content_types TEXT,
+                guidance TEXT,
+                max_length INTEGER,
+                enabled INTEGER DEFAULT 1,
                 create_datetime TEXT,
                 replace_datetime TEXT
             )

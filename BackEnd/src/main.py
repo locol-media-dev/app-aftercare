@@ -60,7 +60,7 @@ from plugins import ui_submissions as plugin_ui_submissions
 from plugins.service_api import build_router as build_plugin_router
 from prompt import get_prompt_templates
 from persist_history import retrieve_query_history
-from buttons_handler import get_projects,persist_projects,get_items,persist_items,get_channels,persist_channels,get_llms
+from buttons_handler import get_projects,persist_projects,get_items,persist_items,get_channels,get_llms
 
 from load_channels import main as load_channels
 from load_prompts import main as load_prompts
@@ -233,10 +233,6 @@ async def _persist_items(
 @app.get("/api/get-items/{parent}")
 async def _get_items(parent: str, user_id: str = Depends(ensure_user_context)):
     return get_items(parent)
-
-@app.post("/api/persist-channels/")
-async def _persist_channels(body: DropDowndropdownList, user_id: str = Depends(ensure_user_context)):
-    return persist_channels(body.dropdownList)
 
 @app.get("/api/get-channels/")
 async def _get_channels(user_id: str = Depends(ensure_user_context)):

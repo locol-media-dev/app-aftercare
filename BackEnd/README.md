@@ -97,7 +97,15 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
 | `LOCOL_SELF_SERVICE_NAME` | `locol-ai-service` | Core's own Service name, which plugins may never use. |
 
 `config/default/` holds the seed data loaded into every new user's database on first registration:
-- `channels/channels.yaml` — distribution channels content can target (LinkedIn, Bluesky, Reddit, etc.)
+- `channels/channels.yaml` — the channels content can target. Each record has an
+  `id`, a `name` and `tags`. It can also have these optional fields:
+  - `description` (one line);
+  - `content_types` (a list);
+  - `guidance` (multi-line text sent to the model, at most 4000 characters);
+  - `max_length` (characters, advisory);
+  - `enabled` (default `true`).
+
+  Unknown fields are ignored with a warning. See `src/channels.py`.
 - `llms/llm.yaml` — available LLM configs (id, name, `APIstyle`, API key, optional URL/model). It ships with a placeholder key. **Prefer setting your real key in the app** (register, then ⚙️ Config Manager → 🤖 LLMs → `Locol AI Default`), where it is encrypted at rest and belongs to one account — this file is tracked by git and seeds every user with the same key. See [docs/deploy-local.md §4.3](../docs/deploy-local.md#43-the-llm-provider-key).
 - `promptTemplates/*.yaml` — prompt templates used for content generation.
 
