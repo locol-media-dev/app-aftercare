@@ -66,6 +66,8 @@ services:
       # underneath it. Every start after the first finds them present and changes
       # nothing. See docs/deploy-compose.md section 4.
       LOCOL_BOOTSTRAP: ${LOCOL_BOOTSTRAP:-true}
+      # Adds the example LLM rows in BackEnd/config/personal/ to each new account.
+      LOCOL_CONFIG_PROFILE: ${LOCOL_CONFIG_PROFILE:-personal}
       # Where your browser reaches the API and the Content Editor. These two URLs are
       # handed to the browser, so they must be what the browser can reach - not what the
       # container can. The defaults are right for using the app on this same machine

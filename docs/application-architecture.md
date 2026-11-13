@@ -371,6 +371,14 @@ missing ConfigMap holds the pod in `ContainerCreating` with a clear event, where
 `optional: true` would silently mount an empty directory over the baked-in files and
 break every survey at runtime instead.
 
+**One image, two seeds.** The seed YAML (channels, LLM rows, prompt templates) is baked
+into the image under `BackEnd/config/`. New accounts get `config/default/`, plus the
+records from `config/<profile>/` when `LOCOL_CONFIG_PROFILE` names an edition profile
+(`config_manager.load_seed_records`). Docker Compose sets `personal`, which adds the
+example LLM rows. The cloud leaves it unset, so its accounts get exactly the one
+Bifrost-backed **Locol AI Default** row. Seeding happens only when an account's tables
+are created, so a changed seed reaches new accounts only.
+
 The full variable reference lives in
 [BackEnd/README.md](../BackEnd/README.md#configuration) and
 [deploy-local.md §9](./deploy-local.md#9-configuration-reference).

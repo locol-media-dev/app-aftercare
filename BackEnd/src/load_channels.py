@@ -5,20 +5,13 @@ from db_manager import get_db_connection
 from safe_paths import list_yaml_files
 from sql_identifiers import quote_identifier
 
-def load_yaml_files(directory):
-    """Load and merge data from all YAML files in a directory, including multi-document YAML files."""
-    all_data = []
-    for file_path in list_yaml_files(directory):
-        with open(file_path, "r", encoding="utf-8") as file:
-            documents = yaml.safe_load_all(file)  # Load multiple documents
-            for doc in documents:
-                if isinstance(doc, dict):
-                    all_data.append(doc)  # Single object
-                elif isinstance(doc, list):
-                    all_data.extend(doc)  # List of objects
-    return all_data
+def _seed_records(kind, yaml_dir):
+    """Records for one seed kind: from yaml_dir if given (tests, tools), else the merged
+    default + profile seed (CORE-24)."""
+    from config_manager import load_seed_records, load_yaml_records
+    return load_yaml_records(yaml_dir) if yaml_dir else load_seed_records(kind)
 
-def sync_channel_table(db_path, yaml_dir):
+def sync_channel_table(db_path, yaml_dir=None):
     """
     Syncs the 'channel' table and its related 'channel_tags' table in SQLite with data from multiple YAML files.
     - Updates existing records
@@ -29,10 +22,6 @@ def sync_channel_table(db_path, yaml_dir):
     :param db_path: Path to the SQLite database file (ignored, uses user-specific db)
     :param yaml_dir: Directory containing YAML files
     """
-    if not os.path.isdir(yaml_dir):
-        print(f"Channels config directory not found, skipping sync: {yaml_dir}")
-        return
-
     conn = get_db_connection()
     cursor = conn.cursor()
 
@@ -43,7 +32,14 @@ def sync_channel_table(db_path, yaml_dir):
 
     # Load new records from all YAML files
     from channels import CHANNEL_FIELDS, encode_content_types
-    new_data = load_yaml_files(yaml_dir)
+    new_data = _seed_records('channels', yaml_dir)
+
+    # These syncs delete rows missing from the seed, so an empty seed (a missing or
+    # unreadable config directory) must never be applied.
+    if not new_data:
+        print("Channels seed is empty or missing, skipping sync")
+        conn.close()
+        return
     known = {"id", "name", "tags", *CHANNEL_FIELDS}
     for record in new_data:
         unknown = set(record) - known
@@ -115,10 +111,7 @@ def sync_channel_table(db_path, yaml_dir):
 
 # Main function
 def main():
-    from config_manager import get_channels_path
-    folder_path = get_channels_path()
-    db_path = "./db/persistent_data.sqlite"
-    sync_channel_table(db_path, folder_path)
+    sync_channel_table("")
     result = "Channel data has been successfully loaded into the SQLite database."
     print(result)
     return result

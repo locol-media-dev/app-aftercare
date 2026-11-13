@@ -230,6 +230,7 @@ variable reference, including the ones that only apply to a native run, is
 | `LOCOL_PASSWORD_MIN_LENGTH` | `6` | Shortest password allowed at registration, in characters |
 | `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. Passwords over 72 bytes are refused regardless ([password-hashing.md §3](./password-hashing.md#3-what-happens-when-you-register)) |
 | `DEBUG` | `false` | Verbose LLM/request logging |
+| `LOCOL_CONFIG_PROFILE` | `personal` (set by the compose file) | Adds the example LLM rows from `BackEnd/config/personal/` to each new account. Set it to an empty value to seed only Locol AI Default, as the cloud does |
 | `LOCOL_BOOTSTRAP` | `true` (set by the compose file; off in the image) | Whether the container creates missing keys and the accounts database ([§4](#4-what-the-first-start-creates)) |
 
 `.env` is read by Compose to fill in the `${...}` references, and deliberately **not**

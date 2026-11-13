@@ -26,6 +26,12 @@ data:
   # docs/deploy-k8s.md.)
   LOCOL_CONFIG_LOCATION: "/app/BackEnd/config"
 
+  # Edition seed overlay (CORE-24): records in <LOCOL_CONFIG_LOCATION>/<profile>/
+  # are added to config/default/. Leave it unset here: the cloud seeds exactly
+  # config/default/, i.e. the single Bifrost-backed "Locol AI Default" LLM row.
+  # Docker Compose sets "personal" to add example LLM rows.
+  # LOCOL_CONFIG_PROFILE: ""
+
   # Mount points for the JWT key pairs and DB-encryption-key secrets (see
   # 03-deployment.yaml). /keys holds four files - a signing pair and an encryption
   # pair - not two; see docs/jwt.md.

@@ -5,20 +5,13 @@ from db_manager import get_db_connection
 from safe_paths import list_yaml_files
 from sql_identifiers import quote_identifier
 
-def load_yaml_files(directory):
-    """Load and merge data from all YAML files in a directory, including multi-document YAML files."""
-    all_data = []
-    for file_path in list_yaml_files(directory):
-        with open(file_path, "r", encoding="utf-8") as file:
-            documents = yaml.safe_load_all(file)  # Load multiple documents
-            for doc in documents:
-                if isinstance(doc, dict):
-                    all_data.append(doc)  # Single object
-                elif isinstance(doc, list):
-                    all_data.extend(doc)  # List of objects
-    return all_data
+def _seed_records(kind, yaml_dir):
+    """Records for one seed kind: from yaml_dir if given (tests, tools), else the merged
+    default + profile seed (CORE-24)."""
+    from config_manager import load_seed_records, load_yaml_records
+    return load_yaml_records(yaml_dir) if yaml_dir else load_seed_records(kind)
 
-def sync_prompts_table(db_path, yaml_dir):
+def sync_prompts_table(db_path, yaml_dir=None):
     """
     Syncs the 'prompts' table and its related 'prompt_tags' table in SQLite with data from multiple YAML files.
     - Updates existing records
@@ -29,10 +22,6 @@ def sync_prompts_table(db_path, yaml_dir):
     :param db_path: Path to the SQLite database file (ignored, uses user-specific db)
     :param yaml_dir: Directory containing YAML files
     """
-    if not os.path.isdir(yaml_dir):
-        print(f"Prompts config directory not found, skipping sync: {yaml_dir}")
-        return
-
     conn = get_db_connection()
     cursor = conn.cursor()
 
@@ -45,12 +34,19 @@ def sync_prompts_table(db_path, yaml_dir):
     # (see prompt.unsafe_template_fields) is skipped and logged rather than seeded.
     from prompt import unsafe_template_fields
     new_data = []
-    for record in load_yaml_files(yaml_dir):
+    for record in _seed_records('promptTemplates', yaml_dir):
         bad = unsafe_template_fields(record.get('template') or '')
         if bad:
             print(f"Skipping seed prompt '{record.get('id')}': unsafe placeholders {bad}")
             continue
         new_data.append(record)
+
+    # These syncs delete rows missing from the seed, so an empty seed (a missing or
+    # unreadable config directory) must never be applied.
+    if not new_data:
+        print("Prompts seed is empty or missing, skipping sync")
+        conn.close()
+        return
 
     # Get existing records (id) from the database
     cursor.execute(f"SELECT id FROM {table_name}")
@@ -109,11 +105,8 @@ def sync_prompts_table(db_path, yaml_dir):
 
 # Main function
 def main():
-    from config_manager import get_prompt_templates_path
-    folder_path = get_prompt_templates_path()
-    db_path = "./db/persistent_data.sqlite"
 
-    sync_prompts_table(db_path, folder_path)
+    sync_prompts_table("")
     result = "Prompt data has been successfully loaded into the SQLite database."
     print(result)
     return result

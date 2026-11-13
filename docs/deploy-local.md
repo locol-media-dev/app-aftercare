@@ -365,6 +365,7 @@ set any of them:
 | `LOCOL_API_URL` | `http://localhost:8000` | Web → BackEnd base URL. Follows `LOCOL_BACKEND_PORT` unless set explicitly. |
 | `LOCOL_WWW_URL` | `http://localhost:8000` | Base URL for Content Editor links. Same default as above. |
 | `LOCOL_CONFIG_LOCATION` | `./config` | Seed config dir (resolves to `BackEnd/config`). |
+| `LOCOL_CONFIG_PROFILE` | *(unset)* | Seed overlay. Set `personal` to also seed the example LLM rows from `BackEnd/config/personal/`, as Docker Compose does. It only affects accounts registered afterwards. |
 | `LOCOL_JWT_KEYS_LOCATION` | `../keys` | JWT keypair dir (resolves to repo-root `keys/`). |
 | `LOCOL_DB_ENCRYPTION_KEY_LOCATION` | `../keys` | DB encryption key dir (repo-root `keys/`). |
 | `LOCOL_LLM_REQUEST_TIMEOUT` | `180` | Seconds the Web app waits on an LLM-backed request. |

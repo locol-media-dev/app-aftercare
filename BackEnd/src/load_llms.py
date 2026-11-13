@@ -2,26 +2,18 @@ import sqlite3
 import yaml
 import os
 from db_manager import get_db_connection
-from config_manager import get_llms_path
 from bifrost_manager import VK_PREFIX
 from db_crypto import encrypt_value, decrypt_or_none
 from safe_paths import list_yaml_files
 from sql_identifiers import quote_identifier
 
-def load_yaml_files(directory):
-    """Load and merge data from all YAML files in a directory, including multi-document YAML files."""
-    all_data = []
-    for file_path in list_yaml_files(directory):
-        with open(file_path, "r", encoding="utf-8") as file:
-            documents = yaml.safe_load_all(file)  # Load multiple documents
-            for doc in documents:
-                if isinstance(doc, dict):
-                    all_data.append(doc)  # Single object
-                elif isinstance(doc, list):
-                    all_data.extend(doc)  # List of objects
-    return all_data
+def _seed_records(kind, yaml_dir):
+    """Records for one seed kind: from yaml_dir if given (tests, tools), else the merged
+    default + profile seed (CORE-24)."""
+    from config_manager import load_seed_records, load_yaml_records
+    return load_yaml_records(yaml_dir) if yaml_dir else load_seed_records(kind)
 
-def sync_table(db_path, table_name, yaml_dir):
+def sync_table(db_path, table_name, yaml_dir=None):
     """
     Syncs an SQLite table with data from multiple YAML files in a directory.
     - Updates existing records
@@ -32,17 +24,20 @@ def sync_table(db_path, table_name, yaml_dir):
     :param table_name: Name of the table to sync
     :param yaml_dir: Directory containing YAML files
     """
-    if not os.path.isdir(yaml_dir):
-        print(f"{table_name} config directory not found, skipping sync: {yaml_dir}")
-        return
-
     quoted_table = quote_identifier(table_name)
 
     conn = get_db_connection()
     cursor = conn.cursor()
 
     # Load new records from all YAML files
-    new_data = load_yaml_files(yaml_dir)
+    new_data = _seed_records('llms', yaml_dir)
+
+    # These syncs delete rows missing from the seed, so an empty seed (a missing or
+    # unreadable config directory) must never be applied.
+    if not new_data:
+        print("LLM seed is empty or missing, skipping sync")
+        conn.close()
+        return
 
     # Get existing records (id) from the database
     cursor.execute(f"SELECT id, APIkey FROM {quoted_table}")
@@ -106,10 +101,7 @@ def sync_table(db_path, table_name, yaml_dir):
 
 # Main function
 def main():
-    folder_path = get_llms_path()
-    db_path = "./db/persistent_data.sqlite"
-    table = "llms"
-    sync_table(db_path, table, folder_path)
+    sync_table("", "llms")
     result = "LLM data has been successfully loaded into the SQLite database."
     print(result)
     return result

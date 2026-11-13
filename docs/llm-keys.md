@@ -133,9 +133,6 @@ are exactly four ways a value gets into that column, and all four go through
 | Seeding the defaults from YAML at first run | [load_llms.py:71](../BackEnd/src/load_llms.py#L71) |
 | Bifrost writing back a virtual key | [bifrost_manager.py:541](../BackEnd/src/bifrost_manager.py#L541) |
 
-(A fifth, [`repair_user_config_data.py:58`](../scripts/repair_user_config_data.py#L58),
-is a maintenance script rather than something the running app does.)
-
 The point of listing them is that there is no fifth door. Nothing in the application
 writes a raw key to that column, which is what makes the guarantee in section 14
 checkable rather than aspirational.

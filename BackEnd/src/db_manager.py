@@ -74,7 +74,6 @@ def init_user_database(user_id: str):
     cursor = conn.cursor()
 
     # Import config manager for paths
-    from config_manager import get_channels_path, get_llms_path, get_prompt_templates_path
 
     # Create channels table and related tags table
     cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='channels'")
@@ -103,7 +102,7 @@ def init_user_database(user_id: str):
         conn.commit()
         # Load channels data
         from load_channels import sync_channel_table
-        sync_channel_table("", get_channels_path())
+        sync_channel_table("")
 
     # Per-user settings, such as which LLM the pipeline uses (llm_selection.py)
     cursor.execute("""
@@ -133,7 +132,7 @@ def init_user_database(user_id: str):
         conn.commit()
         # Load llms data
         from load_llms import sync_table
-        sync_table("", "llms", get_llms_path())
+        sync_table("", "llms")
 
     # Create prompts table and related tags table
     cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='prompts'")
@@ -159,7 +158,7 @@ def init_user_database(user_id: str):
         conn.commit()
         # Load prompts data
         from load_prompts import sync_prompts_table
-        sync_prompts_table("", get_prompt_templates_path())
+        sync_prompts_table("")
 
     conn.close()
 
@@ -186,19 +185,18 @@ def ensure_user_defaults_seeded(user_id: str):
         cursor.execute(f"SELECT COUNT(*) FROM {quote_identifier(table_name)}")
         return cursor.fetchone()[0] == 0
 
-    from config_manager import get_channels_path, get_llms_path, get_prompt_templates_path
 
     if _is_empty("channels"):
         from load_channels import sync_channel_table
-        sync_channel_table("", get_channels_path())
+        sync_channel_table("")
 
     if _is_empty("llms"):
         from load_llms import sync_table
-        sync_table("", "llms", get_llms_path())
+        sync_table("", "llms")
 
     if _is_empty("prompts"):
         from load_prompts import sync_prompts_table
-        sync_prompts_table("", get_prompt_templates_path())
+        sync_prompts_table("")
 
     conn.close()
 

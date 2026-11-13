@@ -120,6 +120,12 @@ spec:
             configMapKeyRef:
               name: locol-ai-config
               key: LOCOL_CONFIG_LOCATION
+        - name: LOCOL_CONFIG_PROFILE
+          valueFrom:
+            configMapKeyRef:
+              name: locol-ai-config
+              key: LOCOL_CONFIG_PROFILE
+              optional: true
         - name: LOCOL_JWT_KEYS_LOCATION
           valueFrom:
             configMapKeyRef:
