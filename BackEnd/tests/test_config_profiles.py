@@ -86,3 +86,61 @@ def test_empty_seed_never_wipes_a_table(user_db, tmp_path):
     before = len(list_channels())
     load_channels.sync_channel_table("", str(tmp_path / "nothing-here"))
     assert len(list_channels()) == before
+
+
+# ---- CORE-25: the shipped personal profile --------------------------------------
+
+
+@pytest.fixture
+def personal_profile(monkeypatch):
+    """The real BackEnd/config with the personal profile on, as Compose runs it."""
+    monkeypatch.setenv("LOCOL_CONFIG_LOCATION", str(REAL_CONFIG))
+    monkeypatch.setenv("LOCOL_CONFIG_PROFILE", "personal")
+
+
+EXAMPLE_IDS = {"openai-example", "claude-example", "gemini-example",
+               "ollama-example", "lmstudio-example"}
+
+
+def test_personal_profile_adds_five_example_rows(personal_profile):
+    records = {r["id"]: r for r in load_seed_records("llms")}
+    assert set(records) == {"default"} | EXAMPLE_IDS
+    assert records["default"]["name"] == "Locol AI Default"       # unchanged
+    for llm_id in EXAMPLE_IDS:
+        assert records[llm_id]["name"].endswith("(example)")
+        assert records[llm_id]["APIkey"] == ""
+        assert records[llm_id]["APIstyle"] in ("openai", "claude", "gemini")
+
+
+def test_cloud_seed_is_only_the_default_row(monkeypatch):
+    monkeypatch.setenv("LOCOL_CONFIG_LOCATION", str(REAL_CONFIG))
+    monkeypatch.delenv("LOCOL_CONFIG_PROFILE", raising=False)
+    assert [r["id"] for r in load_seed_records("llms")] == ["default"]
+
+
+def test_new_personal_user_gets_six_rows_with_empty_keys(personal_profile, user_db):
+    """encrypt_value passes an empty key through unchanged (db_crypto.py), so the example
+    rows hold no key material at all until the user pastes one."""
+    import sqlite3
+    import db_manager
+    from llm_selection import get_selection, set_selection
+    conn = sqlite3.connect(db_manager.get_current_user_db_path())
+    rows = dict(conn.execute("SELECT id, APIkey FROM llms").fetchall())
+    conn.close()
+    assert set(rows) == {"default"} | EXAMPLE_IDS
+    for llm_id in EXAMPLE_IDS:
+        assert not rows[llm_id]
+    assert get_selection()["llm_id"] == "default"
+    assert set_selection("claude-example")["has_key"] is False
+
+
+def test_ollama_example_builds_an_openai_model_with_its_base_url(personal_profile, user_db):
+    """No network: building the model doesn't call it."""
+    from pydantic_ai.models.openai import OpenAIChatModel
+
+    from llm import LLM
+    llm = LLM("ollama-example")
+    model = llm.llm_agent.model
+    assert isinstance(model, OpenAIChatModel)
+    assert model.model_name == "llama3.1:8b"
+    assert str(model.client.base_url).rstrip("/") == "http://host.docker.internal:11434/v1"

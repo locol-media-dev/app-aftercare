@@ -40,6 +40,12 @@ services:
       # as plain "8080:8080", which binds every interface:
       # - "127.0.0.1:8080:8080"
 
+    # Lets the example "on this computer" LLM rows (Ollama, LM Studio) reach a model
+    # server on this machine. Docker Desktop provides the name already; Linux Docker
+    # Engine needs this mapping. Harmless where it isn't needed.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
     volumes:
       # Everything that must outlive the container. Both directories ship empty in the
       # release package; the entrypoint fills them on the first start.

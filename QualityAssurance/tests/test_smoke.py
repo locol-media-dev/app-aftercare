@@ -5,6 +5,8 @@ the account under test, and nothing calls an LLM. They exist to catch the
 locators going stale after a UI change, which is what usually breaks a page
 object first.
 """
+import os
+
 import pytest
 
 from pages import (
@@ -85,6 +87,24 @@ def test_exactly_one_llm_is_in_use_and_it_is_the_default(logged_in: HomePage):
     config_page.wait_until_loaded()
     config_page.open_llms()
     assert config_page.in_use_llms() == ["Locol AI Default"]
+
+
+@pytest.mark.skipif(os.environ.get("QA_EXPECT_PROFILE") != "personal",
+                    reason="Only for an app started with LOCOL_CONFIG_PROFILE=personal "
+                           "(set QA_EXPECT_PROFILE=personal to run it)")
+def test_personal_profile_lists_the_example_llms(logged_in: HomePage):
+    """A self-hosted (Compose) account starts with five example rows (CORE-25)."""
+    config_page = ConfigManagerPage(logged_in.page, logged_in.base_url)
+    logged_in.nav.go_to_config_manager()
+    config_page.wait_until_loaded()
+    config_page.open_llms()
+    names = config_page.llm_names()
+    assert "Locol AI Default" in names
+    assert sorted(n for n in names if n.endswith("(example)")) == [
+        "Anthropic Claude (example)", "Google Gemini (example)",
+        "LM Studio on this computer (example)", "Ollama on this computer (example)",
+        "OpenAI (example)",
+    ]
 
 
 def test_config_manager_lists_the_seeded_channels(logged_in: HomePage):

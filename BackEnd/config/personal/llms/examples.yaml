@@ -1,0 +1,46 @@
+# Example LLM definitions for self-hosted installs (LOCOL_CONFIG_PROFILE=personal, which
+# Docker Compose sets). The cloud never seeds these: it uses only config/default/.
+#
+# Keys are deliberately empty. Paste yours in Config Manager -> LLMs, where it is
+# encrypted at rest, then press "Use for generation" on the row you want.
+#
+# Model ids go stale. These were current when written (2026-11): check your provider's
+# model list and change the Model field in Config Manager if one has been retired.
+# The cheap, fast tier is the right default - drafting is one call per idea, up to 25
+# per batch.
+id: "openai-example"
+name: "OpenAI (example)"
+APIstyle: "openai"
+APIkey: ""
+model: "gpt-5-mini"
+---
+id: "claude-example"
+name: "Anthropic Claude (example)"
+APIstyle: "claude"
+APIkey: ""
+model: "claude-haiku-5-5"
+---
+# gemini-flash-latest is Google's alias for the current Flash model.
+id: "gemini-example"
+name: "Google Gemini (example)"
+APIstyle: "gemini"
+APIkey: ""
+model: "gemini-flash-latest"
+---
+# Ollama's OpenAI-compatible endpoint on the machine running Docker. No key needed.
+# Run `ollama pull llama3.1:8b` first, or set Model to any model you have pulled.
+id: "ollama-example"
+name: "Ollama on this computer (example)"
+APIstyle: "openai"
+APIkey: ""
+APIurl: "http://host.docker.internal:11434/v1"
+model: "llama3.1:8b"
+---
+# LM Studio's local server (Developer tab -> Start Server). Set Model to the id of the
+# model you have loaded.
+id: "lmstudio-example"
+name: "LM Studio on this computer (example)"
+APIstyle: "openai"
+APIkey: ""
+APIurl: "http://host.docker.internal:1234/v1"
+model: "local-model"

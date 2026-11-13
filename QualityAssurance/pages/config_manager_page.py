@@ -22,6 +22,14 @@ TAB_CHANNELS = "📺 Channels"
 TAB_PROMPTS = "📝 Prompts"
 
 
+def _llm_name_from_header(header: str) -> str:
+    """'OpenAI (example) (gpt-5-mini) (in use)' -> 'OpenAI (example)'."""
+    header = header.strip()
+    if header.endswith(" (in use)"):
+        header = header[: -len(" (in use)")]
+    return header.rsplit(" (", 1)[0].strip() if header.endswith(")") else header
+
+
 class ConfigManagerPage(StreamlitPage):
     path = "/configManager"
     title_text = "⚙️ Configuration Manager"
@@ -102,7 +110,7 @@ class ConfigManagerPage(StreamlitPage):
         for i in range(summaries.count()):
             text = summaries.nth(i).inner_text().strip()
             if "🤖 " in text and text.endswith("(in use)"):
-                names.append(text.split("🤖 ", 1)[1].split(" (")[0].strip())
+                names.append(_llm_name_from_header(text.split("🤖 ", 1)[1]))
         return names
 
     # ---- 📺 Channels -------------------------------------------------------
@@ -210,9 +218,11 @@ class ConfigManagerPage(StreamlitPage):
             text = summaries.nth(i).inner_text().strip()
             if prefix in text:
                 name = text.split(prefix, 1)[1].strip()
-                # LLM headers end " (<model>)"; a disabled channel ends " (disabled)".
+                # LLM headers end " (<model>)", then " (in use)" on the row in use; a
+                # name can contain parentheses itself ("OpenAI (example)"), so only
+                # those trailing parts are removed. A disabled channel ends " (disabled)".
                 if prefix == "🤖 ":
-                    name = name.split(" (")[0]
+                    name = _llm_name_from_header(name)
                 elif name.endswith(" (disabled)"):
                     name = name[: -len(" (disabled)")]
                 names.append(name)

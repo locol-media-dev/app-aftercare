@@ -75,13 +75,31 @@ docker compose up -d
 docker compose logs -f
 ```
 
-Then open `http://localhost:8501`, register an account, and configure the model in
-**⚙️ Config Manager → 🤖 LLMs → 🤖 Locol AI Default**: set **API Style**, **Model** and
-**API Key**, then **💾 Update**. The seeded row has no model, so a key alone is not
-enough. That is the recommended
-place for it — encrypted at rest, scoped to one account, never in a file git can see
-([deploy-local.md §4.3](./deploy-local.md#43-the-llm-provider-key) covers why the
-alternative is worse).
+Then open `http://localhost:8501`, register an account, and choose a model in
+**⚙️ Config Manager → 🤖 LLMs**. A new account here comes with ready-to-fill example
+rows (`BackEnd/config/personal/llms/examples.yaml`, seeded because the compose file
+sets `LOCOL_CONFIG_PROFILE=personal`):
+
+| Row | What it needs |
+|---|---|
+| **OpenAI (example)** / **Anthropic Claude (example)** / **Google Gemini (example)** | Your API key from that provider |
+| **Ollama on this computer (example)** | [Ollama](https://ollama.com) running on this machine with the model pulled (`ollama pull llama3.1:8b`). No key |
+| **LM Studio on this computer (example)** | LM Studio's local server started, and **Model** set to the loaded model's id. No key |
+
+Open the row, fill in **API Key** (and correct **Model** if needed), **💾 Update**,
+then press **✅ Use for generation** so story ideas, post ideas and drafts use it.
+Rows you don't want can be deleted, and they won't come back. Config Manager is the
+recommended place for a key: encrypted at rest, scoped to one account, never in a
+file git can see ([deploy-local.md §4.3](./deploy-local.md#43-the-llm-provider-key)
+covers why the alternative is worse). Model ids go stale, so check your provider's
+current list if a call fails with "model not found".
+
+**Local models.** The container reaches your machine as `host.docker.internal`, and
+the compose file maps that name on Linux too (`extra_hosts`). Small local models are
+slower, and they follow the app's output instructions less reliably: HTML only, and
+the JSON format for ideas. Expect the occasional idea list that fails to parse, and
+regenerate. Each call is still bounded by `LOCOL_LLM_REQUEST_TIMEOUT` (180s), so a
+very slow model shows the app's timeout message rather than hanging.
 
 Requirements: Docker with the Compose plugin (Docker Desktop includes it) and ~2 GB of
 disk. No Python, no `uv`, no `openssl` on the host — all three are inside the image.
