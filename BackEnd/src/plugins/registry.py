@@ -17,12 +17,14 @@ use. Changing it needs a rollout, like every other ConfigMap value.
         sensitive_fields: [password]             # default none; sync-only plugins only
         subscriptions:
           - { event: user.registration.requested, mode: sync, timeout_seconds: 2, on_failure: deny }
+        ui_actions: [...]                        # optional: buttons beside Help (ui_actions.py)
 
 A config with *any* problem does not crash BackEnd. Each problem is logged as one
 [ERROR] line, login keeps working, and registration answers "temporarily
 unavailable" (registration_blocked()). Skipping a plugin the operator expected to
 run, say the one that enforces password strength, would silently admit sign-ups that
-policy should have stopped, so the failure is closed, not open.
+policy should have stopped, so the failure is closed, not open. The one exception is
+ui_actions: a bad one is dropped and logged, and blocks nothing (ui_actions.py).
 
 Nothing here runs when plugins are disabled: no file is opened, and every lookup
 returns empty. That is the Compose/personal default.
@@ -38,7 +40,7 @@ from typing import NamedTuple, Optional
 import yaml
 
 import plugins
-from plugins import contract
+from plugins import contract, ui_actions
 from plugins.egress import EgressError, EgressSettings, check_url
 from plugins.events import ASYNC, CATALOGUE, MODES, SYNC
 from plugins.redemption import web_url_problem
@@ -52,7 +54,8 @@ MIN_SECRET_LENGTH = 32
 _NAME = re.compile(r"^[a-z0-9-]{1,63}$")
 _HOLD = re.compile(r"^[a-z0-9_]{1,64}$")
 _PLUGIN_KEYS = {"name", "url", "contract", "signing_secret_file", "api_token_file",
-                "owns_holds", "sensitive_fields", "subscriptions", "may_delete_held_accounts"}
+                "owns_holds", "sensitive_fields", "subscriptions", "may_delete_held_accounts",
+                "ui_actions"}
 _SUBSCRIPTION_KEYS = {"event", "mode", "timeout_seconds", "on_failure"}
 _ON_FAILURE = ("allow", "deny")
 
@@ -94,6 +97,8 @@ class Plugin:
     sensitive_fields: frozenset = frozenset()
     # May delete accounts that hold one of its holds and never got in (CORE-15).
     may_delete_held_accounts: bool = False
+    # Buttons beside Help that this plugin declared (CORE-20), valid ones only.
+    ui_actions: tuple = ()
 
 
 class Subscriber(NamedTuple):
@@ -106,6 +111,9 @@ class RegistryState:
     plugins: tuple = ()
     errors: tuple = ()
     warnings: tuple = ()
+    # Problems with ui_actions. Logged as errors, but they don't block registration:
+    # the action is dropped and everything else works.
+    ui_action_errors: tuple = ()
 
 
 _EMPTY = RegistryState()
@@ -210,7 +218,8 @@ def _parse_subscriptions(raw, label: str, errors: list) -> tuple:
     return tuple(subscriptions)
 
 
-def _parse_plugin(raw, index: int, settings: EgressSettings, errors: list, warnings: list) -> Optional[Plugin]:
+def _parse_plugin(raw, index: int, settings: EgressSettings, errors: list, warnings: list,
+                  ui_errors: list) -> Optional[Plugin]:
     if not isinstance(raw, dict):
         errors.append(f"plugins[{index}] must be a mapping")
         return None
@@ -280,10 +289,12 @@ def _parse_plugin(raw, index: int, settings: EgressSettings, errors: list, warni
 
     if len(errors) > before:
         return None
+    actions = ui_actions.parse(raw.get("ui_actions"), name, subscriptions, ui_errors)
     return Plugin(
         name=name, url=url.strip(), contract=range_spec, signing_secret=signing_secret,
         api_token=api_token, subscriptions=subscriptions, owns_holds=owns_holds,
         sensitive_fields=sensitive, may_delete_held_accounts=may_delete is True,
+        ui_actions=actions,
     )
 
 
@@ -307,7 +318,7 @@ def _read_config(errors: list) -> Optional[list]:
 
 
 def _build() -> RegistryState:
-    errors, warnings, loaded = [], [], []
+    errors, warnings, ui_errors, loaded = [], [], [], []
     raw_plugins = _read_config(errors)
     settings = EgressSettings.from_env()
     # Redeem links (CORE-08) are built on Web's public address. Required whenever
@@ -318,7 +329,7 @@ def _build() -> RegistryState:
         errors.append(web_problem)
 
     for index, raw in enumerate(raw_plugins or []):
-        plugin = _parse_plugin(raw, index, settings, errors, warnings)
+        plugin = _parse_plugin(raw, index, settings, errors, warnings, ui_errors)
         if plugin:
             loaded.append(plugin)
 
@@ -337,7 +348,8 @@ def _build() -> RegistryState:
     if len(tokens) != len(set(tokens)):
         errors.append("two plugins share the same api_token_file contents; each needs its own token")
 
-    return RegistryState(plugins=tuple(loaded), errors=tuple(errors), warnings=tuple(warnings))
+    return RegistryState(plugins=tuple(loaded), errors=tuple(errors), warnings=tuple(warnings),
+                         ui_action_errors=tuple(ui_errors))
 
 
 def _log(state: RegistryState) -> None:
@@ -353,10 +365,14 @@ def _log(state: RegistryState) -> None:
         sensitive = f"; receives {', '.join(sorted(p.sensitive_fields))}" if p.sensitive_fields else ""
         deletes = "; may delete never-admitted accounts" if p.may_delete_held_accounts else ""
         print(f"[PLUGINS] {p.name}: {subs}; owns holds: {holds}{sensitive}{deletes}")
+        for action in p.ui_actions:
+            print(f"[PLUGINS] {p.name}: ui action {action.id} ({action.label!r})")
     for warning in state.warnings:
         print(f"[WARN] [PLUGINS] {warning}")
     for error in state.errors:
         print(f"[ERROR] [PLUGINS] {error}")
+    for error in state.ui_action_errors:
+        print(f"[ERROR] [PLUGINS] {error} (that action is not shown; nothing else is affected)")
     if state.errors:
         print(f"[ERROR] [PLUGINS] Registration is refused until the {len(state.errors)} problem(s) "
               f"above are fixed. Login and every other route are unaffected.")
@@ -413,6 +429,16 @@ def get_subscribers(event: str, mode: str) -> list[Subscriber]:
 
 def get_plugin(name: str) -> Optional[Plugin]:
     return next((p for p in state().plugins if p.name == name), None)
+
+
+def get_ui_actions() -> list:
+    """Every valid UI action, in plugins.yaml order. Empty when plugins are disabled."""
+    return [action for p in state().plugins for action in p.ui_actions]
+
+
+def get_ui_action(plugin: str, action_id: str):
+    """One UI action by plugin name and id, or None."""
+    return next((a for a in get_ui_actions() if a.plugin == plugin and a.id == action_id), None)
 
 
 def plugin_owning_hold(hold: str) -> Optional[Plugin]:

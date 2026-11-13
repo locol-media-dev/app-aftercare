@@ -24,6 +24,10 @@ class Sidebar:
     def go_home(self) -> None:
         self.region.click_key("nav_home")
 
+    def help_link(self) -> Locator:
+        """❓ Help under Settings and Tools: the guide's contents, in its own window."""
+        return self.region.root.locator(".locol-help a")
+
     def go_to_config_manager(self) -> None:
         self.region.click_key("nav_config_manager")
 

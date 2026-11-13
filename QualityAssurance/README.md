@@ -145,6 +145,11 @@ Two applications are covered:
 | `ConfigManagerPage` | ⚙️ LLMs, Channels, Prompt Templates | `/configManager` |
 | `ContentEditorPage` | Stage 4 Quill editor, served by BackEnd | `/www/index.html` |
 
+Every `StreamlitPage` has `help_link()` / `help_links()`, `Sidebar` has `help_link()` and
+`ContentEditorPage` has `help_link`: the ❓ Help links, which open the guide
+(`/www/help/index.html#<section>`) in a separate window. `tests/test_help.py` checks each
+lands on its section and leaves the app tab as it was.
+
 ## Running
 
 After [Setup](#setup):

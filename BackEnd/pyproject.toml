@@ -38,6 +38,9 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.28.1",
+    # markdown-it-py (MIT) renders docs/how-to-use.md into BackEnd/help/
+    # (scripts/generate_help_page.py). The page is committed, so the image never needs it.
+    "markdown-it-py>=4.0.0",
     "pytest>=8.0.0",
 ]
 

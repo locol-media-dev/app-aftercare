@@ -68,6 +68,9 @@ flowchart LR
   invocation. Both UI surfaces are clients of it.
 - **[FrontEnd](../FrontEnd)** (Stencil/Quill) compiles to static files that BackEnd
   serves at `/www`. It has no server, no session store and no configuration.
+- **The help page** is [`docs/how-to-use.md`](how-to-use.md) rendered to one static page
+  in [`BackEnd/help/`](../BackEnd/help), served at `/www/help/`. Every screen's ❓ Help
+  link opens it at that screen's section, in a separate window.
 - **[Bifrost](../bifrost/k8s/)** is a separate pod, off by default locally and on in
   production, through which every model call is routed so each user gets a
   budget-capped virtual key instead of a shared provider key.
@@ -235,7 +238,7 @@ Service **by port name** rather than number:
 | Path | Service port | Reaches |
 |---|---|---|
 | `/api` | `backend` | FastAPI |
-| `/www` | `backend` | The Content Editor, served by FastAPI |
+| `/www` | `backend` | The Content Editor and the help page (`/www/help/`), served by FastAPI |
 | `/` | `frontend` | Streamlit |
 
 TLS terminates at the ingress; `ssl-redirect` and `force-ssl-redirect` are both on, so
@@ -418,6 +421,10 @@ Points worth knowing:
   dropdowns still work, and the Quill custom elements never register — the editor
   renders nothing, with no console error and no failed API call. `main.py` prints a
   loud `[WARN]` at startup for exactly this reason.
+- **The help page is generated and committed, too.** `scripts/generate_help_page.py`
+  renders `docs/how-to-use.md` into `BackEnd/help/`, and `test_help_page.py` fails if
+  the two disagree, or if a Help link in Web or the editor names a section that isn't
+  there. It lives outside `BackEnd/www/` because the Stencil build empties that folder.
 - **Dependencies are installed from committed lockfiles** (`uv sync --frozen`).
   `--no-cache` is load-bearing rather than an optimisation: the syncs run as root while
   the container runs as `app`, and a root-owned `/tmp/uv-cache` makes the first
@@ -496,6 +503,7 @@ signup can hang if the gateway is unreachable.
 | The PVC | Total data loss. Restore from a snapshot. |
 | A plugin (cloud only) | Sync: its `on_failure` decides — `deny` refuses registrations ("temporarily unavailable"), `allow` lets them through unchecked. Async: deliveries queue and retry. Login and everything else work |
 | `plugins.yaml` invalid | Registration refused until fixed; login and everything else work |
+| A plugin UI action declared wrongly | That button isn't shown (logged as an error); nothing else is affected |
 | A key secret | JWT keys: everyone is logged out. DB key: every stored provider key becomes undecryptable — this one is not disposable. |
 
 ## 12. Testing surface
@@ -553,6 +561,7 @@ elsewhere in this document.
 | Published plugin contract (Apache-2.0) | [`plugin-contract/`](../plugin-contract/), [`examples/plugins/echo/`](../examples/plugins/echo/) |
 | Survey content | [`Web/question-sets/`](../Web/question-sets/) |
 | Content Editor source / build | [`FrontEnd/`](../FrontEnd) → [`BackEnd/www/`](../BackEnd/www) |
+| Help page (generated from the user guide) | [`docs/how-to-use.md`](how-to-use.md) → [`BackEnd/help/`](../BackEnd/help), [`scripts/generate_help_page.py`](../scripts/generate_help_page.py) |
 | Image and process supervision | [`Dockerfile`](../Dockerfile), [`supervisord.conf`](../supervisord.conf) |
 | Production manifests (templates) | [`k8s/`](../k8s/), [`bifrost/k8s/`](../bifrost/k8s/) |
 | Setup and key generation | [`scripts/`](../scripts/) |

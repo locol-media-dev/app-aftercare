@@ -1,4 +1,5 @@
 from fastapi import FastAPI, Query, Header, HTTPException, Depends, Request
+from pydantic import BaseModel
 import os
 import uvicorn
 import asyncio
@@ -6,7 +7,7 @@ from contextlib import asynccontextmanager, suppress
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.concurrency import run_in_threadpool
-from typing import Optional
+from typing import Any, Optional
 
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -54,6 +55,8 @@ from plugins import outbox as plugin_outbox
 from plugins import registry as plugin_registry
 from plugins.redemption import redeem as redeem_hold_link
 from plugins import resend as hold_resend
+from plugins import ui_actions as plugin_ui_actions
+from plugins import ui_submissions as plugin_ui_submissions
 from plugins.service_api import build_router as build_plugin_router
 from prompt import get_prompt_templates
 from persist_history import retrieve_query_history
@@ -143,6 +146,12 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
+# The user guide as one static page, generated from docs/how-to-use.md by
+# scripts/generate_help_page.py. Public like the editor's index.html: it is the guide
+# and nothing per-user. It lives in help/ rather than www/help/ because the Stencil
+# build empties www/ on every run, and it is mounted first so this prefix wins over
+# /www below. html=True serves index.html for /www/help/.
+app.mount("/www/help", StaticFiles(directory="help", html=True), name="help")
 app.mount("/www", StaticFiles(directory="www"), name="www")
 
 # www/build/ holds the compiled Stencil components that implement <quill-editor> and
@@ -476,6 +485,54 @@ async def login_user_endpoint(request: Request, body: LoginUserRequest):
     # If login successful and authenticated, the web frontend should create the JWT token
     # The backend just returns the user_id for the web to create the token
     return response
+
+# ---- Plugin UI actions (CORE-20): buttons a plugin declares beside Help ----------
+
+UI_ACTION_RATE_LIMIT = "10/hour"
+UI_ACTION_LIMITED = "You've sent several of these recently. Please try again later."
+
+
+def _ui_action_rate_limit_key(request: Request) -> str:
+    """Per user *and* per action, so one plugin's button can't use up another's allowance."""
+    params = request.path_params
+    return f"{_user_rate_limit_key(request)}:action:{params.get('plugin')}/{params.get('action_id')}"
+
+
+class UiActionSubmission(BaseModel):
+    screen: Optional[str] = None
+    values: dict[str, Any] = {}
+
+
+@app.get("/api/plugin-ui/actions")
+async def _get_plugin_ui_actions(user_id: str = Depends(ensure_user_context)):
+    """The buttons plugins declared, for Web to draw. Empty when plugins are off."""
+    actions = await run_in_threadpool(plugin_registry.get_ui_actions)
+    return {"actions": [action.public() for action in actions]}
+
+
+@app.post("/api/plugin-ui/actions/{plugin}/{action_id}")
+@limiter.limit(UI_ACTION_RATE_LIMIT, key_func=_ui_action_rate_limit_key,
+               error_message=UI_ACTION_LIMITED)
+async def _submit_plugin_ui_action(request: Request, plugin: str, action_id: str,
+                                   body: UiActionSubmission, user_id: str = Depends(ensure_user_context)):
+    """Queue what the user entered for the plugin that declared the action (CORE-21).
+
+    Success means queued, not delivered: the outbox retries the plugin, and its being
+    down never changes what the user sees. 404 for an unknown action (or plugins off),
+    422 with readable problems for values that don't fit the declaration.
+    """
+    action = await run_in_threadpool(plugin_registry.get_ui_action, plugin, action_id)
+    if action is None:
+        raise HTTPException(status_code=404, detail="unknown_action")
+    try:
+        accepted = await run_in_threadpool(plugin_ui_submissions.submit, user_id, action,
+                                           body.screen, body.values)
+    except plugin_ui_actions.InvalidSubmission as e:
+        raise HTTPException(status_code=422, detail={"problems": e.problems})
+    except plugin_ui_submissions.NotDeliverable:
+        raise HTTPException(status_code=503, detail="unavailable")
+    return {"success": True, "submission_id": accepted.submission_id, "message": accepted.confirmation}
+
 
 # The plugin service API (/api/plugin/v1): plugins calling back with their own token.
 # Always mounted; every route answers 401 unless plugins are enabled and the token is

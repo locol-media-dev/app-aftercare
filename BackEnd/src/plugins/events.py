@@ -16,9 +16,11 @@ key is absent, not empty, so a plugin cannot mistake "not sent" for "blank".
 Adding an event needs an entry here and an emit call at the lifecycle point. Nothing
 in the registry, delivery client, hook runner or outbox changes.
 
-Payloads carry ids, username and email: the minimum the first plugins need. A future
-event that would carry user content (survey answers, drafts) must justify that in its
-own story. Every string here is untrusted data for the plugin (CLAUDE.md §4.6).
+Payloads carry ids, username and email: the minimum the first plugins need. An event
+that carries user content must justify that in its own story. So far one does:
+ui.action.submitted (CORE-21), whose content is what the user typed into the declaring
+plugin's own form. It goes to that plugin alone (declarer_only). Survey answers and
+drafts never travel. Every string here is untrusted data for the plugin (CLAUDE.md §4.6).
 """
 
 import uuid
@@ -87,6 +89,25 @@ class UserDeleted(BaseModel):
     deleted_by: str = Field(description="The plugin that requested it.")
 
 
+class UiActionSubmitted(BaseModel):
+    """A logged-in user submitted a plugin-declared UI action (CORE-20, CORE-21).
+
+    The one event that carries what a user typed. That's justified because the input
+    *is* the event: the plugin that declared the form can't do its job without it. It
+    goes only to that plugin, is Fernet-encrypted in the outbox, and is bounded by the
+    declaration (at most 5 fields of at most 4000 characters).
+    """
+    submission_id: str = Field(description="UUID, one per submission. Stable across retries: deduplicate on it.")
+    action: str = Field(description="The ui_actions id the user submitted.")
+    user_id: str
+    username: str
+    email: str
+    screen: Optional[str] = Field(None, description="The Help topic key of the screen it was sent "
+                                                    "from (e.g. business-survey-page-3), 'sidebar', or null.")
+    values: dict[str, str] = Field(description="Field name -> what the user entered (a choice's option "
+                                               "value). Verbatim and untrusted: render it inert.")
+
+
 # ---- catalogue --------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -99,6 +120,9 @@ class EventSpec:
     # When set, the event is delivered only to the subscriber whose owns_holds contains
     # the payload's value for this field (e.g. "hold"), never to other subscribers.
     owner_only_field: Optional[str] = None
+    # When True, the event is delivered only to one named plugin, the caller of
+    # outbox.enqueue(..., recipient=), e.g. the plugin that declared a UI action.
+    declarer_only: bool = False
 
 
 CATALOGUE: dict[str, EventSpec] = {
@@ -111,6 +135,7 @@ CATALOGUE: dict[str, EventSpec] = {
         EventSpec("user.hold.link_reissued", 1, frozenset({ASYNC}), HoldLinkReissued,
                   owner_only_field="hold"),
         EventSpec("user.deleted", 1, frozenset({ASYNC}), UserDeleted),
+        EventSpec("ui.action.submitted", 1, frozenset({ASYNC}), UiActionSubmitted, declarer_only=True),
     )
 }
 

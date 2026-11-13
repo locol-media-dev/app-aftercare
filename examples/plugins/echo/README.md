@@ -63,6 +63,14 @@ plugins:
       - { event: user.registered, mode: async }
       - { event: user.hold.lifted, mode: async }
       - { event: user.hold.link_reissued, mode: async }   # "Send the link again" (contract 1.1)
+      - { event: ui.action.submitted, mode: async }       # the button below (contract 1.2)
+    ui_actions:                                           # optional: a button beside Help
+      - id: echo_note
+        label: "📝 Echo"
+        title: "Send the echo plugin a note"
+        confirmation: "Sent — check the echo log."
+        fields:
+          - { name: note, type: text, label: "Note", required: true, max_length: 200 }
 ```
 
 Then register in the Web app:
@@ -70,6 +78,8 @@ Then register in the Web app:
 - `ECHO_MODE=reject` shows the reason under "Registration was not completed".
 - `ECHO_MODE=hold` creates a held account. Logging in shows the hold message. The
   echo log prints the redeem link; open it and log in.
+- Logged in, a **📝 Echo** button sits beside ❓ Help. Sending its note prints a
+  `ui.action.submitted` delivery in the echo log.
 
 ## Test it
 

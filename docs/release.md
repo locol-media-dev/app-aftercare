@@ -93,6 +93,11 @@ and uploads the package with `--clobber`.
 5. Deploy it by pinning the tag in `k8s/03-deployment.yaml` and following
    [deploy-k8s.md](deploy-k8s.md).
 
+**The help page is part of a release.** `BackEnd/help/index.html` is generated from
+[how-to-use.md](how-to-use.md). If the guide changed, run
+`uv run --project BackEnd python scripts/generate_help_page.py` and commit the result.
+`test_help_page.py` fails until you do.
+
 **The plugin contract is part of a release.** Plugins in other repositories pin a
 contract version and vendor [`plugin-contract/`](../plugin-contract/) from a release tag.
 Before tagging, if the release changes the event catalogue, the decision format or the

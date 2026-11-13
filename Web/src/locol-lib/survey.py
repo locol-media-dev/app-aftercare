@@ -22,6 +22,8 @@ from surveyPages import (
     get_business_survey_pages,
     canonicalize_option,
 )
+from helpLinks import title_with_help
+from helpTopics import HELP_TOPICS
 from surveyRequired import (
     missing_message,
     missing_required,
@@ -386,8 +388,12 @@ def main():
                 }
         st.session_state.business_survey_loaded = True
     
-    st.markdown('<h1 class="main-header">🚀 Business Content Discovery Tool</h1>', unsafe_allow_html=True)
-    
+    # Help opens at the survey page being shown. The guide has a section per page of the
+    # shipped question file; a page beyond those falls back to the survey as a whole.
+    page_topic = f"business-survey-page-{st.session_state.business_survey_current_page + 1}"
+    with title_with_help(page_topic if page_topic in HELP_TOPICS else "business-survey"):
+        st.markdown('<h1 class="main-header">🚀 Business Content Discovery Tool</h1>', unsafe_allow_html=True)
+
     # Show the survey directly without internal navigation
     show_survey_page()
 
@@ -481,7 +487,8 @@ def show_survey_page():
                     st.session_state.stories_llm_response = saved
                 st.session_state.story_ideas_loaded = True
             st.markdown("---")
-            st.markdown("### 📖 Generate Story Ideas")
+            with title_with_help("story-ideas"):
+                st.markdown("### 📖 Generate Story Ideas")
             st.write("Use your skills and hobbies to generate personal story ideas for your target audience.")
             if st.button("✨ Generate Story Ideas", type="primary", use_container_width=True):
                 if st.session_state.survey_data is None:

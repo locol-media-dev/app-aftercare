@@ -1,0 +1,18 @@
+{
+  "body": "{\"event\":\"ui.action.submitted\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000006\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"submission_id\":\"0192f000-0000-7000-8000-0000000000aa\",\"action\":\"example_action\",\"user_id\":\"0192f000-0000-7000-8000-000000000001\",\"username\":\"example-user\",\"email\":\"user@example.com\",\"screen\":\"business-survey-page-3\",\"values\":{\"kind\":\"a\",\"body\":\"An example message, exactly as typed.\"}}}",
+  "description": "A valid ui.action.submitted delivery",
+  "expect": {
+    "contract_compatible": true,
+    "signature_valid": true
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Locol-Contract-Version": "1.2.0",
+    "X-Locol-Delivery": "00000000-0000-4000-8000-000000000006",
+    "X-Locol-Event": "ui.action.submitted",
+    "X-Locol-Signature": "v1=ed86e0fceae5774b4daa0d79f5d9390f807c6befc8012c0a90cad374219b1cdf",
+    "X-Locol-Timestamp": "1791590400"
+  },
+  "signing_secret": "locol-plugin-contract-test-only-secret-never-deploy",
+  "verify_at": 1791590430
+}

@@ -1,0 +1,58 @@
+{
+  "description": "A logged-in user submitted a plugin-declared UI action (CORE-20, CORE-21).\n\nThe one event that carries what a user typed. That's justified because the input\n*is* the event: the plugin that declared the form can't do its job without it. It\ngoes only to that plugin, is Fernet-encrypted in the outbox, and is bounded by the\ndeclaration (at most 5 fields of at most 4000 characters).",
+  "properties": {
+    "action": {
+      "description": "The ui_actions id the user submitted.",
+      "title": "Action",
+      "type": "string"
+    },
+    "email": {
+      "title": "Email",
+      "type": "string"
+    },
+    "screen": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The Help topic key of the screen it was sent from (e.g. business-survey-page-3), 'sidebar', or null.",
+      "title": "Screen"
+    },
+    "submission_id": {
+      "description": "UUID, one per submission. Stable across retries: deduplicate on it.",
+      "title": "Submission Id",
+      "type": "string"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    },
+    "username": {
+      "title": "Username",
+      "type": "string"
+    },
+    "values": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Field name -> what the user entered (a choice's option value). Verbatim and untrusted: render it inert.",
+      "title": "Values",
+      "type": "object"
+    }
+  },
+  "required": [
+    "submission_id",
+    "action",
+    "user_id",
+    "username",
+    "email",
+    "values"
+  ],
+  "title": "ui.action.submitted v1 payload",
+  "type": "object"
+}

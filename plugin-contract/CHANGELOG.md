@@ -3,6 +3,27 @@
 Versions follow semver: minor releases only add, major releases change or remove.
 Each entry names the core release it shipped in.
 
+## 1.2.0
+
+Additions only. Plugins built for 1.0 or 1.1 keep working.
+
+- **UI actions** (`plugins.yaml`: `ui_actions` on a plugin entry): up to three
+  buttons, shown beside the Help button on every screen for logged-in users. Each
+  opens a dialog of 1-5 declared fields: `choice` (a radio group of 2-6 options) or
+  `text` (at most 4000 characters, optionally multi-line). All copy is plain text.
+  `confirmation` may contain `{email}`. The shape is published as
+  `schemas/plugins-yaml-ui-actions.schema.json`. Declaring actions requires an async
+  subscription to `ui.action.submitted`. A bad action is dropped and logged, and blocks
+  nothing else. Submissions are limited to 10 per user per action per hour.
+- **Event `ui.action.submitted` v1** (async, **declarer-only**): `{submission_id,
+  action, user_id, username, email, screen, values}`. `values` maps each field name to
+  what the user entered (a choice's option value), validated against the declaration.
+  `screen` is the Help topic key of the screen it was sent from, `sidebar`, or null.
+  Only the plugin that declared the action receives it. Deduplicate on
+  `submission_id`.
+- **Declarer-only events:** a new delivery rule. A declarer-only event goes only to
+  the plugin it concerns, whatever else subscribes.
+
 ## 1.1.0
 
 Additions only. Plugins built for 1.0 keep working.

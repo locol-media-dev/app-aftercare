@@ -93,6 +93,24 @@
       overflow-y: auto;
       border: 1px solid #ccc;
     }
+
+    /* Help sits at the far end of the top bar and reads as a link, not an action. */
+    .locol-help-link {
+      margin-left: auto;
+      margin-right: 8px;
+      padding: 4px 12px;
+      border: 1px solid #c9caca;
+      border-radius: 999px;
+      color: #333;
+      font-size: 14px;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .locol-help-link:hover,
+    .locol-help-link:focus-visible {
+      border-color: #ff4500;
+      color: #ff4500;
+    }
   </style>
   <script type="module" src="/www/build/quill-components.esm.js?v=1786418264"></script>
   <script type="application/javascript" nomodule src="/www/build/quill-components.js?v=1786418264"></script>
@@ -111,7 +129,14 @@
     <div id="locol-llm" class="locol-dropdown"></div>
     <button id="submit_prompt" class="locol-fancy-button">Submit Prompt</button>
     <button id="save_content" class="locol-fancy-button">Save Content</button>
-  </div>          
+    <!-- The user guide (BackEnd/help, served at /www/help/), opened in the window Web's
+         Help buttons share (Web/src/locol-lib/helpLinks.py), never in this tab: leaving
+         it would lose unsaved text and the #jwt= token. No rel="noopener" so that
+         window is found again by name; the help page's CSP allows no scripts. -->
+    <a id="help_link" class="locol-help-link" href="/www/help/index.html#content-editor"
+       target="locol-help" rel="help" aria-label="Help (opens in a separate window)"
+       title="Help (opens in a separate window)">❓ Help</a>
+  </div>
 
   <nav></nav>
   <main class="panes panes-v">

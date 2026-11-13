@@ -5,6 +5,7 @@ from datetime import datetime
 
 from apiClient import api_get, api_post, api_put, api_delete
 from apiClient import LOCOL_API_URL, get_api_headers as get_auth_headers
+from helpLinks import title_with_help
 
 # =============================================================================
 # API Functions for LLMs
@@ -470,7 +471,8 @@ def render_prompts_tab():
 # Main Page
 # =============================================================================
 
-st.title("⚙️ Configuration Manager")
+with title_with_help("settings"):
+    st.title("⚙️ Configuration Manager")
 
 # Check authentication
 if 'authenticated' not in st.session_state or not st.session_state.authenticated:

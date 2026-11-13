@@ -1,0 +1,272 @@
+{
+  "$defs": {
+    "UiAction": {
+      "description": "A button beside Help on every screen, and the dialog it opens. All copy is plain text,\none line, shown verbatim. Submissions arrive as ui.action.submitted, to this plugin only.",
+      "properties": {
+        "confirmation": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The toast after sending. {email} is the user's account email; no other placeholder.",
+          "title": "Confirmation"
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/$defs/UiActionField"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Fields",
+          "type": "array"
+        },
+        "id": {
+          "pattern": "^[a-z0-9_]{1,32}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "intro": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Intro"
+        },
+        "label": {
+          "description": "The button.",
+          "maxLength": 24,
+          "title": "Label",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Small print.",
+          "title": "Note"
+        },
+        "title": {
+          "description": "The dialog heading.",
+          "maxLength": 80,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "title",
+        "fields"
+      ],
+      "title": "UiAction",
+      "type": "object"
+    },
+    "UiActionField": {
+      "description": "`choice` is a radio group (2-6 options); `text` is a box (multiline: a text area).",
+      "properties": {
+        "default": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "choice: an option value (default: the first).",
+          "title": "Default"
+        },
+        "label": {
+          "maxLength": 80,
+          "title": "Label",
+          "type": "string"
+        },
+        "max_length": {
+          "anyOf": [
+            {
+              "maximum": 4000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "text only.",
+          "title": "Max Length"
+        },
+        "min_length": {
+          "anyOf": [
+            {
+              "maximum": 4000,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "text only.",
+          "title": "Min Length"
+        },
+        "multiline": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "text only.",
+          "title": "Multiline"
+        },
+        "name": {
+          "description": "The key in values.",
+          "pattern": "^[a-z0-9_]{1,32}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "options": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/UiActionOption"
+              },
+              "maxItems": 6,
+              "minItems": 2,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "choice only.",
+          "title": "Options"
+        },
+        "required": {
+          "default": false,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "type": {
+          "enum": [
+            "choice",
+            "text"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "label"
+      ],
+      "title": "UiActionField",
+      "type": "object"
+    },
+    "UiActionOption": {
+      "properties": {
+        "label": {
+          "maxLength": 40,
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "description": "Sent in values when chosen.",
+          "pattern": "^[a-z0-9_]{1,32}$",
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "title": "UiActionOption",
+      "type": "object"
+    }
+  },
+  "description": "plugins.yaml: `ui_actions` on a plugin entry. Needs an async subscription to ui.action.submitted.",
+  "examples": [
+    {
+      "ui_actions": [
+        {
+          "confirmation": "Thanks \u2014 a copy is on its way to {email}.",
+          "fields": [
+            {
+              "default": "a",
+              "label": "Type",
+              "name": "kind",
+              "options": [
+                {
+                  "label": "A",
+                  "value": "a"
+                },
+                {
+                  "label": "B",
+                  "value": "b"
+                }
+              ],
+              "type": "choice"
+            },
+            {
+              "label": "Message",
+              "max_length": 2000,
+              "min_length": 10,
+              "multiline": true,
+              "name": "body",
+              "required": true,
+              "type": "text"
+            }
+          ],
+          "id": "example_action",
+          "label": "\ud83d\udcdd Example",
+          "note": "Sent with your username, email and the name of this screen.",
+          "title": "Tell us something"
+        }
+      ]
+    }
+  ],
+  "properties": {
+    "ui_actions": {
+      "items": {
+        "$ref": "#/$defs/UiAction"
+      },
+      "maxItems": 3,
+      "minItems": 1,
+      "title": "Ui Actions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "ui_actions"
+  ],
+  "title": "UiActions",
+  "type": "object"
+}

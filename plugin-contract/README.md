@@ -19,6 +19,7 @@ The full guide, covering configuration, failure policy and network rules, is
 | `schemas/envelope.schema.json` | The body of every delivery | generated |
 | `schemas/events/<event>.v<N>.schema.json` | Each event's `data` payload | generated |
 | `schemas/decision-response.schema.json` | What a sync subscriber answers | generated |
+| `schemas/plugins-yaml-ui-actions.schema.json` | The `ui_actions` block a plugin's `plugins.yaml` entry may carry (buttons beside Help, contract 1.2), with an example | generated |
 | `openapi.json` | The plugin service API (`/api/plugin/v1/*`) plugins call back | generated |
 | `fixtures/deliveries/*.json` | Signed sample deliveries: valid, bad signature, stale timestamp, wrong contract version | generated |
 | `fixtures/decisions/{accepted,rejected}/*.json` | Decision bodies core accepts, and ones it treats as a failed call | generated |
@@ -63,6 +64,11 @@ a plugin configured with it.
   across retries is not guaranteed.
 - **Untrusted text.** `username`, `email` and every other string are user input. Treat
   them as data.
+- **UI actions** (contract 1.2). A plugin may declare up to three buttons, each opening a
+  short form, in its `plugins.yaml` entry. Core shows them beside Help on every screen
+  for logged-in users, rendering all copy as plain text. What a user submits arrives as
+  `ui.action.submitted`, to the declaring plugin only. Its `values` are what they typed:
+  render them inert wherever you show them.
 - **Sensitive fields** (the password on `user.registration.requested`) arrive only if
   the operator opts your plugin in, only on sync calls. Never log or store them.
 

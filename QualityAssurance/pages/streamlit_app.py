@@ -356,6 +356,18 @@ class StreamlitPage:
         self.wait_until_loaded()
         return self
 
+    def help_links(self) -> Locator:
+        """The ❓ Help links in the main area (helpLinks.py), in page order.
+
+        The first is the one at the top right of the title row; some screens add
+        one beside a section heading. Each opens the guide in the shared
+        `locol-help` window, so click them under `context.expect_page()`.
+        """
+        return self.main.root.locator(".locol-help a")
+
+    def help_link(self) -> Locator:
+        return self.help_links().first
+
     def wait_until_loaded(self, timeout: int | None = None) -> "StreamlitPage":
         self.wait_for_rerun(self.page, timeout)
         if self.title_text:

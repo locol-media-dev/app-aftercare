@@ -361,7 +361,12 @@ an item" is by definition its newest row.
 `src/includes/` verbatim — including `includes/vendor/`, which holds the
 third-party runtime assets (Quill) the page used to pull from CDNs.
 `BackEnd` mounts that directory at `/www`
-([`main.py:144`](../BackEnd/src/main.py#L144)).
+([`main.py:152`](../BackEnd/src/main.py#L152)).
+
+The top bar ends with a static **❓ Help** link to `/www/help/index.html#content-editor`,
+the user guide served from `BackEnd/help/`. It opens in the separate `locol-help` window,
+so the editor tab, its unsaved text and its token are left alone. It is plain HTML with
+no script and no protocol change.
 
 The built output is **committed**, and `FrontEnd/` is excluded from the Docker
 build — by image-build time the compiled assets already live under
@@ -375,6 +380,9 @@ Two caveats when you do:
   there changes nothing a user sees. Because the output target copies `includes/`
   **verbatim**, a straight file copy is equivalent to a build for those files;
   `index.html` differs only by minification.
+- **The build empties `BackEnd/www/` first**, which deletes the tracked
+  `BackEnd/www/README.md`. Restore it (`git checkout -- BackEnd/www/README.md`) before
+  committing. The help page is unaffected: it lives in `BackEnd/help/`.
 - **Bump the `?v=` cache-buster in both `index.html` files** whenever an
   `includes/*.js` file changes — every occurrence, so the bundle moves as a unit.
   It is a hand-maintained timestamp (no hook installs it), and without the bump a

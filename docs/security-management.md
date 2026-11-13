@@ -198,6 +198,17 @@ property is unchanged. Two new public routes come with holds:
 
 See [plugins.md §8](./plugins.md#8-holds-and-redeem-links).
 
+**Plugin UI actions** (contract 1.2) add a user-input surface: buttons a plugin declares
+beside Help, whose form values go to that plugin
+([plugins/ui_actions.py](../BackEnd/src/plugins/ui_actions.py)). Both routes take
+`ensure_user_context`. Submissions are limited to 10 per user per action per hour, and
+validated against the declaration: at most 5 fields of at most 4000 characters, with no
+unknown fields. The user is the verified caller, never a value from the body. What was
+typed goes only to the declaring plugin, Fernet-encrypted in the outbox, and is never
+logged. The plugin's own copy (button labels, dialog text) is rendered as escaped plain
+text, so a plugin can't inject markup into Web. See
+[plugins.md, UI actions](./plugins.md#ui-actions).
+
 **One destructive plugin capability.** With `may_delete_held_accounts: true`, a plugin
 may delete an account, but only one holding that plugin's own hold, never logged in,
 and never given a Bifrost key, all checked in the same transaction as the delete
@@ -292,6 +303,13 @@ an operator sets it, which makes the CORS middleware effectively inert
 [:96-100](../BackEnd/src/main.py#L96-L100) is worth knowing: nothing needs it, because the
 Content Editor is served from `/www` by the same app, and `Web` talks to the API
 server-side with `requests`, where CORS never applies.
+
+**The help page at `/www/help/` is public on purpose.** It is the user guide and nothing
+else: no per-user data, no API calls. Its `Content-Security-Policy` meta tag
+(`default-src 'none'; style-src 'self'; img-src 'self'`) allows no scripts and nothing
+from another origin. That is also why the ❓ Help links can leave out `rel="noopener"`,
+so that one help window is reused: a page that can run no script can't use
+`window.opener`. Help URLs never carry the session token.
 
 In Kubernetes that empty default is the shipped state on both sides: the key is present
 but commented out in [01-configmap.yaml:92-103](../k8s/01-configmap.yaml#L92-L103), and

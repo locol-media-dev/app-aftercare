@@ -90,6 +90,12 @@ class ContentEditorPage:
         return self.page.locator("#quill-editor .ql-editor")
 
     @property
+    def help_link(self) -> Locator:
+        """❓ Help at the end of the top bar; opens the guide's editor section in the
+        shared `locol-help` window, never in this tab."""
+        return self.page.locator("#help_link")
+
+    @property
     def prompt_editor(self) -> Locator:
         return self.page.locator("#prompt-editor .ql-editor")
 

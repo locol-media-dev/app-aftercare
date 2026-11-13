@@ -114,6 +114,7 @@ plugins:
 | `owns_holds` | `^[a-z0-9_]+$`; a hold may be owned by only one plugin |
 | `sensitive_fields` | each must be carried by an event the plugin subscribes to; the plugin may have **no** async subscriptions |
 | `may_delete_held_accounts` | `true` lets the plugin delete never-admitted accounts holding its holds (§9). Default `false`; needs `owns_holds` and `api_token_file` |
+| `ui_actions` | optional: buttons beside Help, see [UI actions](#ui-actions) (contract 1.2). A bad action is dropped and logged; it blocks nothing |
 
 Any problem is reported, and none crashes BackEnd:
 
@@ -134,6 +135,52 @@ A valid config logs one line per plugin, never secrets:
 [PLUGINS] Plugin contract 1.0.0; 2 plugin(s) loaded from /plugins-config
 [PLUGINS] example-plugin: user.registration.requested (sync, 2s, on_failure=deny); owns holds: example_hold
 ```
+
+### UI actions
+
+A plugin can add up to three buttons beside the ❓ Help button on every screen, and in
+the sidebar under Help. Each one opens a short form in a dialog (contract 1.2,
+CORE-20). Core draws everything, so the plugin needs no UI and no public URL. What the
+user submits reaches the plugin as `ui.action.submitted` (§4), with the verified user
+attached.
+
+```yaml
+    subscriptions:
+      - { event: ui.action.submitted, mode: async, timeout_seconds: 10 }   # required
+    ui_actions:
+      - id: example_action              # ^[a-z0-9_]{1,32}$, unique within the plugin
+        label: "📝 Example"            # the button, <= 24 characters
+        title: "Tell us something"      # the dialog heading, <= 80
+        intro: "One line above the fields."    # optional, <= 300
+        note: "Small print below the fields."  # optional, <= 300
+        confirmation: "Thanks — a copy is on its way to {email}."   # the toast, <= 120
+        fields:                         # 1-5
+          - { name: kind, type: choice, label: "Type", default: a,
+              options: [{value: a, label: "A"}, {value: b, label: "B"}] }   # 2-6 options
+          - { name: body, type: text, label: "Message", required: true,
+              min_length: 10, max_length: 2000, multiline: true }           # <= 4000
+```
+
+- **Plain text only.** Every label and line is shown verbatim: one line, markdown
+  escaped, never HTML. `{email}` in `confirmation` becomes the user's account email.
+  It's the only placeholder.
+- **Who sees them:** logged-in users only, on every screen whose title has a Help
+  button. With plugins off, or no actions, nothing changes.
+- **Validation** happens twice: in the dialog, and in core against the declaration
+  (required, lengths, option values, no unknown fields). Values arrive trimmed. A choice
+  arrives as its option `value`, not its label.
+- **Limit:** 10 submissions per user per action per hour (`429` after that, shown as
+  "You've sent several of these recently").
+- **Delivery** is through the outbox: durable, retried, at least once. The user sees
+  success once core has queued it, whether or not your plugin is up. Core keeps no other
+  copy. A row that goes `dead` is gone after retention, so store what you need.
+- The shape is published as `plugin-contract/schemas/plugins-yaml-ui-actions.schema.json`,
+  with an example, so a plugin repo can validate its own snippet.
+
+The routes behind it are ordinary user routes (`Depends(ensure_user_context)`):
+`GET /api/plugin-ui/actions` (what Web draws) and
+`POST /api/plugin-ui/actions/{plugin}/{action_id}` `{screen, values}` (→ `{success,
+submission_id, message}`, `404` unknown, `422 {"detail": {"problems": [...]}}`).
 
 ### Environment
 
@@ -161,6 +208,7 @@ Every variable below is read by BackEnd only.
 | `user.registered` v1 | async | `user_id`, `username`, `email`, `holds: [{name, owner}]`, `redeem_links: {hold: url}` (only the recipient's own holds) |
 | `user.hold.lifted` v1 | async | `user_id`, `username`, `email`, `hold`, `lifted_by: plugin\|redemption\|operator`, `remaining_holds` |
 | `user.deleted` v1 | async | `user_id`, `deleted_by`. An account was deleted (§9); purge what you keep about it. No username or email (contract 1.1) |
+| `ui.action.submitted` v1 | async, **declarer-only** | `submission_id`, `action`, `user_id`, `username`, `email`, `screen`, `values: {field: text}`. A user sent a plugin's UI action form ([UI actions](#ui-actions)). Delivered only to the plugin that declared the action. **Carries what the user typed**, verbatim and untrusted (contract 1.2) |
 | `user.hold.link_reissued` v1 | async, **owner-only** | `user_id`, `username`, `email`, `hold`, `redeem_links: {hold: url}`. The account owner asked for a fresh link from the login screen. Delivered only to the plugin owning `hold`; core minted the link (contract 1.1) |
 
 Every delivery is a `POST` with this body (JSON Schemas in
@@ -191,8 +239,10 @@ and these headers:
 Payloads carry ids, username and email: the minimum the first plugins need. **A
 sensitive field is absent, not empty**, unless the plugin opted in, and it travels only
 on sync calls, which are never persisted or logged. Every string is user input; treat
-it as data. A future event that would carry user content (survey answers, drafts) must
-justify that in its own story.
+it as data. An event that carries user content must justify that in its own story.
+`ui.action.submitted` does (CORE-21): its `values` are what the user typed into the
+declaring plugin's own form, sent to that plugin alone and encrypted in the outbox.
+Survey answers and drafts never travel.
 
 Adding an event is a catalogue entry plus an emit call
 ([events.py](../BackEnd/src/plugins/events.py)). The registry, delivery client, hook
@@ -385,7 +435,7 @@ For local development against the echo plugin, use your machine's LAN address pl
 
 ## 11. Versioning and the licence boundary
 
-**One contract version** (`PLUGIN_CONTRACT_VERSION`, now `1.0.0`) covers the events, the
+**One contract version** (`PLUGIN_CONTRACT_VERSION`, now `1.2.0`) covers the events, the
 envelope and signing, decisions, redeem-link fields and the service API.
 
 - A **minor** version only adds things.
@@ -454,11 +504,12 @@ part of every release ([release.md](./release.md)).
 | Service API | [plugins/service_api.py](../BackEnd/src/plugins/service_api.py) |
 | Contract version, range check | [plugins/contract.py](../BackEnd/src/plugins/contract.py) |
 | Published spec generator | [plugins/contract_spec.py](../BackEnd/src/plugins/contract_spec.py) |
+| UI actions: declaring, validating, submitting | [plugins/ui_actions.py](../BackEnd/src/plugins/ui_actions.py), [plugins/ui_submissions.py](../BackEnd/src/plugins/ui_submissions.py), [Web pluginActions.py](../Web/src/locol-lib/pluginActions.py) |
 | Holds | [holds.py](../BackEnd/src/holds.py) |
 | Shared tables | [shared_db.py](../BackEnd/src/shared_db.py) |
 | Registration pipeline | [user_management.py](../BackEnd/src/user_management.py) |
 | Web display and 403 handling | [Web/src/main.py](../Web/src/main.py), [apiClient.py](../Web/src/locol-lib/apiClient.py), [plainText.py](../Web/src/locol-lib/plainText.py) |
-| Tests | `BackEnd/tests/test_plugin_*.py`, `test_hooks.py`, `test_outbox.py`, `test_redemption.py`, `test_service_api.py`, … |
+| Tests | `BackEnd/tests/test_plugin_*.py`, `test_hooks.py`, `test_outbox.py`, `test_redemption.py`, `test_service_api.py`, `test_ui_actions.py`, … |
 
 ## 14. What this protects against — and what it doesn't
 

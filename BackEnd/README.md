@@ -27,6 +27,10 @@ Source lives in `src/`, grouped by concern:
 - `plugins/service_api.py` — `/api/plugin/v1`, the token-authenticated API plugins call back.
 - `plugins/contract.py`, `plugins/contract_spec.py` — the contract version and the generator for the published spec in [`plugin-contract/`](../plugin-contract/).
 
+**Static files**
+- `www/` — the Content Editor, built from [`FrontEnd/`](../FrontEnd) and mounted at `/www`.
+- `help/` — the user guide as one page, mounted at `/www/help/` (ahead of `/www`). `index.html` and `locol-logo.png` are generated from [`docs/how-to-use.md`](../docs/how-to-use.md) by `scripts/generate_help_page.py`; edit the guide and regenerate, never the HTML. `help.css` is hand-written. It is not under `www/` because the Stencil build empties that folder.
+
 **Per-user data & config**
 - `db_manager.py` — manages one SQLite database per user (`db/users/<user_id>.sqlite`), including path sanitization, an async-safe "current user" context, and first-time table creation/seeding.
 - `config_manager.py` — CRUD for a user's LLM/Channel/Prompt configs. LLM API keys are encrypted at rest and only ever returned to clients masked (last 4 characters visible).
@@ -123,7 +127,7 @@ cd BackEnd
 uv run pytest tests/ -v
 ```
 
-Covers the session-token format (`tests/test_jwt_auth.py`), the rule that every `/api/` route requires a token (`tests/test_route_auth.py`), registration and holds, and the plugin architecture (`test_plugin_registry.py`, `test_egress.py`, `test_delivery.py`, `test_hooks.py`, `test_outbox.py`, `test_redemption.py`, `test_service_api.py`, and `test_plugin_contract_spec.py`, which fails if [`plugin-contract/`](../plugin-contract/) drifts from the code). The suite is hermetic — fixtures generate throwaway keys and put the databases in temp directories, a local `http.server` on 127.0.0.1 stands in for plugins, and nothing needs `keys/`, real DNS or a running service. Must be run from `BackEnd/`: `main.py` mounts `www/` by relative path at import time.
+Covers the session-token format (`tests/test_jwt_auth.py`), the rule that every `/api/` route requires a token (`tests/test_route_auth.py`), registration and holds, and the plugin architecture (`test_plugin_registry.py`, `test_egress.py`, `test_delivery.py`, `test_hooks.py`, `test_outbox.py`, `test_redemption.py`, `test_service_api.py`, and `test_plugin_contract_spec.py`, which fails if [`plugin-contract/`](../plugin-contract/) drifts from the code), and the help page (`test_help_page.py`: it matches the guide, and every Help link lands on a real section). The suite is hermetic — fixtures generate throwaway keys and put the databases in temp directories, a local `http.server` on 127.0.0.1 stands in for plugins, and nothing needs `keys/`, real DNS or a running service. Must be run from `BackEnd/`: `main.py` mounts `www/` and `help/` by relative path at import time.
 
 ## API overview
 

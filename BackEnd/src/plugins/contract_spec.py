@@ -25,9 +25,10 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 from plugins.contract import PLUGIN_CONTRACT_VERSION, TEST_ONLY_SIGNING_SECRET
+from plugins import ui_actions
 from plugins.events import (
-    CATALOGUE, HoldLifted, HoldLinkReissued, HoldRef, RegistrationRequested, UserDeleted,
-    UserRegistered,
+    CATALOGUE, HoldLifted, HoldLinkReissued, HoldRef, RegistrationRequested, UiActionSubmitted,
+    UserDeleted, UserRegistered,
 )
 from plugins.hooks import MAX_HOLDS_PER_PLUGIN, MAX_MESSAGES_PER_PLUGIN, MAX_REDEEM_TTL_HOURS
 from plugins.signing import sign
@@ -67,6 +68,66 @@ class DecisionResponse(BaseModel):
                                       description="Only honoured with decision=allow.")
 
 
+# The ui_actions block of a plugins.yaml entry (CORE-20). ui_actions.py parses it by
+# hand. This is its published shape, so a plugin repo can validate its own snippet;
+# test_plugin_contract_spec.py checks the published example passes both.
+
+EXAMPLE_UI_ACTIONS = {"ui_actions": [{
+    "id": "example_action",
+    "label": "📝 Example",
+    "title": "Tell us something",
+    "note": "Sent with your username, email and the name of this screen.",
+    "confirmation": "Thanks — a copy is on its way to {email}.",
+    "fields": [
+        {"name": "kind", "type": "choice", "label": "Type", "default": "a",
+         "options": [{"value": "a", "label": "A"}, {"value": "b", "label": "B"}]},
+        {"name": "body", "type": "text", "label": "Message", "required": True,
+         "min_length": 10, "max_length": 2000, "multiline": True},
+    ],
+}]}
+
+
+class UiActionOption(BaseModel):
+    value: str = Field(pattern=r"^[a-z0-9_]{1,32}$", description="Sent in values when chosen.")
+    label: str = Field(max_length=ui_actions.OPTION_LABEL_LIMIT)
+
+
+class UiActionField(BaseModel):
+    """`choice` is a radio group (2-6 options); `text` is a box (multiline: a text area)."""
+    name: str = Field(pattern=r"^[a-z0-9_]{1,32}$", description="The key in values.")
+    type: Literal["choice", "text"]
+    label: str = Field(max_length=ui_actions.FIELD_LABEL_LIMIT)
+    required: bool = False
+    default: Optional[str] = Field(None, description="choice: an option value (default: the first).")
+    options: Optional[list[UiActionOption]] = Field(None, min_length=ui_actions.MIN_OPTIONS,
+                                                    max_length=ui_actions.MAX_OPTIONS,
+                                                    description="choice only.")
+    min_length: Optional[int] = Field(None, ge=0, le=ui_actions.MAX_TEXT_LENGTH, description="text only.")
+    max_length: Optional[int] = Field(None, ge=1, le=ui_actions.MAX_TEXT_LENGTH, description="text only.")
+    multiline: Optional[bool] = Field(None, description="text only.")
+
+
+class UiAction(BaseModel):
+    """A button beside Help on every screen, and the dialog it opens. All copy is plain text,
+    one line, shown verbatim. Submissions arrive as ui.action.submitted, to this plugin only."""
+    id: str = Field(pattern=r"^[a-z0-9_]{1,32}$")
+    label: str = Field(max_length=ui_actions.LIMITS["label"], description="The button.")
+    title: str = Field(max_length=ui_actions.LIMITS["title"], description="The dialog heading.")
+    intro: Optional[str] = Field(None, max_length=ui_actions.LIMITS["intro"])
+    note: Optional[str] = Field(None, max_length=ui_actions.LIMITS["note"], description="Small print.")
+    confirmation: Optional[str] = Field(None, max_length=ui_actions.LIMITS["confirmation"],
+                                        description="The toast after sending. {email} is the "
+                                                    "user's account email; no other placeholder.")
+    fields: list[UiActionField] = Field(min_length=1, max_length=ui_actions.MAX_FIELDS)
+
+
+class UiActions(BaseModel):
+    """plugins.yaml: `ui_actions` on a plugin entry. Needs an async subscription to ui.action.submitted."""
+    model_config = {"json_schema_extra": {"examples": [EXAMPLE_UI_ACTIONS]}}
+
+    ui_actions: list[UiAction] = Field(min_length=1, max_length=ui_actions.MAX_ACTIONS_PER_PLUGIN)
+
+
 # ---- schemas ----------------------------------------------------------------
 
 def _dump(obj) -> str:
@@ -92,6 +153,7 @@ def _schemas() -> dict:
     files = {
         "schemas/envelope.schema.json": Envelope.model_json_schema(),
         "schemas/decision-response.schema.json": DecisionResponse.model_json_schema(),
+        "schemas/plugins-yaml-ui-actions.schema.json": UiActions.model_json_schema(),
     }
     for spec in CATALOGUE.values():
         files[f"schemas/events/{spec.name}.v{spec.version}.schema.json"] = _payload_schema(spec)
@@ -207,6 +269,12 @@ def _fixture_payloads() -> dict:
         "user.hold.link_reissued": reissued.model_dump(mode="json"),
         "user.deleted": UserDeleted(user_id="0192f000-0000-7000-8000-000000000001",
                                     deleted_by="example-plugin").model_dump(mode="json"),
+        "ui.action.submitted": UiActionSubmitted(
+            submission_id="0192f000-0000-7000-8000-0000000000aa", action="example_action",
+            user_id="0192f000-0000-7000-8000-000000000001", username="example-user",
+            email="user@example.com", screen="business-survey-page-3",
+            values={"kind": "a", "body": "An example message, exactly as typed."},
+        ).model_dump(mode="json"),
     }
 
 

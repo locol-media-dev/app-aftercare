@@ -3,12 +3,14 @@ import streamlit as st
 
 from apiClient import api_post, api_put, api_delete
 from apiClient import LOCOL_API_URL, LLM_REQUEST_TIMEOUT, get_api_headers, FIND_YOUR_VOICE_ENABLED
+from helpLinks import title_with_help
 from voices import fetch_voices, name_exists
 
 
 # ── Page header ──────────────────────────────────────────────────────────────
 
-st.title("Find Your Voice")
+with title_with_help("find-your-voice"):
+    st.title("Find Your Voice")
 st.write(
     "A voice is a description of how someone writes. Save one here and you can pick it "
     "on a campaign project, so every draft is written in that style instead of a generic "

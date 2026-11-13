@@ -6,10 +6,16 @@ app about your business, it brainstorms **stories** worth telling; you pick one 
 and turn it into a **project**, it brainstorms the individual **posts** that make up
 that story; then it drafts each post and hands you an editor to finish it.
 
+<!-- help:omit -->
 The app runs at `http://localhost:8501` — see [deploy-local.md](deploy-local.md) to
 get it started, or [deploy-k8s.md](deploy-k8s.md) for a cluster deployment. The final
 stage opens in a separate editor page; [content-editor-flow.md](content-editor-flow.md)
 covers that in detail.
+<!-- /help:omit -->
+
+Every screen has a **❓ Help** button at the top right. It opens this guide at the
+section about that screen, in its own window, so whatever you were doing stays as it
+was.
 
 ---
 
@@ -28,6 +34,8 @@ covers that in detail.
 
 ---
 
+<a id="getting-started"></a>
+
 ## 1. Getting started
 
 The landing page greets you with **"Your story, told in your *voice.*"** and two tabs:
@@ -44,6 +52,8 @@ What you might see when signing up or logging in:
 | **Your account isn't ready yet** (at login) | The same thing, shown when you log in with the right password before it's ready. |
 | **Registration failed. Please try again later. (ref: …)** | Something went wrong on the server. Quote the reference if you report it. |
 | **Too many attempts** | Wait a while; sign-ups and logins are rate-limited. |
+
+<a id="links-in-emails"></a>
 
 **Links in emails.** If a hosted deployment emails you a link (for example to verify
 your address), opening it brings you to this page with **"You opened a link from an
@@ -63,6 +73,8 @@ working. You can ask a few times a day.
 If you're signed out in the middle of a session with **"Your account needs attention
 before you can continue"**, log in again to see what's needed.
 
+<a id="home"></a>
+
 Once you are in, the home page shows **"Welcome back, *username*!"** followed by
 **Your workflow** — four cards describing the stages:
 
@@ -76,6 +88,8 @@ Once you are in, the home page shows **"Welcome back, *username*!"** followed by
 Stage 4 has no button because it opens from inside a Campaign Project once you have
 generated content for an idea. See [section 8](#8-stage-4--the-content-editor).
 
+<a id="sidebar"></a>
+
 ### The sidebar
 
 The sidebar is your real navigation and stays with you everywhere:
@@ -87,11 +101,18 @@ The sidebar is your real navigation and stays with you everywhere:
   Two small buttons sit beside the heading: **➕** to add a new project and **🔄** to
   refresh the list.
 - **⚙️ Settings and Tools** — **⚙️ Config Manager** and **🎤 Find your voice**.
+- **❓ Help** — opens this guide in its own window. The **❓ Help** button on each
+  screen opens it at the section about that screen.
+- **Buttons added by your provider.** Some installations add buttons beside **❓ Help**,
+  such as a way to send feedback. Each opens a short form over the screen you're on, so
+  nothing you've typed is lost. The form says what is sent and to whom.
 
 > **Before you press any "Generate" button**, make sure an LLM is configured under
 > **⚙️ Config Manager → 🤖 LLMs**. Every AI step in this guide depends on it.
 
 ---
+
+<a id="find-your-voice"></a>
 
 ## 2. Stage 1 (optional) — Find Your Voice
 
@@ -127,6 +148,8 @@ switch between them per project.
 
 ---
 
+<a id="business-survey"></a>
+
 ## 3. Stage 2 — The Business Survey
 
 This is where most people start. The Business Survey is the foundation for
@@ -155,6 +178,8 @@ required — everything else is optional"* or *"All questions on this page are o
 > before rather than adding a second one. Coming back later reloads your answers so
 > you can edit and re-save them.
 
+<a id="business-survey-page-1"></a>
+
 ### Page 1 — 🏢 Basic Business Information
 
 *"Let's start with the fundamentals about your business."*
@@ -169,6 +194,8 @@ required — everything else is optional"* or *"All questions on this page are o
 | What are your main products or services? — list 3–5 | |
 | What makes you different from competitors? | |
 
+<a id="business-survey-page-2"></a>
+
 ### Page 2 — 🎯 Goals & Strategy
 
 | Question | Required |
@@ -181,6 +208,8 @@ required — everything else is optional"* or *"All questions on this page are o
 
 The goals you tick here come back later — each generated post idea is tagged with the
 business goal it serves.
+
+<a id="business-survey-page-3"></a>
 
 ### Page 3 — 💡 Skills & Expertise
 
@@ -195,6 +224,8 @@ Nothing on this page is required.
 | What specific problems have you solved that your customers typically struggle with? | |
 | Do you have a unique process, framework, or methodology you use? | |
 | What common mistakes do you see others in your industry make? | |
+
+<a id="business-survey-page-4"></a>
 
 ### Page 4 — 🎨 Hobbies & Interests
 
@@ -220,6 +251,8 @@ Nothing on this page is required either.
 > worth slowing down for, and skipping them is what makes the brainstorm bland.
 
 ---
+
+<a id="story-ideas"></a>
 
 ## 4. Stage 2b — Brainstorming Reddit stories
 
@@ -280,6 +313,8 @@ anything, and the ideas come back when you return.
 A **Campaign Project** is one story being turned into a series of posts. Each project
 has its own survey, its own ideas, and its own drafts.
 
+<a id="project-create"></a>
+
 ### Two ways to create one
 
 - **From a story** — the **🚀 Create Project** button in Stage 2b. The project arrives
@@ -299,6 +334,8 @@ when the project is created** — pick deliberately.
 | **Tell your story** | One page, **📖 Business Story**, eight questions: how you started the business, who your audience is and why, the moment you decided it was worth pursuing, why nobody had solved it well before, the challenges you solve (as a detailed list), what surprised you talking to users, *"Are there specific ideas you would like separate posts to cover?"*, and which channels to use | You already have the narrative in your head and want to write it out directly. The "specific ideas" question is powerful — each idea you list becomes its own post, so write one paragraph per idea with the title as the first sentence. |
 | **Default Question Set** | Five pages, nineteen questions: **💝 Emotional Connection & Motivation**, **🎯 Untapped Angles & Positioning**, **👥 Audience Insights & Expansion**, **⏰ Cultural Moments & Timing**, **✨ Unique Differentiators** | You want a full strategic pass on a campaign rather than a single story. |
 
+<a id="project-survey"></a>
+
 ### Working through it
 
 The mechanics mirror the Business Survey: a **Strategic Discovery Progress: N of M**
@@ -316,6 +353,8 @@ as good as what you put in.
 Selecting a project in the sidebar later reopens it with its own answers intact.
 
 ---
+
+<a id="post-ideas"></a>
 
 ## 6. Stage 3b — Brainstorming the topics within your story
 
@@ -380,6 +419,8 @@ move on.
 
 ---
 
+<a id="generating-content"></a>
+
 ## 7. Stage 3c — Generating the content
 
 Each idea card has a **Generate Content** checkbox. Tick the ideas you want drafted —
@@ -414,6 +455,8 @@ everything.
 
 ---
 
+<a id="content-editor"></a>
+
 ## 8. Stage 4 — The Content Editor
 
 Once an idea has generated content, a **📝 Content Editor** button appears on its card.
@@ -426,12 +469,19 @@ and **Prompt Editor** panes. **Submit Prompt** re-prompts the AI to rework the d
 **Save Content** saves what you have. Saved work flows back to the idea card in the
 project, so **🔄 Refresh Content** will show your edited version.
 
+Its **❓ Help** link, at the end of the top bar, opens this section in the help
+window without disturbing the draft.
+
+<!-- help:omit -->
 The editor is documented in full in
 [content-editor-flow.md](content-editor-flow.md).
+<!-- /help:omit -->
 
 There is no publishing step — you copy the finished post to Reddit yourself.
 
 ---
+
+<a id="settings"></a>
 
 ## 9. Settings and tools
 
@@ -449,6 +499,8 @@ reachable at any time — create, edit and delete the voice profiles your projec
 (Its Reddit analyzer is disabled; Reddit blocks the access it needed.)
 
 ---
+
+<a id="quick-reference"></a>
 
 ## 10. Quick reference
 

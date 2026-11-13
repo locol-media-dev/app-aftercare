@@ -17,6 +17,8 @@ LOGO_PATH = os.path.join(current_dir, "locol-logo.png")
 from apiClient import api_get
 from apiClient import LOCOL_API_URL, LOCOL_WWW_URL, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, get_api_headers
 from plainText import escape_markdown, bullet_list
+from helpLinks import help_button, title_with_help
+from pluginActions import action_buttons
 from session import NOTICE_KEY, clear_user_context, sign_out
 # Shared library modules only - never import a page module (projectSurvey.py,
 # survey.py, ...) from here: that re-runs the page's top-level Streamlit code on
@@ -364,6 +366,7 @@ def show_auth_notices():
 
     if st.session_state.get("_redeem_token"):
         st.info("You opened a link from an email.")
+        help_button("links-in-emails")
         if st.button("Continue", key="redeem_continue", type="primary"):
             token = st.session_state.pop("_redeem_token")
             st.session_state["_redeem_result"] = redeem_hold_link(token)
@@ -373,6 +376,7 @@ def show_auth_notices():
     result = st.session_state.pop("_redeem_result", None)
     if not result:
         return
+    help_button("links-in-emails")
     if not result["success"]:
         message = escape_markdown(result["message"])
         if result.get("link_refused"):
@@ -611,12 +615,13 @@ def home_page():
             # background, so no custom --muted/--cream colors are used here -
             # avoids the same contrast trap the hero panel exists to avoid.
             # st.caption uses Streamlit's own themed muted-text style instead.
-            st.markdown(
-                '<p style="font-family: \'DM Sans\', sans-serif; font-size: 1.15rem; '
-                'font-weight: 700; margin-bottom: 0.75rem;">Ready when you are — log in '
-                'or create a free account below.</p>',
-                unsafe_allow_html=True,
-            )
+            with title_with_help("getting-started"):
+                st.markdown(
+                    '<p style="font-family: \'DM Sans\', sans-serif; font-size: 1.15rem; '
+                    'font-weight: 700; margin-bottom: 0.75rem;">Ready when you are — log in '
+                    'or create a free account below.</p>',
+                    unsafe_allow_html=True,
+                )
 
             show_auth_notices()
 
@@ -630,7 +635,8 @@ def home_page():
             
     else:
         # User is authenticated, show main content
-        st.header(f"Welcome back, {st.session_state.username}!")
+        with title_with_help("home"):
+            st.header(f"Welcome back, {st.session_state.username}!")
 
         render_stage_overview()
 
@@ -1054,6 +1060,11 @@ def render_settings_and_tools_nav(pg, config_manager_page, find_your_voice_page)
                 st.rerun()
             else:
                 st.switch_page("locol-lib/findYourVoice.py")
+
+        # A link, not a page: the guide opens in its own window (helpLinks.py).
+        help_button(align="left")
+        # Buttons plugins declare (CORE-20); none without plugins.
+        action_buttons("sidebar", align="left")
 
 
 # Initialize authentication session

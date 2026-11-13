@@ -42,6 +42,7 @@ import json
 import os
 import time
 from datetime import datetime, timezone
+from typing import Optional
 
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
@@ -81,16 +82,25 @@ def backoff_seconds(attempts: int) -> int:
 
 # ---- enqueue ----------------------------------------------------------------
 
-def enqueue(event: str, data: BaseModel, conn) -> int:
+def enqueue(event: str, data: BaseModel, conn, recipient: Optional[str] = None) -> int:
     """Record `event` for every async subscriber, on the caller's connection.
 
     Returns the number of rows written (0 when plugins are disabled or nobody
     subscribes). The caller's transaction decides whether they persist.
+
+    A declarer-only event (ui.action.submitted) needs `recipient`, the plugin it is
+    for, and goes to that plugin alone, if it subscribes.
     """
     if not plugins.enabled():
         return 0
     spec = CATALOGUE[event]
     subscribers = registry.get_subscribers(event, ASYNC)
+    if spec.declarer_only:
+        if not recipient:
+            raise ValueError(f"{event} is delivered to one plugin; pass recipient=")
+        subscribers = [s for s in subscribers if s.plugin.name == recipient]
+    elif recipient is not None:
+        raise ValueError(f"{event} goes to every subscriber; recipient= is for declarer-only events")
     if spec.owner_only_field:
         # Owner-only events (a fresh redeem link, say) go to the plugin that owns the
         # hold named in the payload, never to other subscribers.

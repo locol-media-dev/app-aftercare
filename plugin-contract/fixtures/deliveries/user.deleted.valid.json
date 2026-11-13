@@ -7,7 +7,7 @@
   },
   "headers": {
     "Content-Type": "application/json",
-    "X-Locol-Contract-Version": "1.1.0",
+    "X-Locol-Contract-Version": "1.2.0",
     "X-Locol-Delivery": "00000000-0000-4000-8000-000000000005",
     "X-Locol-Event": "user.deleted",
     "X-Locol-Signature": "v1=faa9d841dbde1c3b5a194f9ae67bf81db48d136e57a7b9619783ff8d00a721ca",

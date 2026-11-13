@@ -1,0 +1,702 @@
+<!doctype html>
+<!-- Generated from docs/how-to-use.md by scripts/generate_help_page.py. Edit the guide, not this file. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'">
+<meta name="robots" content="noindex">
+<title>Locol Content AI — Help</title>
+<link rel="stylesheet" href="help.css">
+</head>
+<body>
+<header class="site">
+<img src="locol-logo.png" alt="" width="36" height="37">
+<span>Locol Content AI — Help</span>
+</header>
+<main>
+<h1 id="how-to-use-locol-content-ai">How to use Locol Content AI</h1>
+<p>Locol Content AI turns what you already know — your business, your expertise, your hobbies —
+into Reddit posts written in your voice. You get there in four stages: you tell the
+app about your business, it brainstorms <strong>stories</strong> worth telling; you pick one story
+and turn it into a <strong>project</strong>, it brainstorms the individual <strong>posts</strong> that make up
+that story; then it drafts each post and hands you an editor to finish it.</p>
+<p>Every screen has a <strong>❓ Help</strong> button at the top right. It opens this guide at the
+section about that screen, in its own window, so whatever you were doing stays as it
+was.</p>
+<hr />
+<h2 id="table-of-contents">Table of contents</h2>
+<ul>
+<li><a href="#1-getting-started">1. Getting started</a></li>
+<li><a href="#2-stage-1-optional--find-your-voice">2. Stage 1 (optional) — Find Your Voice</a></li>
+<li><a href="#3-stage-2--the-business-survey">3. Stage 2 — The Business Survey</a></li>
+<li><a href="#4-stage-2b--brainstorming-reddit-stories">4. Stage 2b — Brainstorming Reddit stories</a></li>
+<li><a href="#5-stage-3--the-project-survey">5. Stage 3 — The Project Survey</a></li>
+<li><a href="#6-stage-3b--brainstorming-the-topics-within-your-story">6. Stage 3b — Brainstorming the topics within your story</a></li>
+<li><a href="#7-stage-3c--generating-the-content">7. Stage 3c — Generating the content</a></li>
+<li><a href="#8-stage-4--the-content-editor">8. Stage 4 — The Content Editor</a></li>
+<li><a href="#9-settings-and-tools">9. Settings and tools</a></li>
+<li><a href="#10-quick-reference">10. Quick reference</a></li>
+</ul>
+<hr />
+<a class="help-anchor" id="getting-started"></a>
+<h2 id="1-getting-started">1. Getting started</h2>
+<p>The landing page greets you with <strong>&quot;Your story, told in your <em>voice.</em>&quot;</strong> and two tabs:
+<strong>🔐 Login</strong> and <strong>📝 Register</strong>. Register once with a username, email and password,
+then log in. Everything you create is private to your account.</p>
+<p>What you might see when signing up or logging in:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>You see</th>
+<th>It means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>User registered successfully</strong> + &quot;Please login with your new credentials&quot;</td>
+<td>Done, so log in.</td>
+</tr>
+<tr>
+<td><strong>Registration was not completed</strong> + a list</td>
+<td>Fix each item (a taken username, an email that isn't an address, a password that's too short or too long, or on a hosted deployment another password rule) and submit again. The form shows the allowed password length under the field. Your username and email stay filled in; the passwords are cleared.</td>
+</tr>
+<tr>
+<td><strong>Account created</strong> + one or more messages</td>
+<td>The account exists but isn't ready yet. Do what each message says, for example click the link in the email you were sent, or wait for your place on a waitlist. Logging in won't work until then.</td>
+</tr>
+<tr>
+<td><strong>Your account isn't ready yet</strong> (at login)</td>
+<td>The same thing, shown when you log in with the right password before it's ready.</td>
+</tr>
+<tr>
+<td><strong>Registration failed. Please try again later. (ref: …)</strong></td>
+<td>Something went wrong on the server. Quote the reference if you report it.</td>
+</tr>
+<tr>
+<td><strong>Too many attempts</strong></td>
+<td>Wait a while; sign-ups and logins are rate-limited.</td>
+</tr>
+</tbody>
+</table></div>
+<a class="help-anchor" id="links-in-emails"></a>
+<p><strong>Links in emails.</strong> If a hosted deployment emails you a link (for example to verify
+your address), opening it brings you to this page with <strong>&quot;You opened a link from an
+email.&quot;</strong> and a <strong>Continue</strong> button. Press it, and the page says either <strong>&quot;Done — you
+can log in now&quot;</strong> or what is still outstanding. A link works once and expires; a used
+or old one says <strong>&quot;This link is invalid or has expired.&quot;</strong>, and if you've already used
+it, just log in. Opening a link doesn't log you in.</p>
+<p>The extra press is deliberate. Some workplace email systems open links before you do,
+to check them for malware. Without the button, that check could use up your link.</p>
+<p><strong>Need the email again?</strong> When logging in shows &quot;Your account isn't ready yet&quot; for
+something with a link, there's a <strong>Send the link again</strong> button. It sends a fresh link
+to your address (shown partly hidden, e.g. a•••@example.com), and the old one stops
+working. You can ask a few times a day.</p>
+<p>If you're signed out in the middle of a session with <strong>&quot;Your account needs attention
+before you can continue&quot;</strong>, log in again to see what's needed.</p>
+<a class="help-anchor" id="home"></a>
+<p>Once you are in, the home page shows <strong>&quot;Welcome back, <em>username</em>!&quot;</strong> followed by
+<strong>Your workflow</strong> — four cards describing the stages:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Stage</th>
+<th>Badge</th>
+<th>Button</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>STAGE 1</strong></td>
+<td>Find Your Voice</td>
+<td><em>Optional</em></td>
+<td><strong>🎤 Try Find Your Voice</strong></td>
+</tr>
+<tr>
+<td><strong>STAGE 2</strong></td>
+<td>Business Survey</td>
+<td><em>Recommended start</em></td>
+<td><strong>📝 Start Business Survey</strong></td>
+</tr>
+<tr>
+<td><strong>STAGE 3</strong></td>
+<td>Campaign Projects</td>
+<td></td>
+<td><strong>🎯 Open Campaign Projects</strong></td>
+</tr>
+<tr>
+<td><strong>STAGE 4</strong></td>
+<td>Content Editor</td>
+<td><em>Unlocks later</em></td>
+<td><em>(no button)</em></td>
+</tr>
+</tbody>
+</table></div>
+<p>Stage 4 has no button because it opens from inside a Campaign Project once you have
+generated content for an idea. See <a href="#8-stage-4--the-content-editor">section 8</a>.</p>
+<a class="help-anchor" id="sidebar"></a>
+<h3 id="the-sidebar">The sidebar</h3>
+<p>The sidebar is your real navigation and stays with you everywhere:</p>
+<ul>
+<li><strong>🏠 Home</strong> — back to the stage overview.</li>
+<li><strong>📝 Business Survey</strong> — expands to the four survey pages, so you can jump straight
+to one.</li>
+<li><strong>📁 Campaign Projects</strong> — lists your projects; each expands to show its <strong>💡 ideas</strong>.
+Two small buttons sit beside the heading: <strong>➕</strong> to add a new project and <strong>🔄</strong> to
+refresh the list.</li>
+<li><strong>⚙️ Settings and Tools</strong> — <strong>⚙️ Config Manager</strong> and <strong>🎤 Find your voice</strong>.</li>
+<li><strong>❓ Help</strong> — opens this guide in its own window. The <strong>❓ Help</strong> button on each
+screen opens it at the section about that screen.</li>
+<li><strong>Buttons added by your provider.</strong> Some installations add buttons beside <strong>❓ Help</strong>,
+such as a way to send feedback. Each opens a short form over the screen you're on, so
+nothing you've typed is lost. The form says what is sent and to whom.</li>
+</ul>
+<blockquote>
+<p><strong>Before you press any &quot;Generate&quot; button</strong>, make sure an LLM is configured under
+<strong>⚙️ Config Manager → 🤖 LLMs</strong>. Every AI step in this guide depends on it.</p>
+</blockquote>
+<hr />
+<a class="help-anchor" id="find-your-voice"></a>
+<p class="back"><a href="#table-of-contents">Back to contents</a></p>
+<h2 id="2-stage-1-optional--find-your-voice">2. Stage 1 (optional) — Find Your Voice</h2>
+<p>Skip this if you are in a hurry; you can come back to it any time.</p>
+<p>A <strong>voice</strong> is a description of how someone writes, saved under a name. Pick one on a
+campaign project and every draft for that project is written in that style instead of a
+generic AI tone.</p>
+<blockquote>
+<p><strong>🔍 Analyze a Reddit account is unavailable.</strong> This tool used to derive a voice from
+Google's index of your Reddit posts. Reddit now blocks the automated access it
+depended on, so the username field and <strong>Analyze Voice</strong> are disabled. Write your
+voice by hand instead — you know how you sound better than a search engine does.</p>
+</blockquote>
+<ol>
+<li>Open <strong>🎤 Find your voice</strong> from the sidebar.</li>
+<li>Under <strong>✍️ Create a voice</strong>, give it a <strong>Voice Name</strong> and write the <strong>Voice Prompt</strong> —
+instructions to the AI about how the writing should sound. The more specific, the less
+generic the drafts. Worth covering:
+<ul>
+<li>sentence length and structure — short and punchy, or long and layered?</li>
+<li>tone — dry, earnest, sarcastic, warm, detached?</li>
+<li>humour — none, dry wit, self-deprecating, absurd?</li>
+<li>vocabulary — plain, technical, slangy? Any words you would never use?</li>
+<li>punctuation habits — caps for emphasis, ellipses, emojis, exclamation marks?</li>
+<li>anything it should <strong>never</strong> do (marketing language and exclamation marks are the
+usual offenders).</li>
+</ul>
+</li>
+<li>Press <strong>💾 Create Voice</strong>. It appears under <strong>Saved Voices</strong>, where you can <strong>✏️ Edit</strong>
+it, copy it with <strong>📋 Save as New</strong>, or <strong>🗑 Delete</strong> it.</li>
+<li>Use it: open a campaign project, and pick it in the <strong>🎤 Voice</strong> dropdown beside
+<strong>🚀 Generate Content</strong> (see <a href="#7-stage-3c--generating-the-content">Stage 3c</a>).</li>
+</ol>
+<p>Keep a few voices around — one for how you write, one for a more formal register — and
+switch between them per project.</p>
+<hr />
+<a class="help-anchor" id="business-survey"></a>
+<p class="back"><a href="#table-of-contents">Back to contents</a></p>
+<h2 id="3-stage-2--the-business-survey">3. Stage 2 — The Business Survey</h2>
+<p>This is where most people start. The Business Survey is the foundation for
+<em>everything</em> the AI writes for you, and you only fill it in once.</p>
+<p>Open <strong>📝 Business Survey</strong> from the sidebar. The page is titled
+<strong>🚀 Business Content Discovery Tool</strong> and runs across four pages.</p>
+<h3 id="working-through-the-pages">Working through the pages</h3>
+<p>A <strong>Survey Progress: N of 4</strong> line and progress bar sit at the top. At the bottom of
+each page you get:</p>
+<ul>
+<li><strong>💾 Save Page</strong> — saves your answers so far without moving on. Use it liberally.</li>
+<li><strong>⬅️ Previous</strong> / <strong>Next ➡️</strong> — move between pages. <strong>Next ➡️</strong> checks the required
+fields first and refuses to advance until they are filled, naming the ones still
+blank: <em>&quot;Please answer these required questions before proceeding: …&quot;</em></li>
+</ul>
+<p>Required questions are marked with a <strong>*</strong> next to the question, and a line under each
+page heading tells you which way that page runs — either <em>&quot;Questions marked * are
+required — everything else is optional&quot;</em> or <em>&quot;All questions on this page are optional&quot;</em>.</p>
+<ul>
+<li><strong>💾 Save Business Survey</strong> — replaces <strong>Next ➡️</strong> on the last page and completes
+the survey.</li>
+</ul>
+<blockquote>
+<p><strong>You get one business survey per account.</strong> Saving replaces whatever was there
+before rather than adding a second one. Coming back later reloads your answers so
+you can edit and re-save them.</p>
+</blockquote>
+<a class="help-anchor" id="business-survey-page-1"></a>
+<h3 id="page-1---basic-business-information">Page 1 — 🏢 Basic Business Information</h3>
+<p><em>&quot;Let's start with the fundamentals about your business.&quot;</em></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Required</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What is your business name?</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>What does your business do?</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>What industry are you in? — a dropdown of 15 industries (SaaS/Technology, Healthcare, Manufacturing, Consulting, E-commerce, Finance, Education, Real Estate, Marketing/Advertising, Legal Services, Food &amp; Beverage, Retail, Construction, Non-profit, Other)</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Please specify your industry — appears only if you chose <em>Other</em></td>
+<td></td>
+</tr>
+<tr>
+<td>Who is your target audience? — demographics, job titles, company sizes, pain points</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>What are your main products or services? — list 3–5</td>
+<td></td>
+</tr>
+<tr>
+<td>What makes you different from competitors?</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<a class="help-anchor" id="business-survey-page-2"></a>
+<h3 id="page-2---goals--strategy">Page 2 — 🎯 Goals &amp; Strategy</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Required</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What are your primary business goals? — pick any of Brand Awareness, Lead Generation, Thought Leadership, Customer Retention, Sales Growth, Market Education, Community Building, Product Launches, Recruitment, Investor Relations</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>What topics does your audience care about most?</td>
+<td></td>
+</tr>
+<tr>
+<td>What type of content performs best for you currently?</td>
+<td></td>
+</tr>
+<tr>
+<td>Who are your main competitors?</td>
+<td></td>
+</tr>
+<tr>
+<td>What industry publications, influencers, or thought leaders does your audience follow?</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>The goals you tick here come back later — each generated post idea is tagged with the
+business goal it serves.</p>
+<a class="help-anchor" id="business-survey-page-3"></a>
+<h3 id="page-3---skills--expertise">Page 3 — 💡 Skills &amp; Expertise</h3>
+<p>Nothing on this page is required.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Required</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What are your primary areas of professional expertise?</td>
+<td></td>
+</tr>
+<tr>
+<td>How many years of experience do you have in your field? — a range from <em>Less than 1 year</em> to <em>20+ years</em></td>
+<td></td>
+</tr>
+<tr>
+<td>What technical skills, tools, or methodologies do you use regularly?</td>
+<td></td>
+</tr>
+<tr>
+<td>What credentials, certifications, or training do you hold?</td>
+<td></td>
+</tr>
+<tr>
+<td>What specific problems have you solved that your customers typically struggle with?</td>
+<td></td>
+</tr>
+<tr>
+<td>Do you have a unique process, framework, or methodology you use?</td>
+<td></td>
+</tr>
+<tr>
+<td>What common mistakes do you see others in your industry make?</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<a class="help-anchor" id="business-survey-page-4"></a>
+<h3 id="page-4---hobbies--interests">Page 4 — 🎨 Hobbies &amp; Interests</h3>
+<p>Nothing on this page is required either.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Required</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What are your personal hobbies or interests outside of work?</td>
+<td></td>
+</tr>
+<tr>
+<td>What sports, fitness, or outdoor activities do you enjoy?</td>
+<td></td>
+</tr>
+<tr>
+<td>Do you have any creative hobbies?</td>
+<td></td>
+</tr>
+<tr>
+<td>What topics do you love learning about in your personal time?</td>
+<td></td>
+</tr>
+<tr>
+<td>Are you part of any hobby communities, clubs, or groups?</td>
+<td></td>
+</tr>
+<tr>
+<td>Have any of your hobbies influenced how you run your business or think about your work?</td>
+<td></td>
+</tr>
+<tr>
+<td>Which of your hobbies or interests do you think your target audience would relate to?</td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p><strong>Why does it ask about hobbies?</strong> Because Reddit rewards people, not brands. Pages
+3 and 4 — your expertise and your interests — are the two pages the story brainstorm
+actually reads, along with your business name, industry and audience. Everything
+else shapes the posts later. One-line answers on these two pages produce generic
+stories; specific ones (&quot;I restore vintage bicycles&quot;, &quot;I've made every mistake in
+the book migrating legacy CRMs&quot;) produce stories worth reading. Nothing on either
+page is required, so you <em>can</em> click straight through — but these are the two pages
+worth slowing down for, and skipping them is what makes the brainstorm bland.</p>
+</blockquote>
+<hr />
+<a class="help-anchor" id="story-ideas"></a>
+<p class="back"><a href="#table-of-contents">Back to contents</a></p>
+<h2 id="4-stage-2b--brainstorming-reddit-stories">4. Stage 2b — Brainstorming Reddit stories</h2>
+<p><strong>Where to find it:</strong> the bottom of the <strong>fourth</strong> survey page — 🎨 Hobbies &amp;
+Interests — and nowhere else. Scroll past the navigation buttons to the section headed
+<strong>📖 Generate Story Ideas</strong>:</p>
+<blockquote>
+<p><em>Use your skills and hobbies to generate personal story ideas for your target audience.</em></p>
+</blockquote>
+<p>Press <strong>✨ Generate Story Ideas</strong>. The AI reads your business identity plus your
+Skills and Hobbies answers and comes back with <strong>three to five story ideas</strong>.</p>
+<h3 id="what-a-story-idea-contains">What a story idea contains</h3>
+<p>Each idea appears as an expandable <strong>📖 <em>Story title</em></strong> panel:</p>
+<ul>
+<li><strong>Angle</strong> — how to frame the story as a personal narrative rather than a pitch.</li>
+<li><strong>Why relevant</strong> — why your target audience will care about it.</li>
+<li><strong>Reddit post topics</strong> — three topics that break the story into a series, each with
+a note on how it relates to the story and a list of <strong>suggested subreddits</strong>.</li>
+<li><strong>Emotion</strong> — whether the story is meant to Inspire, Educate or Entertain.</li>
+<li><strong>Source</strong> — whether it came from one of your skills or one of your hobbies.</li>
+</ul>
+<h3 id="two-things-to-know-before-you-press-the-button-again">Two things to know before you press the button again</h3>
+<ol>
+<li>
+<p><strong>Regenerating replaces everything.</strong> Pressing <strong>✨ Generate Story Ideas</strong> a second
+time discards the whole previous set. If a story is worth keeping, turn it into a
+project first (below). Your saved ideas reload automatically the next time you open
+the page, so you do not need to regenerate just to see them.</p>
+</li>
+<li>
+<p><strong>The &quot;Reddit post topics&quot; are suggestions, not selections.</strong> They exist to show
+you what a series built on this story could look like — they are read-only, you
+cannot tick or edit them, and they do <strong>not</strong> carry into the project you create.
+The actual list of posts is generated separately in
+<a href="#6-stage-3b--brainstorming-the-topics-within-your-story">Stage 3b</a>, from the
+project survey. Read them as a preview of the shape of the series, then let them go.</p>
+</li>
+</ol>
+<h3 id="picking-a-story">Picking a story</h3>
+<p>Press <strong>🚀 Create Project</strong> inside a story's panel. That creates a Campaign Project
+named after the story, using the <strong>Generated Story</strong> question set, pre-filled with:</p>
+<ul>
+<li>a summary of your business survey answers, and</li>
+<li>the story's angle and why-relevant text as the skill content for the project.</li>
+</ul>
+<p>You will see <em>&quot;✅ Project '…' created! Open the Projects page to continue.&quot;</em> The
+project now appears under <strong>📁 Campaign Projects</strong> in the sidebar.</p>
+<p>You can create projects from several stories — one story, one project.</p>
+<p><strong>🗑️ Clear Story Ideas</strong> just hides the list from the page; it does not delete
+anything, and the ideas come back when you return.</p>
+<p class="back"><a href="#table-of-contents">Back to contents</a></p>
+<hr />
+<h2 id="5-stage-3--the-project-survey">5. Stage 3 — The Project Survey</h2>
+<p>A <strong>Campaign Project</strong> is one story being turned into a series of posts. Each project
+has its own survey, its own ideas, and its own drafts.</p>
+<a class="help-anchor" id="project-create"></a>
+<h3 id="two-ways-to-create-one">Two ways to create one</h3>
+<ul>
+<li><strong>From a story</strong> — the <strong>🚀 Create Project</strong> button in Stage 2b. The project arrives
+pre-filled; you just review it.</li>
+<li><strong>From scratch</strong> — press <strong>➕</strong> beside <strong>📁 Campaign Projects</strong> in the sidebar. The
+<strong>➕ Create New Project</strong> panel asks for a <strong>Project Name:</strong> and a <strong>Question Set:</strong>,
+then <strong>Create Project</strong> (or <strong>Cancel</strong>).</li>
+</ul>
+<h3 id="choosing-a-question-set">Choosing a question set</h3>
+<p>The question set decides which questions the project survey asks you. <strong>It is fixed
+when the project is created</strong> — pick deliberately.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Question set</th>
+<th>What it asks</th>
+<th>Use it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Generated Story</strong></td>
+<td>One page, <strong>📝 Generated Story</strong>, with two large fields: <strong>Business Survey Summary</strong> and <em>&quot;What is the skill content that we are addressing in this project&quot;</em></td>
+<td>The project came from <strong>🚀 Create Project</strong>. Both fields arrive filled in — read them, sharpen them, add anything the survey missed.</td>
+</tr>
+<tr>
+<td><strong>Tell your story</strong></td>
+<td>One page, <strong>📖 Business Story</strong>, eight questions: how you started the business, who your audience is and why, the moment you decided it was worth pursuing, why nobody had solved it well before, the challenges you solve (as a detailed list), what surprised you talking to users, <em>&quot;Are there specific ideas you would like separate posts to cover?&quot;</em>, and which channels to use</td>
+<td>You already have the narrative in your head and want to write it out directly. The &quot;specific ideas&quot; question is powerful — each idea you list becomes its own post, so write one paragraph per idea with the title as the first sentence.</td>
+</tr>
+<tr>
+<td><strong>Default Question Set</strong></td>
+<td>Five pages, nineteen questions: <strong>💝 Emotional Connection &amp; Motivation</strong>, <strong>🎯 Untapped Angles &amp; Positioning</strong>, <strong>👥 Audience Insights &amp; Expansion</strong>, <strong>⏰ Cultural Moments &amp; Timing</strong>, <strong>✨ Unique Differentiators</strong></td>
+<td>You want a full strategic pass on a campaign rather than a single story.</td>
+</tr>
+</tbody>
+</table></div>
+<a class="help-anchor" id="project-survey"></a>
+<h3 id="working-through-it">Working through it</h3>
+<p>The mechanics mirror the Business Survey: a <strong>Strategic Discovery Progress: N of M</strong>
+bar, <strong>💾 Save Page</strong>, and <strong>⬅️ Previous</strong> / <strong>Next ➡️</strong>. On the last page,
+<strong>Next ➡️</strong> is replaced by <strong>🎯 Complete Discovery &amp; Generate Insights</strong>, which saves
+your answers and takes you to the insights page described next.</p>
+<p>Required and optional questions work exactly as they do in the Business Survey:
+required ones carry a <strong>*</strong>, and a line under each page heading says which way that
+page runs. As shipped, none of the three question sets marks anything required — every
+page reads <em>&quot;All questions on this page are optional&quot;</em> and nothing blocks <strong>Next ➡️</strong>.
+Answer as much as you can anyway; the strategic insights and the brainstorm are only
+as good as what you put in.</p>
+<p>Selecting a project in the sidebar later reopens it with its own answers intact.</p>
+<hr />
+<a class="help-anchor" id="post-ideas"></a>
+<p class="back"><a href="#table-of-contents">Back to contents</a></p>
+<h2 id="6-stage-3b--brainstorming-the-topics-within-your-story">6. Stage 3b — Brainstorming the topics within your story</h2>
+<p>You land on the insights page after <strong>🎯 Complete Discovery &amp; Generate Insights</strong>, and
+whenever you reopen a project whose survey is already done.</p>
+<h3 id="reviewing-your-answers">Reviewing your answers</h3>
+<p>The page opens with a <strong>🎯 Project Survey</strong> section and an <strong>✏️ Edit Project Survey</strong>
+button that takes you back into the questions. Below it, one tab per survey category
+groups your answers; expanding a question shows <strong>Your Response:</strong> alongside
+<strong>Potential Campaign Angles:</strong> — quick suggestions generated locally from your answer
+to help you spot what you have not said yet. These are prompts for your own thinking,
+not AI output.</p>
+<h3 id="generating-the-posts">Generating the posts</h3>
+<p>Under the tabs:</p>
+<blockquote>
+<p><em>Send your strategic insights to the AI brainstorm engine for campaign development
+recommendations.</em></p>
+</blockquote>
+<p>Press <strong>🚀 Generate Strategic Campaigns</strong>. The AI reads both surveys — your business
+survey <em>and</em> this project's answers — and returns the list of posts that make up your
+series, under the heading <strong>🎯 Project Post Ideas</strong>.</p>
+<p><strong>The first idea is always an introduction to the series.</strong> That is deliberate: it
+sets up the story so the posts that follow have context.</p>
+<p>Each idea carries five fields:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Title</strong></td>
+<td>The post's working headline</td>
+</tr>
+<tr>
+<td><strong>Description</strong></td>
+<td>What the post covers and how it should be approached</td>
+</tr>
+<tr>
+<td><strong>Content Type</strong></td>
+<td>The kind of Reddit post — text post, link post, discussion, AMA, how-to, story…</td>
+</tr>
+<tr>
+<td><strong>Platform</strong></td>
+<td>Reddit</td>
+</tr>
+<tr>
+<td><strong>Goal</strong></td>
+<td>Which of your business goals from the survey this post serves</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="working-with-the-ideas">Working with the ideas</h3>
+<p>Every idea is a card with a <strong>View Details</strong> panel and these controls:</p>
+<ul>
+<li><strong>✏️ Edit</strong> — opens <strong>✏️ Edit Idea</strong>, where all five fields are editable, with
+<strong>💾 Save Changes</strong>, <strong>❌ Cancel</strong> and <strong>🗑️ Delete</strong>. You must save or cancel before
+navigating away — the app will stop you with
+<em>&quot;⚠️ Please save or cancel your idea edits before navigating.&quot;</em></li>
+<li><strong>🧠 Brainstorm Content Snippet</strong> — inside the edit panel. Type a free-form
+<strong>Brainstorming Prompt</strong> (for example <em>&quot;Suggest 5 headline variations for this
+campaign idea&quot;</em>) and the AI answers in the context of that specific idea. Every
+answer is kept under <strong>Previous Content Snippets</strong> with its prompt and timestamp, so
+you can try several angles and compare. A <strong>🎤 Voice</strong> dropdown sits above the button —
+it is the same project-wide selection used by <strong>🚀 Generate Content</strong>, so changing it
+here changes it there too.</li>
+<li><strong>➕ Add Campaign Idea Manually</strong> — a form (Title, Description, Content Type,
+Platform, Goal) for a post the AI missed. It joins the list as an equal.</li>
+<li><strong>🗑️ Clear Strategic Response</strong> — deletes every idea in this project. Unlike
+<strong>🗑️ Clear Story Ideas</strong> in Stage 2b, this one really removes them.</li>
+</ul>
+<p>Refine the list until it reads like a series you would actually want to publish, then
+move on.</p>
+<hr />
+<a class="help-anchor" id="generating-content"></a>
+<p class="back"><a href="#table-of-contents">Back to contents</a></p>
+<h2 id="7-stage-3c--generating-the-content">7. Stage 3c — Generating the content</h2>
+<p>Each idea card has a <strong>Generate Content</strong> checkbox. Tick the ideas you want drafted —
+a running count appears at the bottom, <em>&quot;✅ N idea(s) selected for content
+generation&quot;</em> — then press <strong>🚀 Generate Content</strong> under <strong>🚀 Content Generation</strong>.</p>
+<p>Above the button sits a <strong>🎤 Voice</strong> dropdown listing every voice you saved in
+<a href="#2-stage-1-optional--find-your-voice">Stage 1</a>, plus <strong>— No voice —</strong>. Whatever you
+pick is written into the AI's instructions for every draft in the batch, so they come
+out in that style rather than the house default. The choice is remembered against the
+project: it survives a reload and applies to the brainstorm panel too. Leave it on
+<strong>— No voice —</strong> for the neutral tone.</p>
+<p>Some notes:</p>
+<ul>
+<li>Each selected idea is written separately, so a batch of ten takes roughly ten times
+as long as one. Start with one or two to see whether the output is what you expected.</li>
+<li><strong>A maximum of 25 ideas can be generated in one batch.</strong> Select fewer and run it
+twice if you have more.</li>
+<li>The prompt template used is chosen by the idea's <strong>Platform</strong>.</li>
+<li>A voice changes <em>how</em> a draft reads, not what it is about or its format — the platform's
+prompt template still decides that.</li>
+</ul>
+<p>When it finishes, each card gains a <strong>🤖 Generated Content</strong> section with the draft,
+a note of which template was used, and a timestamp. If a draft failed you get
+<strong>⚠️ Generation Error</strong> with the reason instead — fix the cause and generate that idea
+again.</p>
+<p>Two more buttons close out the section: <strong>🔄 Refresh Content</strong> re-reads the drafts
+(useful after editing in the Content Editor) and <strong>🗑️ Clear Selection</strong> unticks
+everything.</p>
+<hr />
+<a class="help-anchor" id="content-editor"></a>
+<p class="back"><a href="#table-of-contents">Back to contents</a></p>
+<h2 id="8-stage-4--the-content-editor">8. Stage 4 — The Content Editor</h2>
+<p>Once an idea has generated content, a <strong>📝 Content Editor</strong> button appears on its card.
+That is what <em>&quot;Unlocks later&quot;</em> on the Stage 4 home card means — the editor has nothing
+to open until a draft exists.</p>
+<p>The button opens the editor in a new page, already loaded with that draft. It gives
+you a <strong>Content Editor</strong> pane for the text itself, plus <strong>Prompt Input</strong>, <strong>History</strong>
+and <strong>Prompt Editor</strong> panes. <strong>Submit Prompt</strong> re-prompts the AI to rework the draft;
+<strong>Save Content</strong> saves what you have. Saved work flows back to the idea card in the
+project, so <strong>🔄 Refresh Content</strong> will show your edited version.</p>
+<p>Its <strong>❓ Help</strong> link, at the end of the top bar, opens this section in the help
+window without disturbing the draft.</p>
+<p>There is no publishing step — you copy the finished post to Reddit yourself.</p>
+<hr />
+<a class="help-anchor" id="settings"></a>
+<p class="back"><a href="#table-of-contents">Back to contents</a></p>
+<h2 id="9-settings-and-tools">9. Settings and tools</h2>
+<p><strong>⚙️ Settings and Tools → ⚙️ Config Manager</strong> opens the <strong>⚙️ Configuration Manager</strong>
+with three tabs:</p>
+<ul>
+<li><strong>🤖 LLMs</strong> — the models available to the app and their API keys (masked after the
+first save). <strong>At least one must be configured before any Generate button works.</strong></li>
+<li><strong>📺 Channels</strong> — the platforms content can be written for.</li>
+<li><strong>📝 Prompts</strong> — the prompt templates used when drafting content. Each template is
+tagged with the platform it applies to, which is how Stage 3c picks one.</li>
+</ul>
+<p><strong>🎤 Find your voice</strong> is the same tool as <a href="#2-stage-1-optional--find-your-voice">Stage 1</a>,
+reachable at any time — create, edit and delete the voice profiles your projects write in.
+(Its Reddit analyzer is disabled; Reddit blocks the access it needed.)</p>
+<hr />
+<a class="help-anchor" id="quick-reference"></a>
+<p class="back"><a href="#table-of-contents">Back to contents</a></p>
+<h2 id="10-quick-reference">10. Quick reference</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Where</th>
+<th>What you press</th>
+<th>What you get</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>🎤 Find your voice</td>
+<td>write a Voice Prompt → <strong>💾 Create Voice</strong></td>
+<td>A reusable writing-style profile to pick per project</td>
+</tr>
+<tr>
+<td>2</td>
+<td>📝 Business Survey, pages 1–4</td>
+<td><strong>Next ➡️</strong> → <strong>💾 Save Business Survey</strong></td>
+<td>Your business, expertise and interests on file (one per account)</td>
+</tr>
+<tr>
+<td>2b</td>
+<td>Bottom of survey page 4</td>
+<td><strong>✨ Generate Story Ideas</strong></td>
+<td>3–5 stories, each with an angle, a reason it lands, and three suggested post topics</td>
+</tr>
+<tr>
+<td>—</td>
+<td>A story panel</td>
+<td><strong>🚀 Create Project</strong></td>
+<td>A Campaign Project pre-filled from that story</td>
+</tr>
+<tr>
+<td>3</td>
+<td>📁 Campaign Projects</td>
+<td><strong>🎯 Complete Discovery &amp; Generate Insights</strong></td>
+<td>The project survey answered and saved</td>
+</tr>
+<tr>
+<td>3b</td>
+<td>Project insights page</td>
+<td><strong>🚀 Generate Strategic Campaigns</strong></td>
+<td><strong>🎯 Project Post Ideas</strong> — the actual posts in your series</td>
+</tr>
+<tr>
+<td>3c</td>
+<td>Idea cards</td>
+<td>tick <strong>Generate Content</strong> → pick a <strong>🎤 Voice</strong> → <strong>🚀 Generate Content</strong></td>
+<td>A draft on each selected card (25 per batch), in the chosen voice</td>
+</tr>
+<tr>
+<td>4</td>
+<td>An idea with a draft</td>
+<td><strong>📝 Content Editor</strong></td>
+<td>The full editor, with re-prompting and save</td>
+</tr>
+</tbody>
+</table></div>
+<p class="back"><a href="#table-of-contents">Back to contents</a></p>
+</main>
+</body>
+</html>

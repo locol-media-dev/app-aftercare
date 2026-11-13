@@ -18,6 +18,8 @@ A **Settings and Tools** section (Config Manager) lets a user manage which LLMs,
 
 ## Module breakdown (`src/locol-lib/`)
 
+- `helpLinks.py`, `helpTopics.py` — the ❓ Help links. `title_with_help(topic)` puts one at the top right of a heading; it opens the guide served at `LOCOL_WWW_URL/www/help/` at that topic's section, in a named window (`locol-help`) so the app tab is never navigated away from. A new screen adds a topic to `helpTopics.py` and a matching `<a id>` anchor to `docs/how-to-use.md`, then regenerates the page (`scripts/generate_help_page.py`); `BackEnd/tests/test_help_page.py` checks they line up.
+- `pluginActions.py` — buttons that plugins declare (`ui_actions`, contract 1.2), drawn beside each ❓ Help link by `title_with_help` and in the sidebar. It fetches `GET /api/plugin-ui/actions` once per login, opens an `st.dialog` built from the declared fields, and posts to `/api/plugin-ui/actions/{plugin}/{id}` with the screen's Help topic as `screen`. All plugin copy goes through `plainText.escape_markdown`. With no plugins it draws nothing.
 - `apiClient.py` — shared `LOCOL_API_URL`/`LOCOL_WWW_URL` constants and `get_api_headers()` (attaches the JWT bearer token) used by every other module.
 - `configManager.py` — Settings UI: CRUD tabs for LLM configs (API keys masked after the first save), channels, and prompt templates.
 - `survey.py` — the Business Survey, driven by `question-sets/business_survey_questions.yaml` and `business_survey_page_configs.yaml`.

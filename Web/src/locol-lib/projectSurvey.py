@@ -18,6 +18,7 @@ from apiClient import (
     LLM_TIMEOUT_DESCRIPTION,
     get_api_headers,
 )
+from helpLinks import title_with_help
 from htmlSanitize import sanitize_generated_html
 from generate_items_models import MAX_IDEAS_PER_BATCH
 from voices import voice_selectbox
@@ -714,15 +715,25 @@ def main():
 
     is_creating_project = st.session_state.show_create_project
 
+    # Help opens at the guide section for the view below the title.
+    if is_creating_project or not st.session_state.selected_project:
+        help_topic = "project-create"
+    elif st.session_state.get("current_page") == "campaign_insights":
+        help_topic = "post-ideas"
+    else:
+        help_topic = "project-survey"
+
     if is_creating_project:
-        st.markdown('<h1 class="main-header">➕ Add New Project</h1>', unsafe_allow_html=True)
+        with title_with_help(help_topic):
+            st.markdown('<h1 class="main-header">➕ Add New Project</h1>', unsafe_allow_html=True)
     else:
         project_name = None
         if st.session_state.selected_project:
             selected_item = st.session_state.dropdown_list.get_item_by_id(st.session_state.selected_project)
             project_name = selected_item.name if selected_item else None
 
-        st.markdown(f'<h1 class="main-header">🎯 {project_name or "Campaign Projects"}</h1>', unsafe_allow_html=True)
+        with title_with_help(help_topic):
+            st.markdown(f'<h1 class="main-header">🎯 {project_name or "Campaign Projects"}</h1>', unsafe_allow_html=True)
 
     if st.session_state.pop("scroll_to_top", False):
         # Streamlit scrolls its own inner content container (data-testid="stMain"),
@@ -1393,7 +1404,8 @@ def display_brainstorm_ideas_table(brainstorm_data):
 
     # Display selection summary and generate content button
     st.markdown("---")
-    st.markdown("### 🚀 Content Generation")
+    with title_with_help("generating-content"):
+        st.markdown("### 🚀 Content Generation")
     
     # Show selection summary
     if st.session_state.selected_ideas:
