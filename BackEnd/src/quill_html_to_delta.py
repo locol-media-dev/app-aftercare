@@ -14,7 +14,7 @@ _BLOCK_CLOSE_RE = re.compile(r"</(?:h1|h2|p|ul|ol)\s*>", re.IGNORECASE)
 def extract_html(raw):
     """Reduce an LLM reply to the HTML content it was asked for.
 
-    Models routinely wrap their HTML in chatter - "Here's a Reddit post draft..." -
+    Models routinely wrap their HTML in chatter - "Here's a post draft..." -
     and a ```html fence. Left in, the fence survives as a markdown code block on the
     Web idea card (raw tags shown as source) and the preamble lands in the editor.
     Only replies that actually contain block tags are trimmed; plain text passes

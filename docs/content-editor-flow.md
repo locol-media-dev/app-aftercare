@@ -429,23 +429,20 @@ A deep-linked user can therefore land with no channel selected — which blocks
 shows an **empty editor for an item that has history**. Reproducing it needs only
 a slow `/api/get-channels/` response relative to `/api/get-projects/`.
 
-### 3. The batch path substitutes with Python's `str.format()`
+### 3. The batch path substitutes with Python's `format_map()` (resolved)
 
-[`generate_project_items.py:67`](../BackEnd/src/generate_project_items.py#L67)
-fills its template with `template.format(Title=…, Description=…, Goal=…, Platform=…,
-ContentType=…)`. That replaces every occurrence and does not expand `$`, so it
-avoids the traps the editor's `split`/`join`
-[`substitutePlaceholder()`](../FrontEnd/src/includes/dynamic-fields.js#L87-L94)
-was written to sidestep — but it is strict about braces in a way the editor's
-substitution is not. Config Manager lets users author prompt templates, and
-`str.format()` raises `KeyError` on any placeholder outside that fixed set and
-`ValueError` on a stray `{` or `}` — a JSON example in a template is enough.
+[`prompt.fill_draft_template()`](../BackEnd/src/prompt.py) fills drafting templates.
+It replaces every occurrence, doesn't expand `$`, and is no longer strict about braces:
+- an unknown `{Name}` is left as written;
+- `{{` and `}}` are literal braces;
+- a lone `{` or `}`, such as a JSON example typed into a template, falls back to
+  replacing only the known plain fields.
 
-It is contained: `process_generate_project_items()` catches per idea and records a
-`generation_error`, so one bad template fails one idea rather than the request. The
-shipped `project-item-generation.yaml` uses only `{Title}`, `{Description}` and
-`{Goal}`, and the `reddit_*` templates cannot be selected here because the lookup
-matches on a `platform:` tag they do not carry.
+Placeholders that use `.` or `[` are refused when a template is saved. Before this, a
+user-authored template could raise `KeyError` or `ValueError` and fail its idea.
+Editor templates (`{Content}`, `{Additional_Context}`…) still aren't used for batch
+drafting, because drafting picks templates by their `platform:` tag
+([BackEnd/README.md](../BackEnd/README.md#prompt-template-tags)).
 
 ### 4. Dropdown edits rewrite the whole table
 

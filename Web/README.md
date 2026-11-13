@@ -25,7 +25,7 @@ A **Settings and Tools** section (Config Manager) lets a user manage which LLMs,
 - `survey.py` — the Business Survey, driven by `question-sets/business_survey_questions.yaml` and `business_survey_page_configs.yaml`.
 - `surveyRequired.py` — shared required/optional handling for both surveys: the `*` marker, the per-page legend, and the check that names unanswered required questions.
 - `projectSurvey.py` — Campaign Projects: project creation/selection, the strategic survey (`question-sets/strategic_questions.yaml`), brainstorming, and the Content Editor handoff link.
-- `findYourVoice.py` — saved-voice management: create a voice by hand, edit/clone/delete existing ones, and the disabled Reddit writing-style analyzer (`POST /api/findYourVoice`).
+- `findYourVoice.py` — saved-voice management: create a voice by hand or from pasted writing samples (`POST /api/findYourVoice`), and edit/clone/delete existing ones.
 - `voices.py` — shared voice helpers: the session-cached voice list, and the `🎤 Voice` picker used by Campaign Projects, whose selection is stored per project via `GET/PUT /api/projects/{project_id}/voice`.
 - `brainstorm_models.py`, `generate_items_models.py`, `models.py` — shared Pydantic request/response models for the brainstorm and content-generation endpoints.
 

@@ -27,6 +27,13 @@ def test_landing_page_offers_login_and_register(login_page):
     assert login_page.login_button.is_enabled()
 
 
+def test_landing_page_names_no_channel(login_page):
+    """The product is multi-channel (CORE-30): the landing copy names none of them."""
+    text = login_page.page.locator("body").inner_text()
+    assert "Reddit" not in text
+    assert "AI-Powered Storytelling" in text
+
+
 def test_login_rejects_empty_credentials(login_page):
     login_page.submit_login()
     assert login_page.error("Please enter both username and password").count() == 1
@@ -40,6 +47,7 @@ def test_home_shows_the_four_stages(logged_in: HomePage):
         "Content Editor",
     ]
     assert logged_in.content_editor_locked_note().count() == 1
+    assert "Reddit" not in logged_in.page.locator("body").inner_text()
 
 
 def test_business_survey_pages_are_reachable_from_the_sidebar(logged_in: HomePage):

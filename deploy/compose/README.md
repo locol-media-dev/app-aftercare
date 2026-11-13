@@ -1,6 +1,6 @@
 # Locol Content AI — Docker Compose
 
-An AI-assisted tool for telling your story on Reddit, from "what do I even have to say?"
+An AI-assisted tool for telling your own story on the channels you already use, from "what do I even have to say?"
 through to a finished post. This package runs the whole thing — API, web UI and the
 Content Editor — as one container on one machine.
 

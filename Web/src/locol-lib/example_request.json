@@ -37,7 +37,7 @@
       "value": "Harvard Business Review, Entrepreneur Magazine, TechCrunch, small business podcasts"
     },
     "platforms": {
-      "value": ["LinkedIn", "Twitter/X", "Company Blog"]
+      "value": ["Example Channel", "Another Channel"]
     },
     "customer_challenges": {
       "value": "Manual processes eating up time, inconsistent data across systems, lack of technical expertise"

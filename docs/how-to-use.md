@@ -1,7 +1,8 @@
 # How to use Locol Content AI
 
 Locol Content AI turns what you already know — your business, your expertise, your hobbies —
-into Reddit posts written in your voice. You get there in four stages: you tell the
+into posts for your channels (Reddit, LinkedIn, Facebook, X, a blog, a newsletter, or
+your own), written in your voice. You get there in four stages: you tell the
 app about your business, it brainstorms **stories** worth telling; you pick one story
 and turn it into a **project**, it brainstorms the individual **posts** that make up
 that story; then it drafts each post and hands you an editor to finish it.
@@ -24,7 +25,7 @@ was.
 - [1. Getting started](#1-getting-started)
 - [2. Stage 1 (optional) — Find Your Voice](#2-stage-1-optional--find-your-voice)
 - [3. Stage 2 — The Business Survey](#3-stage-2--the-business-survey)
-- [4. Stage 2b — Brainstorming Reddit stories](#4-stage-2b--brainstorming-reddit-stories)
+- [4. Stage 2b — Brainstorming stories](#4-stage-2b--brainstorming-stories)
 - [5. Stage 3 — The Project Survey](#5-stage-3--the-project-survey)
 - [6. Stage 3b — Brainstorming the topics within your story](#6-stage-3b--brainstorming-the-topics-within-your-story)
 - [7. Stage 3c — Generating the content](#7-stage-3c--generating-the-content)
@@ -254,7 +255,7 @@ Nothing on this page is required either.
 | Have any of your hobbies influenced how you run your business or think about your work? | |
 | Which of your hobbies or interests do you think your target audience would relate to? | |
 
-> **Why does it ask about hobbies?** Because Reddit rewards people, not brands. Pages
+> **Why does it ask about hobbies?** Because online communities reward people, not brands. Pages
 > 3 and 4 — your expertise and your interests — are the two pages the story brainstorm
 > actually reads, along with your business name, industry and audience. Everything
 > else shapes the posts later. One-line answers on these two pages produce generic
@@ -267,7 +268,7 @@ Nothing on this page is required either.
 
 <a id="story-ideas"></a>
 
-## 4. Stage 2b — Brainstorming Reddit stories
+## 4. Stage 2b — Brainstorming stories
 
 **Where to find it:** the bottom of the **fourth** survey page — 🎨 Hobbies &
 Interests — and nowhere else. Scroll past the navigation buttons to the section headed
@@ -493,7 +494,7 @@ The editor is documented in full in
 [content-editor-flow.md](content-editor-flow.md).
 <!-- /help:omit -->
 
-There is no publishing step — you copy the finished post to Reddit yourself.
+There is no publishing step — you copy the finished post to your channel yourself.
 
 ---
 

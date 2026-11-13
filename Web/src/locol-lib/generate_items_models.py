@@ -104,7 +104,7 @@ if __name__ == "__main__":
                 title="Automation tips for small businesses",
                 description="Blog post about time-saving automation",
                 content_type="blog_post",
-                platform="linkedin",
+                platform="Example Channel",
                 goal="lead_generation"
             ),
             SelectedIdea(
@@ -112,7 +112,7 @@ if __name__ == "__main__":
                 title="ROI calculator for time savings",
                 description="Interactive tool for calculating ROI",
                 content_type="tool",
-                platform="website",
+                platform="Another Channel",
                 goal="brand_awareness"
             )
         ]
@@ -137,7 +137,7 @@ if __name__ == "__main__":
                 title="Automation tips for small businesses",
                 description="Blog post about time-saving automation",
                 content_type="blog_post",
-                platform="linkedin",
+                platform="Example Channel",
                 goal="lead_generation"
             ),
             BrainstormIdea(
@@ -145,7 +145,7 @@ if __name__ == "__main__":
                 title="ROI calculator for time savings", 
                 description="Interactive tool for calculating ROI",
                 content_type="tool",
-                platform="website",
+                platform="Another Channel",
                 goal="brand_awareness"
             )
         ]

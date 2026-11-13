@@ -80,6 +80,11 @@ def test_fill_leaves_unknown_placeholders_and_literal_braces():
     assert out == "Hi {Content} {json}"
 
 
+def test_fill_survives_a_lone_brace():
+    out = fill_draft_template('Example: {"a": 1 and {Title} } done', {"Title": "Hi"})
+    assert out == 'Example: {"a": 1 and Hi } done'
+
+
 @pytest.mark.parametrize("template, bad", [
     ("x {Title.__class__} y", ["{Title.__class__}"]),
     ("x {Title[0]} y", ["{Title[0]}"]),

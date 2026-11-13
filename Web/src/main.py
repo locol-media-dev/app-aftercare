@@ -429,7 +429,7 @@ def home_page():
         </style>
         <div class="header-badge">
           <span class="dot"></span>
-          <span>AI-Powered Reddit Storytelling</span>
+          <span>AI-Powered Storytelling</span>
         </div>
         """, unsafe_allow_html=True)
         if st.session_state.authenticated:
@@ -571,7 +571,7 @@ def home_page():
 
             <div class="hero-panel">
               <h1 class="hero-title">Your story, told in your <em>voice.</em></h1>
-              <p class="hero-sub">Locol Content AI plans, writes, and refines your Reddit posts — capturing exactly how you talk, so your story lands the way it deserves to.</p>
+              <p class="hero-sub">Locol Content AI plans, writes, and refines your posts — capturing exactly how you talk, so your story lands the way it deserves to.</p>
 
               <div class="hero-benefits-eyebrow">Why it works</div>
               <div class="hero-benefits">
@@ -586,7 +586,7 @@ def home_page():
                   <span class="benefit-icon">💡</span>
                   <div class="benefit-copy">
                     <span class="benefit-title">Your expertise, already a story</span>
-                    <span class="benefit-desc">Tell us about your business and get back concrete Reddit post ideas — never a blank page.</span>
+                    <span class="benefit-desc">Tell us about your business and get back concrete post ideas for the channels you use — never a blank page.</span>
                   </div>
                 </div>
                 <div class="benefit-row">
@@ -600,7 +600,7 @@ def home_page():
                   <span class="benefit-icon">🛡️</span>
                   <div class="benefit-copy">
                     <span class="benefit-title">You're always the final review</span>
-                    <span class="benefit-desc">Every stage includes a human checkpoint — nothing publishes to Reddit without your go-ahead.</span>
+                    <span class="benefit-desc">Every stage includes a human checkpoint — nothing is ever published for you.</span>
                   </div>
                 </div>
               </div>
@@ -675,7 +675,7 @@ HOME_STAGES = [
         "title": "Campaign Projects",
         "pill": None,
         "pill_accent": False,
-        "description": "Turn a story idea into a project, sharpen your angle, and brainstorm specific Reddit post ideas for review.",
+        "description": "Turn a story idea into a project, sharpen your angle, and brainstorm specific post ideas for review.",
         "cta": "🎯 Open Campaign Projects",
         "target": "locol-lib/projectSurvey.py",
         "locked_note": None,
@@ -686,7 +686,7 @@ HOME_STAGES = [
         "title": "Content Editor",
         "pill": "Unlocks later",
         "pill_accent": False,
-        "description": "Draft with a prompt library and multiple LLMs side-by-side, then review and publish your Reddit post.",
+        "description": "Draft with a prompt library and multiple LLMs side-by-side, then review and copy it to your channel.",
         "cta": None,
         "target": None,
         "locked_note": "🔒 Opens from inside a Campaign Project once you've generated content for an idea.",
@@ -834,7 +834,7 @@ def render_stage_overview():
     </style>
 
     <div class="stages-eyebrow">Your workflow</div>
-    <div class="stages-title">Four stages to your next <em>Reddit post</em>.</div>
+    <div class="stages-title">Four stages to your next <em>post</em>.</div>
     <p class="stages-sub">
       Locol Content AI turns what you know into content that sounds like you.
       Stage 1 is optional — most people start with the Business Survey.

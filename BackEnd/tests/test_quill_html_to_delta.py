@@ -6,7 +6,7 @@ BODY = "<h1>Title</h1>\n\n<p>I shipped it.</p>"
 
 
 def test_preamble_and_fence_are_dropped():
-    raw = f"Here's a Reddit post draft ready for your series.\n\n```html\n{BODY}\n```"
+    raw = f"Here's a post draft ready for your series.\n\n```html\n{BODY}\n```"
     assert extract_html(raw) == BODY
 
 

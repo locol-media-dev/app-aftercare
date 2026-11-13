@@ -6,17 +6,17 @@
 
 ---
 
-An AI-assisted tool for telling your story on Reddit — end to end, from "what do I even have to say?" through to a finished post.
+An AI-assisted tool for telling your own story on the channels you already use — end to end, from "what do I even have to say?" through to a finished post.
 
 ## Overview
 
-Reddit is unforgiving toward marketing and generous toward people. A promotional post
-gets downvoted into silence; a genuinely useful one — someone sharing what they
+Online communities are unforgiving toward marketing and generous toward people. A
+promotional post gets ignored or downvoted into silence; a genuinely useful one — someone sharing what they
 learned the hard way — earns replies, questions, and trust. The difference is not
 tone or polish. It is whether the post gives a community something it did not have
 before.
 
-Locol Content AI is built around that constraint. It does not help you advertise on Reddit;
+Locol Content AI is built around that constraint. It does not help you advertise;
 it helps you work out which parts of your experience are worth a community's
 attention, and then tell them as a series of posts that earn their place. The value
 you offer comes first, and your business follows from it.
@@ -25,15 +25,18 @@ To do that it manages the whole cycle in one place:
 
 1. **Find what you know.** A survey draws out your business, your professional
    expertise, and — just as importantly — your hobbies and interests. Hard-won
-   knowledge and genuine enthusiasm are what a subreddit responds to; a product
+   knowledge and genuine enthusiasm are what a community responds to; a product
    description is not.
 2. **Find the stories in it.** The AI reads that material back and proposes personal
    stories worth telling, each framed as a narrative rather than a pitch, with a
-   reason the audience should care and suggested subreddits where it would land.
+   reason the audience should care and suggested channels and communities where it
+   would land.
 3. **Break a story into a series.** A chosen story becomes a project with its own
    survey to sharpen the angle, then a set of individual posts — the first
    introducing the series, the rest developing it — each with its own purpose,
-   Reddit post format, and the business goal it quietly serves.
+   channel and post format, and the business goal it quietly serves. Reddit, LinkedIn,
+   Facebook, X, a blog and a newsletter ship ready to use, each with its own writing
+   guidance and templates, and you can add your own.
 4. **Write it in your voice.** Drafts are generated per post from configurable prompt
    templates, optionally steered by a saved writing-style profile you pick per project,
    then finished by hand in a built-in rich-text editor with the AI on call for

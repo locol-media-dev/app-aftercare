@@ -94,9 +94,23 @@ class _LeaveUnknown(dict):
         return "{" + key + "}"
 
 
+_PLAIN_FIELD = re.compile(r"\{(\w+)\}")
+
+
 def fill_draft_template(template: str, values: dict) -> str:
-    """Fill a drafting template, leaving unsupplied placeholders as written."""
-    return template.format_map(_LeaveUnknown(values))
+    """Fill a drafting template, leaving unsupplied placeholders as written.
+
+    format_map() handles {{ }} escapes, but raises on a lone '{' or '}' - a stray brace
+    or a JSON example a user typed into a template. Then this falls back to replacing
+    only plain {Name} fields it was given, so the draft is still produced.
+    """
+    try:
+        return template.format_map(_LeaveUnknown(values))
+    except ValueError:
+        return _PLAIN_FIELD.sub(
+            lambda m: str(values[m.group(1)]) if m.group(1) in values else m.group(0),
+            template,
+        )
 
 
 def resolve_draft_template(platform):

@@ -121,7 +121,7 @@ st.write(
 )
 
 with st.form("create_voice_form", clear_on_submit=True):
-    new_voice_name = st.text_input("Voice Name", placeholder="e.g. My LinkedIn voice, or Plain and direct")
+    new_voice_name = st.text_input("Voice Name", placeholder="e.g. My everyday voice, or Plain and direct")
     new_voice_prompt = st.text_area(
         "Voice Prompt",
         height=250,
