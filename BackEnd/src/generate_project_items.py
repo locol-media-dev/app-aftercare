@@ -1,6 +1,6 @@
 from generate_items_models import GenerateItemsRequest, GenerateItemsResponse
 from buttons_handler import get_items, persist_items
-from prompt import get_prompt_template_by_platform
+from prompt import resolve_draft_template, fill_draft_template
 from rag_run import invoke
 from models import LLMQuery, DropDownItem
 from datetime import datetime
@@ -12,6 +12,15 @@ logger = logging.getLogger(__name__)
 
 # Debug mode flag
 DEBUG = os.environ.get("DEBUG", "").lower() in ("true", "1", "yes")
+
+
+def channel_writing_context(channel_id):
+    """Return (guidance, max_length) for a channel as strings, empty when unset.
+
+    Channels carry no writing guidance until CORE-26 adds the columns; until then this
+    returns empty strings so templates using {ChannelGuidance}/{MaxLength} still fill.
+    """
+    return "", ""
 
 
 async def process_generate_project_items(request: GenerateItemsRequest) -> GenerateItemsResponse:
@@ -38,21 +47,26 @@ async def process_generate_project_items(request: GenerateItemsRequest) -> Gener
         for selected_idea in request.selected_ideas:
             idea_dict = selected_idea.dict()
             
-            # Get prompt template for the platform
-            prompt_template = get_prompt_template_by_platform(selected_idea.platform)
+            # Channel template first, else the generic platform:* template (CORE-28)
+            prompt_template, is_fallback = resolve_draft_template(selected_idea.platform)
 
             if prompt_template:
                 # Call rag_run.invoke with the parameters
                 try:
-                    # Look up channel_id from platform name (platform contains channel name)
+                    # The idea stores the channel name; match it (or a channel id, for an
+                    # idea created before a rename) case-insensitively.
                     conn = get_db_connection()
                     cursor = conn.cursor()
-                    cursor.execute("SELECT id FROM channels WHERE name = ?", (selected_idea.platform,))
+                    cursor.execute(
+                        "SELECT id FROM channels WHERE lower(name) = lower(?) OR lower(id) = lower(?)",
+                        (selected_idea.platform, selected_idea.platform),
+                    )
                     channel_row = cursor.fetchone()
                     conn.close()
 
                     # Use channel_id if found, otherwise use platform name as fallback
                     channel_id = channel_row[0] if channel_row else selected_idea.platform
+                    channel_guidance, max_length = channel_writing_context(channel_id)
 
                     # Create context from business and strategic survey data
                     context_parts = []
@@ -64,13 +78,15 @@ async def process_generate_project_items(request: GenerateItemsRequest) -> Gener
                     context = "\n".join(context_parts)
 
                     # Replace placeholders in the prompt template with idea details
-                    merged_template = prompt_template['template'].format(
-                        Title=selected_idea.title,
-                        Description=selected_idea.description,
-                        Goal=selected_idea.goal,
-                        Platform=selected_idea.platform,
-                        ContentType=selected_idea.content_type
-                    )
+                    merged_template = fill_draft_template(prompt_template['template'], {
+                        "Title": selected_idea.title,
+                        "Description": selected_idea.description,
+                        "Goal": selected_idea.goal,
+                        "Platform": selected_idea.platform,
+                        "ContentType": selected_idea.content_type,
+                        "ChannelGuidance": channel_guidance,
+                        "MaxLength": max_length,
+                    })
 
                     # Form the question with context prefix
                     question = f"{context}\n\n{merged_template}"
@@ -96,7 +112,9 @@ async def process_generate_project_items(request: GenerateItemsRequest) -> Gener
                     
                     # Add the generated content to the idea
                     idea_dict['generated_content'] = rag_result.output if hasattr(rag_result, 'output') else str(rag_result)
-                    idea_dict['prompt_template_used'] = prompt_template['name']
+                    idea_dict['prompt_template_used'] = (
+                        f"{prompt_template['name']} (generic)" if is_fallback else prompt_template['name']
+                    )
                     idea_dict['timestamp'] = rag_result.timestamp if hasattr(rag_result, 'timestamp') else None
                     
                 except Exception as e:
@@ -105,7 +123,10 @@ async def process_generate_project_items(request: GenerateItemsRequest) -> Gener
                     idea_dict['generated_content'] = None
                     idea_dict['generation_error'] = str(e)
             else:
-                error_msg = f"No prompt template found for platform: {selected_idea.platform}"
+                error_msg = (
+                    f"No drafting template for {selected_idea.platform}. Add one in Config "
+                    f"Manager → Prompts with the tag platform:{selected_idea.platform}."
+                )
                 logger.warning(error_msg)
                 idea_dict['generated_content'] = None
                 idea_dict['generation_error'] = error_msg

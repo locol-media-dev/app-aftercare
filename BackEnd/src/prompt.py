@@ -1,3 +1,4 @@
+import re
 import sqlite3
 from sqlite3 import Error
 import json
@@ -57,53 +58,114 @@ def get_prompt_templates(selected):
     conn.close()
     return json.dumps([dict(row) for row in rows])
 
-def get_prompt_template_by_platform(platform_name):
+# Tag conventions for drafting templates (CORE-28). Any other tag - a channel's own name
+# tag, a category such as Social/Owned, or tone:... - marks an editor template instead.
+GENERIC_PLATFORM_TAG = "platform:*"
+PRIMARY_DRAFT_TAG = "draft:primary"
+
+# The placeholders a drafting template is filled with. Anything else in braces is left
+# exactly as written rather than raising, so an editor-style {Content} or literal JSON
+# braces can never fail a whole batch.
+DRAFT_PLACEHOLDERS = ("Title", "Description", "Goal", "Platform", "ContentType",
+                      "ChannelGuidance", "MaxLength")
+
+# A str.format field such as {Title.__class__} or {Title[0]} reaches into the value it
+# is given. The values are plain strings, so the exposure is small, but nothing a
+# template author writes should be able to do it: such templates are refused at save.
+_UNSAFE_FIELD = re.compile(r"\{[^{}]*[.\[][^{}]*\}")
+
+
+def unsafe_template_fields(template: str) -> list:
+    """Return the {…} fields in a template that use attribute or index access.
+
+    Doubled braces ({{ … }}) are literal text to str.format, so they are removed
+    before looking.
     """
-    Get prompt template by platform name from prompt table with tag platform:platform_name
-    
-    Parameters:
-        platform_name (str): The platform name to search for
-        
+    if not template:
+        return []
+    literal_free = template.replace("{{", "").replace("}}", "")
+    return _UNSAFE_FIELD.findall(literal_free)
+
+
+class _LeaveUnknown(dict):
+    """format_map() mapping that writes an unknown {Name} back out unchanged."""
+
+    def __missing__(self, key):
+        return "{" + key + "}"
+
+
+def fill_draft_template(template: str, values: dict) -> str:
+    """Fill a drafting template, leaving unsupplied placeholders as written."""
+    return template.format_map(_LeaveUnknown(values))
+
+
+def resolve_draft_template(platform):
+    """
+    Pick the drafting template for an idea's platform (CORE-28).
+
+    Order:
+      1. a template tagged platform:<channel name> or platform:<channel id>, matched
+         case-insensitively - if several, the one tagged draft:primary, then lowest id;
+      2. otherwise the template tagged platform:* (the generic fallback).
+
+    The channel is looked up by name or id so an idea created before a channel was
+    renamed still finds that channel's templates through its id.
+
     Returns:
-        dict: Prompt template data or None if not found
+        (template_row, is_fallback) - template_row is a dict with id, name, template,
+        or (None, False) when neither a channel template nor the fallback exists.
     """
+    platform = (platform or "").strip()
     conn = get_db_connection()
-    if conn is None:
-        return None
-        
     conn.row_factory = sqlite3.Row
-    
-    # Look for prompt with tag "platform:platform_name"
-    platform_tag = f"platform:{platform_name}"
-    
-    sql = '''
-        SELECT DISTINCT p.id, p.name, p.template,
-               JSON_GROUP_ARRAY(t.tag) AS tag_array
-        FROM prompts p
-        JOIN prompt_tags t ON t.prompt_id = p.id
-        WHERE p.id IN (
-            SELECT DISTINCT p.id
-            FROM prompts p
-            JOIN prompt_tags t ON t.prompt_id = p.id
-            WHERE t.tag = ?
-        )
-        GROUP BY p.id, p.name, p.template
-        LIMIT 1;
-    '''
-    
     try:
         cur = conn.cursor()
-        cur.execute(sql, [platform_tag])
+        candidates = {platform.lower()} if platform else set()
+        if platform:
+            cur.execute(
+                "SELECT id, name FROM channels WHERE lower(name) = lower(?) OR lower(id) = lower(?)",
+                (platform, platform),
+            )
+            for row in cur.fetchall():
+                candidates.add((row["id"] or "").lower())
+                candidates.add((row["name"] or "").lower())
+
+        tags = [f"platform:{c}" for c in candidates if c]
+        if tags:
+            placeholders = ",".join("?" * len(tags))
+            cur.execute(
+                f"""
+                SELECT p.id, p.name, p.template,
+                       MAX(CASE WHEN t2.tag = ? THEN 1 ELSE 0 END) AS is_primary
+                FROM prompts p
+                JOIN prompt_tags t ON t.prompt_id = p.id
+                LEFT JOIN prompt_tags t2 ON t2.prompt_id = p.id
+                WHERE lower(t.tag) IN ({placeholders})
+                GROUP BY p.id, p.name, p.template
+                ORDER BY is_primary DESC, p.id ASC
+                LIMIT 1;
+                """,
+                [PRIMARY_DRAFT_TAG, *tags],
+            )
+            row = cur.fetchone()
+            if row:
+                return {"id": row["id"], "name": row["name"], "template": row["template"]}, False
+
+        cur.execute(
+            """
+            SELECT p.id, p.name, p.template FROM prompts p
+            JOIN prompt_tags t ON t.prompt_id = p.id
+            WHERE t.tag = ?
+            ORDER BY p.id ASC LIMIT 1;
+            """,
+            (GENERIC_PLATFORM_TAG,),
+        )
         row = cur.fetchone()
-        conn.close()
-        
         if row:
-            return dict(row)
-        else:
-            return None
-            
+            return dict(row), True
+        return None, False
     except Error as e:
-        print(f"Error retrieving prompt template for platform {platform_name}: {e}")
-        if conn:
-            conn.close()
-        return None
+        print(f"Error resolving drafting template for platform {platform}: {e}")
+        return None, False
+    finally:
+        conn.close()

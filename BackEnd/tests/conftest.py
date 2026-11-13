@@ -246,3 +246,18 @@ def example_plugin(**overrides):
     }
     entry.update(overrides)
     return entry
+
+
+@pytest.fixture
+def user_db(registered_user):
+    """A freshly registered, fully seeded user, set as the current request's user.
+
+    Seeding reads the real BackEnd/config/default YAML, so tests using this see what a
+    new user would see. The current-user context is cleared on the way out.
+    """
+    import db_manager
+
+    user_id = registered_user()
+    db_manager.set_current_user(user_id)
+    yield user_id
+    db_manager.clear_current_user()

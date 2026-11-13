@@ -41,8 +41,16 @@ def sync_prompts_table(db_path, yaml_dir):
     table_name = quote_identifier("prompts")
     tag_table_name = quote_identifier("prompt_tags")
 
-    # Load new records from all YAML files
-    new_data = load_yaml_files(yaml_dir)
+    # Load new records from all YAML files. A seed template with an unsafe placeholder
+    # (see prompt.unsafe_template_fields) is skipped and logged rather than seeded.
+    from prompt import unsafe_template_fields
+    new_data = []
+    for record in load_yaml_files(yaml_dir):
+        bad = unsafe_template_fields(record.get('template') or '')
+        if bad:
+            print(f"Skipping seed prompt '{record.get('id')}': unsafe placeholders {bad}")
+            continue
+        new_data.append(record)
 
     # Get existing records (id) from the database
     cursor.execute(f"SELECT id FROM {table_name}")

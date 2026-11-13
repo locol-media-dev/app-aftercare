@@ -101,6 +101,23 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
 - `llms/llm.yaml` — available LLM configs (id, name, `APIstyle`, API key, optional URL/model). It ships with a placeholder key. **Prefer setting your real key in the app** (register, then ⚙️ Config Manager → 🤖 LLMs → `Locol AI Default`), where it is encrypted at rest and belongs to one account — this file is tracked by git and seeds every user with the same key. See [docs/deploy-local.md §4.3](../docs/deploy-local.md#43-the-llm-provider-key).
 - `promptTemplates/*.yaml` — prompt templates used for content generation.
 
+### Prompt template tags
+
+A template's tags decide where it is used:
+
+| Tag | Meaning |
+|---|---|
+| `platform:<Channel>` | A **drafting** template for that channel. It matches the channel's name or id, case-insensitively. |
+| `platform:*` | The **generic drafting** template. It's used for an idea whose channel has no template of its own, and the draft is labelled "(generic)". |
+| `draft:primary` | Breaks a tie when several drafting templates match one channel. Without it, the lowest id wins. |
+| any other tag | An **editor** template. It's offered in the Content Editor for every channel that shares a tag with it, whether a channel name, a category such as `Social`, or a `tone:…` tag. |
+
+A drafting template is filled with `{Title}`, `{Description}`, `{Goal}`, `{Platform}`,
+`{ContentType}`, `{ChannelGuidance}` and `{MaxLength}` (`src/prompt.py`). Any other
+`{Name}` is left as written, and `{{`/`}}` are literal braces. Placeholders using `.`
+or `[` (for example `{Title.__class__}`) are refused when a template is saved and
+skipped when seeding.
+
 ## Running locally
 
 One-time setup (from the repo root, if not already done):

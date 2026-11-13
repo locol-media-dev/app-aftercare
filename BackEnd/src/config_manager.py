@@ -206,8 +206,20 @@ def get_all_prompts():
     conn.close()
     return prompts
 
+def _reject_unsafe_template(template):
+    """Refuse a template whose {…} fields use attribute or index access (CORE-28)."""
+    from prompt import unsafe_template_fields
+    bad = unsafe_template_fields(template)
+    if bad:
+        raise HTTPException(
+            status_code=422,
+            detail=(f"Template placeholders can't use '.' or '[': {', '.join(bad)}. "
+                    f"Use a plain name such as {{Title}}."),
+        )
+
 def create_prompt(config: PromptConfig):
     """Create a new prompt configuration"""
+    _reject_unsafe_template(config.template)
     conn = get_db_connection()
     cursor = conn.cursor()
     try:
@@ -233,6 +245,8 @@ def create_prompt(config: PromptConfig):
 
 def update_prompt(prompt_id: str, config: PromptConfigUpdate):
     """Update a prompt configuration"""
+    if config.template is not None:
+        _reject_unsafe_template(config.template)
     conn = get_db_connection()
     cursor = conn.cursor()
     updates = []
