@@ -57,7 +57,7 @@ PROBE_PREFIX = "QA idea box probe"
 ORIGINAL = {
     "title": f"{PROBE_PREFIX} {STAMP}",
     "description": "Created by 03_idea_box.py to exercise the card's controls.",
-    "content_type": "Blog Post",
+    "content_type": "story",
     "platform": "Reddit",
     "goal": "Brand Awareness",
 }
@@ -65,8 +65,9 @@ ORIGINAL = {
 EDITED = {
     "title": f"{PROBE_PREFIX} {STAMP} (edited)",
     "description": "Edited by the same script, to prove Save Changes persists.",
-    "content_type": "Case Study",
-    "platform": "Reddit (edited)",
+    # Platform is a select of channel names now, so "edited" means another channel.
+    "content_type": "lesson learned",
+    "platform": "LinkedIn",
     "goal": "Thought Leadership",
 }
 

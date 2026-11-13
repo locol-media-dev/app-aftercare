@@ -175,7 +175,8 @@ class IdeaEditPanel:
         self.main.select(f"edit_content_type_{self.idea_id}", value)
 
     def set_platform(self, value: str) -> None:
-        self.main.fill(f"edit_platform_{self.idea_id}", value)
+        """Platform is a select of the enabled channel names (CORE-27)."""
+        self.main.select(f"edit_platform_{self.idea_id}", value)
 
     def set_goal(self, value: str) -> None:
         self.main.fill(f"edit_goal_{self.idea_id}", value)

@@ -473,7 +473,7 @@ def show_survey_page():
                         result = save_business_survey_data(st.session_state.survey_data)
                         if result["success"]:
                             st.success("✅ Survey completed and saved! Next: press ✨ Generate Story Ideas below "
-                                       "to turn your background into Reddit story ideas.")
+                                       "to turn your background into story ideas.")
                         else:
                             st.warning("✅ Survey completed but save failed. Please use the Save Page button.")
                     else:
@@ -513,16 +513,26 @@ def show_survey_page():
                         with st.expander(f"📖 {idea.get('title', 'Story Idea')}"):
                             st.write(f"**Angle:** {idea.get('story_angle', '')}")
                             st.write(f"**Why relevant:** {idea.get('why_relevant', '')}")
-                            topics = idea.get('reddit_post_topics', [])
+                            topics = idea.get('post_topics', [])
                             if topics:
-                                st.write("**Reddit post topics:**")
+                                st.write("**Post topics:**")
                                 if isinstance(topics, list):
                                     for topic in topics:
+                                        if not isinstance(topic, dict):
+                                            st.write(f"&nbsp;&nbsp;{topic}")
+                                            continue
                                         title = topic.get('topic_title', '')
                                         relevance = topic.get('relevance_to_story', '')
-                                        subs = topic.get('subreddits', [])
-                                        subs_str = ', '.join(subs) if isinstance(subs, list) else subs
-                                        st.write(f"&nbsp;&nbsp;**{title}** — {relevance} *(subreddits: {subs_str})*")
+                                        channel = topic.get('channel', '')
+                                        communities = topic.get('communities', [])
+                                        communities_str = (', '.join(communities)
+                                                           if isinstance(communities, list) else communities)
+                                        where = " · ".join(part for part in (
+                                            f"channel: {channel}" if channel else "",
+                                            f"communities: {communities_str}" if communities_str else "",
+                                        ) if part)
+                                        suffix = f" *({where})*" if where else ""
+                                        st.write(f"&nbsp;&nbsp;**{title}** — {relevance}{suffix}")
                                 else:
                                     st.write(topics)
                             cols = st.columns(2)

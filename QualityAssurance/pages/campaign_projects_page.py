@@ -27,11 +27,10 @@ from .streamlit_app import StreamlitPage
 #: Question sets that ship with the app, as offered by the create-project dropdown.
 QUESTION_SETS = ("Generated Story", "Default Question Set", "Tell your story")
 
-#: Options of the Content Type dropdown on an idea (CONTENT_TYPE_OPTIONS in projectSurvey.py).
-CONTENT_TYPES = (
-    "Blog Post", "Social Media Post", "Video", "Email", "Newsletter",
-    "White Paper", "Case Study", "Infographic", "Podcast", "Webinar",
-)
+#: An idea's Platform is a select of the account's enabled channels, and Content Type
+#: offers every enabled channel's content types (Web/src/locol-lib/channelsClient.py).
+#: These are the seeded defaults a new account starts with (CORE-29).
+SEEDED_CHANNELS = ("Reddit", "LinkedIn", "Facebook", "X", "Blog", "Newsletter")
 
 #: The backend generates one draft per idea and rejects a longer batch.
 MAX_IDEAS_PER_BATCH = 25
@@ -133,6 +132,14 @@ class CampaignProjectsPage(StreamlitPage):
         """
         self.main.fill(f"{question_key}_{self.project_id}", value)
 
+    def answer_channels(self, question_key: str, channels: list[str]) -> None:
+        """Answer a `channels: true` question (a multiselect of enabled channels),
+        e.g. q8 on "Tell your story". Adds each name; existing picks are kept."""
+        key = f"{question_key}_{self.project_id}"
+        for name in channels:
+            if name not in self.main.multiselect_values(key):
+                self.main.multiselect_add(key, name)
+
     def answer_text(self, question_key: str) -> str:
         return self.main.value(f"{question_key}_{self.project_id}")
 
@@ -224,17 +231,22 @@ class CampaignProjectsPage(StreamlitPage):
         self,
         title: str,
         description: str = "",
-        content_type: str = "Blog Post",
+        content_type: str = "story",
         platform: str = "Reddit",
         goal: str = "",
     ) -> None:
-        """The ➕ Add Campaign Idea Manually form. Title is the only required field."""
+        """The ➕ Add Campaign Idea Manually form. Title is the only required field.
+
+        `platform` must be one of the account's enabled channel names, and
+        `content_type` one of their content types: both are selects now.
+        """
         form = self.main.expand("➕ Add Campaign Idea Manually")
         form.get_by_label("Title", exact=True).fill(title)
         form.get_by_label("Description", exact=True).fill(description)
-        # No key on this selectbox, so it is reached through the form.
-        self.main.select_in(form.locator('[data-testid="stSelectbox"]'), content_type)
-        form.get_by_label("Platform", exact=True).fill(platform)
+        # No keys on these selectboxes, so they are reached through the form, in order.
+        selects = form.locator('[data-testid="stSelectbox"]')
+        self.main.select_in(selects.nth(0), content_type)
+        self.main.select_in(selects.nth(1), platform)
         form.get_by_label("Goal", exact=True).fill(goal)
         form.locator('button:visible:has(p:text-is("➕ Add Idea"))').click()
         self.wait_until_idle()

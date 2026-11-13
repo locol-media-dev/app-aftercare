@@ -19,6 +19,13 @@ from apiClient import (
     get_api_headers,
 )
 from helpLinks import title_with_help
+from channelsClient import (
+    NOT_A_CHANNEL_SUFFIX,
+    content_type_options,
+    enabled_channel_names,
+    platform_options,
+    strip_not_a_channel,
+)
 from htmlSanitize import sanitize_generated_html
 from generate_items_models import MAX_IDEAS_PER_BATCH
 from voices import voice_selectbox
@@ -36,10 +43,6 @@ from surveyRequired import (
     question_label,
 )
 
-CONTENT_TYPE_OPTIONS = [
-    "Blog Post", "Social Media Post", "Video", "Email", "Newsletter",
-    "White Paper", "Case Study", "Infographic", "Podcast", "Webinar"
-]
 
 # Custom CSS
 st.markdown("""
@@ -412,6 +415,24 @@ def create_strategic_survey_page(survey, page_config):
         if field_key not in st.session_state and existing_value:
             st.session_state[field_key] = existing_value
         
+        if question_data.get("channels"):
+            # A `channels: true` question picks from the user's enabled channels
+            # (CORE-27). Older free-text answers can't be reused as a selection.
+            names = enabled_channel_names()
+            current = st.session_state.get(field_key, existing_value)
+            # Keep only names that are still enabled channels; the widget refuses others.
+            st.session_state[field_key] = (
+                [n for n in current if n in names] if isinstance(current, list) else []
+            )
+            survey.multiselect(
+                question_label(question_data),
+                options=names,
+                key=field_key,
+                id=question_key,
+                help=question_data.get("help", ""),
+            )
+            continue
+
         height = question_data.get("height")
         survey.text_area(
             question_label(question_data),
@@ -434,6 +455,14 @@ def get_question_from_config(field_key, questions_config):
                 return question_data.get("question", field_key)
     return field_key
 
+def is_channels_question(field_key, questions_config):
+    """True for a question marked `channels: true` in the question-set YAML."""
+    for category, questions in questions_config.items():
+        if isinstance(questions, dict) and field_key in questions:
+            question_data = questions[field_key]
+            return isinstance(question_data, dict) and bool(question_data.get("channels"))
+    return False
+
 def get_category_from_config(field_key, questions_config):
     """Get category from YAML config using field key"""
     for category, questions in questions_config.items():
@@ -451,15 +480,23 @@ def send_to_brainstorm_llm(strategic_data, business_survey_data=None):
         # Get additional instructions from the question set
         additional_instructions = questions_config.get('additional_instructions', '')
 
+        selected_channels = []
         for field_key, field_data in strategic_data.items():
             if isinstance(field_data, dict) and 'value' in field_data:
                 # Find question text from YAML config
                 question_text = get_question_from_config(field_key, questions_config)
                 category = get_category_from_config(field_key, questions_config)
-                
+                value = field_data['value']
+                if isinstance(value, list):
+                    # A channels multiselect: the names go to BackEnd separately, and
+                    # the question's text value stays a plain string.
+                    if is_channels_question(field_key, questions_config):
+                        selected_channels.extend(str(v) for v in value)
+                    value = ", ".join(str(v) for v in value)
+
                 enriched_strategic_data[field_key] = {
                     "question": question_text,
-                    "value": field_data['value'],
+                    "value": value,
                     "category": category
                 }
             else:
@@ -479,6 +516,7 @@ def send_to_brainstorm_llm(strategic_data, business_survey_data=None):
             "project_id": st.session_state.selected_project,
             "business_survey": business_survey_values,
             "strategic_survey": enriched_strategic_data,
+            "selected_channels": selected_channels,
             "additional_instructions": additional_instructions,
             "timestamp": datetime.now().isoformat(),
             "request_type": "strategic_brainstorm"
@@ -1201,12 +1239,14 @@ def display_brainstorm_ideas_table(brainstorm_data):
             new_description = st.text_area("Description", height=120)
             col1, col2 = st.columns(2)
             with col1:
-                new_content_type = st.selectbox("Content Type", options=CONTENT_TYPE_OPTIONS)
+                new_content_type = st.selectbox("Content Type", options=content_type_options())
             with col2:
-                new_platform = st.text_input("Platform", value="Reddit")
+                new_platform = st.selectbox("Platform", options=platform_options())
             new_goal = st.text_area("Goal", height=80)
             if st.form_submit_button("➕ Add Idea", type="primary"):
-                if new_title.strip():
+                if new_title.strip() and not new_platform:
+                    st.error("Add a channel in Config Manager → Channels first.")
+                elif new_title.strip():
                     add_idea_to_brainstorm_data({
                         'id': str(uuid7()),
                         'title': new_title,
@@ -1488,15 +1528,27 @@ def edit_idea_modal(idea, idea_id, index):
         
         col1, col2 = st.columns(2)
         with col1:
+            current_type = idea.get('content_type', '') or ''
+            type_options = content_type_options(current_type)
             new_content_type = st.selectbox(
                 "Content Type",
-                options=CONTENT_TYPE_OPTIONS,
-                index=CONTENT_TYPE_OPTIONS.index(idea.get('content_type', 'Blog Post')) if idea.get('content_type') in CONTENT_TYPE_OPTIONS else 0,
+                options=type_options,
+                index=type_options.index(current_type) if current_type in type_options else 0,
                 key=f"edit_content_type_{idea_id}"
             )
-        
+
         with col2:
-            new_platform = st.text_input("Platform", value=idea.get('platform', ''), key=f"edit_platform_{idea_id}")
+            current_platform = idea.get('platform', '') or ''
+            options = platform_options(current_platform)
+            current_label = (current_platform if current_platform in options
+                             else current_platform + NOT_A_CHANNEL_SUFFIX)
+            new_platform = st.selectbox(
+                "Platform",
+                options=options,
+                index=options.index(current_label) if current_label in options else 0,
+                key=f"edit_platform_{idea_id}"
+            )
+            new_platform = strip_not_a_channel(new_platform or '')
         
         new_goal = st.text_area("Goal", value=idea.get('goal', ''), height=80, key=f"edit_goal_{idea_id}")
         

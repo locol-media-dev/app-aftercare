@@ -39,8 +39,69 @@ def brainstorm_agent_create(llm_name):
     system_prompt = "Please create output as a json array list named brainstorm_ideas"
     return LLM(llm_name, system_prompt)
 
-def _create_brainstorm_prompt(brainstorm_request: BrainstormRequest) -> str:
+# With more channels than this in one prompt, guidance is given only for the ones
+# the user selected - every channel's full guidance would crowd out the business
+# context. Content types are always listed.
+MAX_CHANNELS_WITH_GUIDANCE = 5
+
+
+def resolve_campaign_channels(selected_names) -> list:
+    """The channels a project's ideas may target (CORE-27).
+
+    The selection comes from the client, so it is only ever used to filter the user's
+    own enabled channels - never trusted as a channel definition. An empty or wholly
+    unknown selection means every enabled channel.
+    """
+    from channels import list_enabled
+    enabled = list_enabled()
+    wanted = {(name or "").strip().lower() for name in (selected_names or []) if name}
+    chosen = [c for c in enabled if c["name"].lower() in wanted or c["id"].lower() in wanted]
+    return chosen or enabled
+
+
+def describe_channels_for_prompt(channels, include_guidance=True) -> str:
+    """One block per channel: name, content types, length limit and guidance."""
+    blocks = []
+    for channel in channels:
+        lines = [f"Channel: {channel['name']}"]
+        if channel.get("description"):
+            lines.append(f"  About: {channel['description']}")
+        if channel.get("content_types"):
+            lines.append(f"  Content types: {', '.join(channel['content_types'])}")
+        if channel.get("max_length"):
+            lines.append(f"  Length limit: {channel['max_length']} characters")
+        if include_guidance and channel.get("guidance"):
+            guidance = "\n".join(f"    {line}" for line in channel["guidance"].strip().splitlines())
+            lines.append(f"  Writing guidance:\n{guidance}")
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
+
+
+def normalise_platform(idea: dict, channels: list) -> dict:
+    """Make an idea's platform exactly one of the campaign's channel names.
+
+    Matching is case-insensitive on name or id. A platform matching none is set to
+    the first channel, and the description says so, rather than dropping the idea.
+    """
+    if not channels:
+        return idea
+    raw = str(idea.get("platform") or "").strip()
+    for channel in channels:
+        if raw.lower() in (channel["name"].lower(), channel["id"].lower()):
+            idea["platform"] = channel["name"]
+            return idea
+    fallback = channels[0]["name"]
+    idea["platform"] = fallback
+    note = f"(Channel was unclear; set to {fallback}.)"
+    description = str(idea.get("description") or "").strip()
+    idea["description"] = f"{description} {note}".strip()
+    return idea
+
+
+def _create_brainstorm_prompt(brainstorm_request: BrainstormRequest, channels=None) -> str:
     """Create a comprehensive prompt from the brainstorm request data"""
+    if channels is None:
+        channels = resolve_campaign_channels(brainstorm_request.selected_channels)
     
     business = brainstorm_request.business_survey
     strategic = brainstorm_request.strategic_survey
@@ -106,21 +167,34 @@ def _create_brainstorm_prompt(brainstorm_request: BrainstormRequest) -> str:
     
     # Create the final prompt
     business_context = "\n".join(prompt_parts)
-    
+    channel_names = ", ".join(c["name"] for c in channels)
+    channel_block = describe_channels_for_prompt(
+        channels, include_guidance=len(channels) <= MAX_CHANNELS_WITH_GUIDANCE
+    )
+    if len(channels) > 1:
+        intro_rule = ("Start each channel's ideas with one that introduces the series on "
+                      "that channel.")
+    else:
+        intro_rule = "Start the project with the first content idea being an introduction of the series."
+
     final_prompt = f"""
 Based on the following business information, generate creative content ideas for brainstorming:
 
 {business_context}
 
+The ideas are for these channels only:
+
+{channel_block}
+
 Please generate a diverse set of content ideas that align with the business goals, target audience, and strategic insights provided. Focus on actionable, specific content concepts that would resonate with the target audience and support the business objectives.
-Start the project with the first content idea being an introduction of the series. If there is a list of ideas provided, generate an item for each idea.
+{intro_rule} If there is a list of ideas provided, generate an item for each idea.
 
 
 Return your response as a JSON array with the key "brainstorm_ideas", where each idea includes:
 - title: A compelling headline or title
 - description: A brief description of the content concept
-- content_type: The type of Reddit post (text post, link post, discussion, AMA, how-to, story, etc.)
-- platform: Reddit
+- content_type: One of the content types listed for the idea's channel
+- platform: Exactly one of these channel names: {channel_names}
 - goal: Which business goal this supports
 """
     
@@ -133,7 +207,8 @@ async def brainstorm_agent_invoke(brainstorm_request: BrainstormRequest):
 
     # Note: Prompts tables are pre-created and loaded during user database initialization in db_manager.py
 
-    prompt = _create_brainstorm_prompt(brainstorm_request)
+    channels = resolve_campaign_channels(brainstorm_request.selected_channels)
+    prompt = _create_brainstorm_prompt(brainstorm_request, channels)
     result = await brainstorm_agent.invoke(prompt)
     llm_data = result
     if llm_data:
@@ -159,6 +234,7 @@ async def brainstorm_agent_invoke(brainstorm_request: BrainstormRequest):
             
             # Save each idea with a unique ID
             for idea in brainstorm_ideas:
+                normalise_platform(idea, channels)
                 idea_id = str(uuid.uuid4())
                 idea['id'] = idea_id
                 save_project_brainstorm_idea(project_id, idea_id, idea)

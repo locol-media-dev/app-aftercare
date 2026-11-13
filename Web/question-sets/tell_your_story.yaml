@@ -32,9 +32,12 @@ business_story:
     help: "Add topics you would specifically like to include."
     llm_prompt: "Generate an item for each idea on this list. Treat each paragraph as one item. The first sentence is a suggested title."
   q8:
-    question: "The available channels are LinkedIn,Reddit, and Facebook. Please specify which channels you would like to use for this project." 
-    help: "The following are the channels to be used for this campaign."
+    question: "Which channels should this project's posts go to?"
+    help: "Pick one or more of your channels. Leave it empty to use all of them. Add or change channels in Config Manager → Channels."
     llm_prompt: "The following are the channels to be used for this campaign. Please only generate content for these channels."
+    # Rendered as a multiselect of the user's enabled channels; the picked names are
+    # sent to the brainstorm as selected_channels (CORE-27).
+    channels: true
 
 additional_instructions: "Use this list of topics and create a seperate item for each topic."
 

@@ -271,8 +271,9 @@ Each idea appears as an expandable **📖 *Story title*** panel:
 
 - **Angle** — how to frame the story as a personal narrative rather than a pitch.
 - **Why relevant** — why your target audience will care about it.
-- **Reddit post topics** — three topics that break the story into a series, each with
-  a note on how it relates to the story and a list of **suggested subreddits**.
+- **Post topics** — three topics that break the story into a series. Each has a note on
+  how it relates to the story, the **channel** it fits best (one of your enabled
+  channels), and **communities** on that channel that might be interested.
 - **Emotion** — whether the story is meant to Inspire, Educate or Entertain.
 - **Source** — whether it came from one of your skills or one of your hobbies.
 
@@ -283,7 +284,7 @@ Each idea appears as an expandable **📖 *Story title*** panel:
    project first (below). Your saved ideas reload automatically the next time you open
    the page, so you do not need to regenerate just to see them.
 
-2. **The "Reddit post topics" are suggestions, not selections.** They exist to show
+2. **The "Post topics" are suggestions, not selections.** They exist to show
    you what a series built on this story could look like — they are read-only, you
    cannot tick or edit them, and they do **not** carry into the project you create.
    The actual list of posts is generated separately in
@@ -331,7 +332,7 @@ when the project is created** — pick deliberately.
 | Question set | What it asks | Use it when |
 |---|---|---|
 | **Generated Story** | One page, **📝 Generated Story**, with two large fields: **Business Survey Summary** and *"What is the skill content that we are addressing in this project"* | The project came from **🚀 Create Project**. Both fields arrive filled in — read them, sharpen them, add anything the survey missed. |
-| **Tell your story** | One page, **📖 Business Story**, eight questions: how you started the business, who your audience is and why, the moment you decided it was worth pursuing, why nobody had solved it well before, the challenges you solve (as a detailed list), what surprised you talking to users, *"Are there specific ideas you would like separate posts to cover?"*, and which channels to use | You already have the narrative in your head and want to write it out directly. The "specific ideas" question is powerful — each idea you list becomes its own post, so write one paragraph per idea with the title as the first sentence. |
+| **Tell your story** | One page, **📖 Business Story**, eight questions: how you started the business, who your audience is and why, the moment you decided it was worth pursuing, why nobody had solved it well before, the challenges you solve (as a detailed list), what surprised you talking to users, *"Are there specific ideas you would like separate posts to cover?"*, and *"Which channels should this project's posts go to?"*, a pick-list of your enabled channels (leave it empty for all of them) | You already have the narrative in your head and want to write it out directly. The "specific ideas" question is powerful — each idea you list becomes its own post, so write one paragraph per idea with the title as the first sentence. |
 | **Default Question Set** | Five pages, nineteen questions: **💝 Emotional Connection & Motivation**, **🎯 Untapped Angles & Positioning**, **👥 Audience Insights & Expansion**, **⏰ Cultural Moments & Timing**, **✨ Unique Differentiators** | You want a full strategic pass on a campaign rather than a single story. |
 
 <a id="project-survey"></a>
@@ -390,8 +391,8 @@ Each idea carries five fields:
 |---|---|
 | **Title** | The post's working headline |
 | **Description** | What the post covers and how it should be approached |
-| **Content Type** | The kind of Reddit post — text post, link post, discussion, AMA, how-to, story… |
-| **Platform** | Reddit |
+| **Content Type** | The kind of post, chosen from your channels' content types (story, discussion, how-to, thread…) |
+| **Platform** | One of your enabled channels. The AI only uses the channels the project picked, and an idea naming anything else is moved to the first of them, with a note in its description |
 | **Goal** | Which of your business goals from the survey this post serves |
 
 ### Working with the ideas
@@ -410,7 +411,9 @@ Every idea is a card with a **View Details** panel and these controls:
   it is the same project-wide selection used by **🚀 Generate Content**, so changing it
   here changes it there too.
 - **➕ Add Campaign Idea Manually** — a form (Title, Description, Content Type,
-  Platform, Goal) for a post the AI missed. It joins the list as an equal.
+  Platform, Goal) for a post the AI missed. It joins the list as an equal. Platform and
+  Content Type are pick-lists built from your channels, so a typo can't create an idea
+  no template matches.
 - **🗑️ Clear Strategic Response** — deletes every idea in this project. Unlike
   **🗑️ Clear Story Ideas** in Stage 2b, this one really removes them.
 

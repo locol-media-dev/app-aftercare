@@ -36,6 +36,14 @@ def _create_story_prompt(request: StoryCreationRequest) -> str:
 
     context = "\n".join(parts)
 
+    # Channel-neutral (CORE-27): the series is planned for whichever channels this
+    # user has enabled, named from their own channel rows.
+    from channels import list_enabled
+    channel_names = [c["name"] for c in list_enabled()]
+    channels_text = ", ".join(channel_names) if channel_names else "the channels the owner uses"
+    channel_rule = (f"Each topic's channel must be exactly one of: {', '.join(channel_names)}."
+                    if channel_names else "")
+
     return f"""
 Based on the following personal background, generate story ideas the business owner could share with their target audience:
 
@@ -45,14 +53,15 @@ Generate a diverse 3-5 set of personal story ideas that blend the owner's profes
 Each story should feel authentic and create a genuine connection with the target audience.
 Mix skill-based stories (lessons learned, mistakes made, client wins, unique approaches) with hobby-based stories (what hobbies taught them about business, crossover insights, unexpected parallels).
 
-Each story will become a series of blog posts published on Reddit.
+Each story will become a series of posts on {channels_text}.
 
 Return as JSON with key "story_ideas", where each item includes:
 - title: compelling story headline
 - story_angle: how to frame it as a personal narrative
 - why_relevant: why the target audience will care
-- reddit_post_topics: a list of 3 specific Reddit post topic ideas that break this story into a series, including the subreddits they would fit best.
-- for each topic (topic_title), describe relevence to story (relevance_to_story), and list subreddits that might be interested (subreddits).
+- post_topics: a list of 3 specific post topic ideas that break this story into a series.
+- for each topic: topic_title, relevance_to_story, channel (where it fits best), and communities (a list of groups, forums or audiences on that channel that might be interested).
+{channel_rule}
 - source: skill or hobby
 - target_emotion: Inspire / Educate / Entertain
 """

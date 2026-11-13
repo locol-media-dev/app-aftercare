@@ -23,7 +23,11 @@ class BrainstormRequest(BaseModel):
     """Simplified request object for the brainstorm LLM endpoint"""
     project_id: str
     business_survey: dict
-    strategic_survey: Dict[str, StrategicSurveyField] 
+    strategic_survey: Dict[str, StrategicSurveyField]
+    # Channel names the user picked for this project (a question marked
+    # `channels: true` in the question set). Only names matching one of the user's
+    # enabled channels are used; empty means "all enabled channels" (CORE-27).
+    selected_channels: List[str] = Field(default_factory=list, max_length=50)
     timestamp: str = Field(default_factory=lambda: datetime.now().isoformat())
     request_type: RequestType = RequestType.CONTENT_BRAINSTORM
     

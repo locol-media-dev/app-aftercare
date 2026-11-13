@@ -79,7 +79,7 @@ PROBE = {
         "Created by 05_content_editor.py to produce a draft to edit. "
         "Two short paragraphs about repairing a bicycle wheel is plenty."
     ),
-    "content_type": "Blog Post",
+    "content_type": "story",
     "platform": "Reddit",
     "goal": "Brand Awareness",
 }
