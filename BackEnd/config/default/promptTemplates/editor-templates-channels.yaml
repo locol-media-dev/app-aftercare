@@ -1,0 +1,85 @@
+id: "linkedin_lesson"
+name: "LinkedIn - Lesson Learned"
+tags: [LinkedIn, tone:professional]
+template: |
+  OBJECTIVE:
+    Turn this into a LinkedIn post built around one lesson.
+  CONTENT:
+    This is the content you should generate: {Content}
+    Write with this in mind: {Additional_Context}
+  TONE:
+    1. First person, specific, no buzzwords.
+    2. Two-line hook, then short paragraphs.
+    3. End with a question about the reader's experience.
+    Additional notes:
+    - Ideal length: {Prefered_Length}
+---
+id: "facebook_group_question"
+name: "Facebook - Group Question"
+tags: [Facebook, tone:question]
+template: |
+  OBJECTIVE:
+    Write a short Facebook group post that asks the group for their experience.
+  CONTENT:
+    This is the content you should generate: {Content}
+    Write with this in mind: {Additional_Context}
+  TONE:
+    1. Friendly and plain. Two or three sentences of your own example first.
+    2. One clear question nobody can answer with yes or no.
+    Additional notes:
+    - Ideal length: {Prefered_Length}
+---
+id: "x_single_post"
+name: "X - Single Post"
+tags: [X, tone:conversational]
+template: |
+  OBJECTIVE:
+    Distil this into one X post under 280 characters.
+  CONTENT:
+    This is the content you should generate: {Content}
+    Write with this in mind: {Additional_Context}
+  RULES:
+    1. One idea, one concrete detail, no hashtags unless essential.
+    2. Return three alternative versions as separate paragraphs.
+---
+id: "blog_how_to"
+name: "Blog - How-to Guide"
+tags: [Blog, tone:expert]
+template: |
+  OBJECTIVE:
+    Write a practical how-to article grounded in the owner's own experience.
+  CONTENT:
+    This is the content you should generate: {Content}
+    Write with this in mind: {Additional_Context}
+  STRUCTURE:
+    - h1 title, a short story-based intro, numbered steps under h2 headings, pitfalls, a short wrap-up.
+    Additional notes:
+    - Ideal length: {Prefered_Length}
+---
+id: "newsletter_update"
+name: "Newsletter - Personal Update"
+tags: [Newsletter, tone:conversational]
+template: |
+  OBJECTIVE:
+    Write a short, personal newsletter update.
+  CONTENT:
+    This is the content you should generate: {Content}
+    Write with this in mind: {Additional_Context}
+  STRUCTURE:
+    - Subject line and preview text, "Hi [first name],", the update, one lesson, sign-off.
+    Additional notes:
+    - Ideal length: {Prefered_Length}
+---
+id: "owned_story_to_lesson"
+name: "Owned - Story to Lesson"
+tags: [Owned, tone:conversational]
+template: |
+  OBJECTIVE:
+    Turn this into a longer piece for the owner's own audience: the story first, then the lesson.
+  CONTENT:
+    This is the content you should generate: {Content}
+    Write with this in mind: {Additional_Context}
+  STRUCTURE:
+    - A specific title, the story in a few paragraphs, "What I learned" with two or three points, a closing invitation to reply or comment.
+    Additional notes:
+    - Ideal length: {Prefered_Length}

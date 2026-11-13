@@ -37,17 +37,22 @@ def _delete_tag(tag):
 
 
 def test_matches_channel_template_case_insensitively(user_db):
-    _add_channel("linkedin", "LinkedIn")
-    _add_prompt("li", ["platform:LinkedIn"])
-    row, fallback = resolve_draft_template("linkedin")
-    assert row["id"] == "li" and fallback is False
+    _add_channel("mastodon", "Mastodon")
+    _add_prompt("md", ["platform:Mastodon"])
+    row, fallback = resolve_draft_template("mastodon")
+    assert row["id"] == "md" and fallback is False
 
 
 def test_matches_by_channel_id_after_a_rename(user_db):
-    _add_channel("linkedin", "LinkedIn Pro")          # renamed; tag still uses the id
-    _add_prompt("li", ["platform:linkedin"])
-    row, fallback = resolve_draft_template("LinkedIn Pro")
-    assert row["id"] == "li" and fallback is False
+    _add_channel("mastodon", "Mastodon Social")       # renamed; tag still uses the id
+    _add_prompt("md", ["platform:mastodon"])
+    row, fallback = resolve_draft_template("Mastodon Social")
+    assert row["id"] == "md" and fallback is False
+
+
+def test_seeded_channel_uses_its_primary_template(user_db):
+    row, fallback = resolve_draft_template("LinkedIn")
+    assert row["id"] == "projectgenlinkedin" and fallback is False
 
 
 def test_primary_wins_then_lowest_id(user_db):

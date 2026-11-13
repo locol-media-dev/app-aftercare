@@ -1,3 +1,70 @@
 id: "reddit"
 name: Reddit
-tags: [Reddit,Social]
+tags: [Reddit, Social]
+description: "Community forums (subreddits). Readers punish self-promotion."
+content_types: [story, discussion, how-to, AMA, question, lessons learned]
+max_length: 40000
+guidance: |
+  Write as a member of the community, not a brand. Lead with the story or the problem.
+  Never include a sales pitch or a link to the business unless the subreddit allows it.
+  End by inviting replies. Keep paragraphs short. A one- or two-line TL;DR at the end is normal.
+---
+id: "linkedin"
+name: LinkedIn
+tags: [LinkedIn, Social]
+description: "Professional network. Personal, lesson-driven posts do best."
+content_types: [story post, lesson learned, behind the scenes, opinion, milestone]
+max_length: 3000
+guidance: |
+  The first two lines show before "see more", so open with a concrete moment or a
+  surprising line, not a greeting. Use short paragraphs and line breaks for readability.
+  Professional but human: first person, specific numbers and names of tools, no
+  buzzwords. One clear takeaway. End with a question that invites experience, not
+  agreement. No more than three hashtags, at the end. No "link in comments" tricks.
+---
+id: "facebook"
+name: Facebook
+tags: [Facebook, Social]
+description: "Groups and a personal or business page. Conversational and local."
+content_types: [group post, story, question, tip, event recap]
+max_length: 5000
+guidance: |
+  Write the way you would talk to neighbours or fellow hobbyists in a group. Warm,
+  plain language, short. Group rules usually forbid promotion: share the experience,
+  not the offer. A photo suggestion in square brackets is fine. Ask one easy question at
+  the end so people can reply from their own experience.
+---
+id: "x"
+name: X
+tags: [X, Social]
+description: "Short public posts and threads."
+content_types: [single post, thread, hot take, quick tip]
+max_length: 280
+guidance: |
+  Each post must stand on its own under 280 characters. For a thread, number the posts
+  (1/, 2/ …), make the first one the hook, and keep one idea per post; 4–8 posts.
+  Plain, punchy sentences. No hashtag stuffing (at most one). Ending with a question or
+  an honest admission works better than a pitch.
+---
+id: "blog"
+name: Blog
+tags: [Blog, Owned]
+description: "Long-form articles on the owner's own site."
+content_types: [story article, how-to guide, case study, lessons learned, opinion]
+max_length: 20000
+guidance: |
+  Long-form, owned content: 800–1500 words unless told otherwise. A specific,
+  searchable title. Open with the story, then the practical lesson. Use h2 subheadings
+  every few paragraphs and lists where steps or comparisons help. It is fine to mention
+  the business once, naturally, near the end.
+---
+id: "newsletter"
+name: Newsletter
+tags: [Newsletter, Owned]
+description: "An email to people who chose to hear from the owner."
+content_types: [story issue, update, lessons learned, roundup]
+max_length: 8000
+guidance: |
+  Personal letter tone, written to one reader. Suggest a subject line under 60
+  characters and a one-line preview. One story, one lesson, one optional ask. Short
+  paragraphs that read well on a phone. Sign off in the owner's own name.

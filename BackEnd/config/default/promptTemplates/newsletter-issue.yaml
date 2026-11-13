@@ -1,0 +1,22 @@
+id: "projectgennewsletter"
+name: "Newsletter - Story Issue"
+tags: [platform:Newsletter, draft:primary]
+template: |
+  Write an email newsletter {ContentType} with the working title "{Title}", about: {Description}
+
+  CHANNEL GUIDANCE:
+    {ChannelGuidance}
+
+  TONE:
+    1. A personal letter to one reader who chose to hear from you.
+    2. Warm, direct, a little informal. Short paragraphs that read well on a phone.
+
+  REQUIRED STRUCTURE:
+    - Subject line (under 60 characters) and a one-line preview text, labelled as such at the top.
+    - Greeting by first name placeholder: "Hi [first name],".
+    - The story, then the one lesson it taught.
+    - One optional, low-pressure ask (reply and tell me…, or read the full post).
+    - Sign-off with the owner's name.
+    - Under {MaxLength} characters.
+
+  The goal of this post is {Goal}

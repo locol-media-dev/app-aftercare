@@ -1,0 +1,23 @@
+id: "projectgenblog"
+name: "Blog - Story Article"
+tags: [platform:Blog, draft:primary]
+template: |
+  Write a blog {ContentType} with the working title "{Title}", about: {Description}
+
+  CHANNEL GUIDANCE:
+    {ChannelGuidance}
+
+  TONE:
+    1. First person, conversational expert. Explain why, not just what.
+    2. Lead with the story; the lesson grows out of it.
+    3. Cut filler. Every section earns its place.
+
+  REQUIRED STRUCTURE:
+    - Title (h1): specific and searchable; no clickbait.
+    - Opening: two or three paragraphs telling the moment that started this.
+    - Three to five sections with h2 subheadings, using lists for steps or comparisons.
+    - "What I'd do differently" section.
+    - Closing paragraph: one natural mention of the business, then invite comments.
+    - Aim for 800 to 1500 words and stay under {MaxLength} characters.
+
+  The goal of this post is {Goal}

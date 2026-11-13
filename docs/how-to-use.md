@@ -502,6 +502,15 @@ with three tabs:
 
   Renaming a channel can strand ideas that still use the old name, and the page warns
   you when that could happen.
+
+  A new account starts with six channels, each with its own drafting template:
+  - **social:** Reddit, LinkedIn, Facebook and X;
+  - **owned:** Blog and Newsletter.
+
+  Their tags drive the Content Editor's template list. A channel tagged `Social`
+  offers the general social templates (First-person Narrative, Open Ended Question)
+  plus its own, and an `Owned` channel offers the long-form ones. Nothing is ever
+  posted for you on any of them.
 - **📝 Prompts** — the prompt templates used when drafting content. A template tagged
   `platform:<channel>` drafts ideas for that channel. Ideas for a channel with no
   template of its own use the generic `platform:*` template, and their draft is marked

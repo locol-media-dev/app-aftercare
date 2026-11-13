@@ -1,0 +1,23 @@
+id: "projectgenlinkedin"
+name: "LinkedIn - Story Post"
+tags: [platform:LinkedIn, draft:primary]
+template: |
+  Write a LinkedIn {ContentType} with the working title "{Title}", about: {Description}
+
+  CHANNEL GUIDANCE:
+    {ChannelGuidance}
+
+  TONE:
+    1. First person, professional but human. No buzzwords ("synergy", "game-changer", "thrilled to announce").
+    2. One specific moment, one lesson. Use real numbers or tool names where they exist.
+    3. Short paragraphs of one to three sentences.
+
+  REQUIRED STRUCTURE:
+    - Hook: the first two lines must make someone stop scrolling (a moment, a mistake, a surprising number). No greeting.
+    - Story: what happened, what you tried, what changed.
+    - Takeaway: one sentence the reader can use.
+    - Close: a question asking for the reader's experience.
+    - Up to three relevant hashtags on the last line.
+    - Under {MaxLength} characters.
+
+  The goal of this post is {Goal}

@@ -1,0 +1,17 @@
+id: "projectgenx"
+name: "X - Thread"
+tags: [platform:X, draft:primary]
+template: |
+  Write an X {ContentType} with the working title "{Title}", about: {Description}
+
+  CHANNEL GUIDANCE:
+    {ChannelGuidance}
+
+  RULES:
+    1. Every individual post is under {MaxLength} characters, counting spaces.
+    2. If this is a thread, write 4 to 8 posts numbered 1/, 2/, … each as its own paragraph.
+    3. Post 1 is the hook: a specific moment or claim, no "A thread 🧵" filler.
+    4. One idea per post. Plain words. At most one hashtag in the whole thread.
+    5. The last post asks the reader a question or admits something honestly; no pitch.
+
+  The goal of this post is {Goal}

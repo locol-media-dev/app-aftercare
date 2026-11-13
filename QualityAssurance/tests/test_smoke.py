@@ -73,6 +73,29 @@ def test_config_manager_lists_its_three_tabs(logged_in: HomePage):
     config_page.open_prompts()
 
 
+#: The channels and template changes every new account is seeded with (CORE-29).
+SEEDED_CHANNELS = ["Blog", "Facebook", "LinkedIn", "Newsletter", "Reddit", "X"]
+NEW_TEMPLATES = {"Generic Post (any channel)", "LinkedIn - Story Post", "X - Thread",
+                 "First-person Narrative", "Open Ended Question", "Owned - Story to Lesson"}
+
+
+def test_config_manager_lists_the_seeded_channels(logged_in: HomePage):
+    config_page = ConfigManagerPage(logged_in.page, logged_in.base_url)
+    logged_in.nav.go_to_config_manager()
+    config_page.wait_until_loaded()
+    config_page.open_channels()
+    assert sorted(config_page.channel_names(), key=str.lower) == SEEDED_CHANNELS
+
+
+def test_config_manager_lists_the_seeded_templates(logged_in: HomePage):
+    config_page = ConfigManagerPage(logged_in.page, logged_in.base_url)
+    logged_in.nav.go_to_config_manager()
+    config_page.wait_until_loaded()
+    config_page.open_prompts()
+    names = set(config_page.prompt_names())
+    assert NEW_TEMPLATES <= names, NEW_TEMPLATES - names
+
+
 def test_find_your_voice_reports_whether_reddit_analysis_is_offered(logged_in: HomePage):
     voices = FindYourVoicePage(logged_in.page, logged_in.base_url)
     logged_in.nav.go_to_find_your_voice()

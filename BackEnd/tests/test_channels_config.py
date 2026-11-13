@@ -44,13 +44,13 @@ def test_seed_yaml_fields_are_loaded(user_db, tmp_path):
 
 def test_crud_round_trip_including_tags(user_db):
     config_manager.create_channel(ChannelConfig(
-        id="li", name="LinkedIn", content_types=["post"], guidance="g", max_length=3000,
-        tags=["LinkedIn", "Social"]))
-    config_manager.update_channel("li", ChannelConfigUpdate(
-        guidance="better", tags=["LinkedIn"], enabled=False))
-    li = find_channel("li")
+        id="md", name="Mastodon", content_types=["post"], guidance="g", max_length=3000,
+        tags=["Mastodon", "Social"]))
+    config_manager.update_channel("md", ChannelConfigUpdate(
+        guidance="better", tags=["Mastodon"], enabled=False))
+    li = find_channel("md")
     assert li["guidance"] == "better"
-    assert li["tags"] == ["LinkedIn"]
+    assert li["tags"] == ["Mastodon"]
     assert li["content_types"] == ["post"]          # untouched by the update
     assert li["enabled"] is False
 

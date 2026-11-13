@@ -1,6 +1,6 @@
 id: "projectgenreddit"
 name: "Reddit- Generic Post"
-tags: [platform:Reddit]
+tags: [platform:Reddit, draft:primary]
 template: |
   Primary Template:
     Write a professional Reddit post with a title of {Title} concerning: {Description}. 

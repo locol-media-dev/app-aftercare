@@ -2,7 +2,7 @@
 
 id: "reddit_deep_dive"
 name: "Deep Dive Reddit Post"
-tags: [Social,tone:conversational]
+tags: [Reddit, tone:expert]
 template: |
   OBJECTIVE: 
     Generate a comprehensive, highly valuable markdown guide that solves a specific, painful problem.

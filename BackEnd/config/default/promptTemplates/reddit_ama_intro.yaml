@@ -2,7 +2,7 @@
 
 id: "reddit_ama"
 name: "Reddit AMA Introduction"
-tags: [Social,tone:conversational]
+tags: [Reddit, tone:conversational]
 template: |
   OBJECTIVE: 
     Write an AMA (Ask Me Anything) introduction post that establishes credibility and sparks curiosity.

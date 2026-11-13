@@ -1,0 +1,21 @@
+id: "projectgenfacebook"
+name: "Facebook - Group Post"
+tags: [platform:Facebook, draft:primary]
+template: |
+  Write a Facebook {ContentType} for a community group, working title "{Title}", about: {Description}
+
+  CHANNEL GUIDANCE:
+    {ChannelGuidance}
+
+  TONE:
+    1. Friendly and plain, like talking to people you see every week.
+    2. Share the experience, never the offer. Group rules usually ban promotion.
+    3. Short: three to six short paragraphs.
+
+  REQUIRED STRUCTURE:
+    - Opening line that names the situation in everyday words.
+    - The story in a few short paragraphs.
+    - [Photo idea: one line in square brackets describing a picture that would fit]
+    - One easy question at the end that anyone in the group could answer.
+
+  The goal of this post is {Goal}

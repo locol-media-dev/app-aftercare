@@ -157,6 +157,19 @@ class ContentEditorPage:
     def selected_llm(self) -> str:
         return self.selection(self.llm_dropdown)
 
+    def select_channel(self, name: str) -> None:
+        """Pick a channel; the prompt list then reloads for that channel's tags."""
+        self.channel_dropdown.locator(".locol-single-entry").first.click()
+        self.channel_dropdown.locator(f'.locol-entry:text-is("{name}")').first.click()
+        expect(self.channel_dropdown.locator(".locol-single-entry").first).to_have_text(name)
+        # The list is rebuilt from /api/get-prompt-templates/<channel>; wait for it.
+        self.page.wait_for_load_state("networkidle")
+
+    def prompt_names(self) -> list[str]:
+        """Names in the prompt template list (#entryContainer), in display order."""
+        entries = self.page.locator("#entryContainer .entry")
+        return [entries.nth(i).inner_text().strip() for i in range(entries.count())]
+
     # ---- content ----------------------------------------------------------
 
     def text(self) -> str:

@@ -1,0 +1,21 @@
+id: "projectgengeneric"
+name: "Generic Post (any channel)"
+tags: [platform:*]
+template: |
+  Write a {ContentType} for {Platform} with the working title "{Title}", about: {Description}
+
+  CHANNEL GUIDANCE:
+    {ChannelGuidance}
+    Keep it under {MaxLength} characters if a limit is given.
+
+  TONE:
+    1. First person. The owner is telling their own story, not marketing.
+    2. Concrete details over general claims. Admit what went wrong as well as what went right.
+    3. No sales pitch, no discount, no "DM me".
+
+  REQUIRED STRUCTURE:
+    - Title or opening line suited to {Platform}.
+    - Body: the story or lesson.
+    - Close: invite the reader to share their own experience.
+
+  The goal of this post is {Goal}

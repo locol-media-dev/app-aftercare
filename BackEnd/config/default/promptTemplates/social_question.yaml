@@ -1,0 +1,20 @@
+id: "social_question"
+name: "Open Ended Question"
+tags: [Social, tone:question]
+template: |
+  OBJECTIVE:
+    Write an open-ended discussion post designed to get people sharing their own experience.
+  CONTENT:
+    This is the content you should generate: {Content}
+    Write with this in mind: {Additional_Context}
+
+  TONE:
+    1. Direct, transparent and brief. The focus is on getting *them* to speak, not you.
+    2. The question can't be answered with yes/no or a quick search. It needs personal anecdotes or opinions.
+    3. Prime the pump: a very brief (2-3 sentence) personal example first.
+    Additional notes:
+    - Ideal length: {Prefered_Length}
+
+  REQUIRED STRUCTURE:
+    - Opening: a clear question that makes the reader think of their own life or work.
+    - Body: why you're asking, your brief example, then an invitation to share.

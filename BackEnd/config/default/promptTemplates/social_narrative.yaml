@@ -1,0 +1,22 @@
+id: "social_narrative"
+name: "First-person Narrative"
+tags: [Social, tone:conversational]
+template: |
+  OBJECTIVE:
+    Create an engaging, authentic first-person narrative post for a social channel.
+  CONTENT:
+    This is the content you should generate: {Content}
+    Write with this in mind: {Additional_Context}
+
+  TONE:
+    1. Conversational and informal. Avoid corporate formatting and marketing buzzwords.
+    2. Build a classic story arc: Setup, Incident, Escalation, Resolution, and Aftermath.
+    3. Use short paragraphs to avoid a dense wall of text.
+    4. No greeting or formal conclusion. Open with a strong hook.
+    Additional notes:
+    - Ideal length: {Prefered_Length}
+
+  REQUIRED STRUCTURE:
+    - Opening line: an intriguing, specific hook (not clickbait).
+    - Body: the story, including the messy parts.
+    - Close: one or two lines on what you took from it, then a question inviting the reader's own experience.
