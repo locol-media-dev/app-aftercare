@@ -397,7 +397,6 @@ things most likely to be broken by an otherwise reasonable edit.
 | The marker LLM name | `Locol AI Default` in [`llm.yaml`](../BackEnd/config/default/llms/llm.yaml) ↔ [`bifrost_manager.py`](../BackEnd/src/bifrost_manager.py) | Provisioning silently finds nothing to repoint. |
 | The model prefix | `LOCOL_BIFROST_DEFAULT_MODEL` ↔ a provider entry configured *inside* Bifrost | Every provisioned user's first model call fails with "no keys found for provider". The Secret alone is not enough — Bifrost does not discover providers from the environment. |
 | The JWT key set | All **four** PEMs in `locol-ai-jwt-keys` | A secret predating the encrypted-token change has only two. The pod starts — nothing validates the contents — and then 500s on every authenticated request. |
-| The feature flag pair | `LOCOL_FIND_YOUR_VOICE_ENABLED` on both Web and BackEnd | The form is offered and then answered with "unavailable". |
 | Supervisord's port vars | `ENV` in the Dockerfile ↔ `%(ENV_...)s` in [`supervisord.conf`](../supervisord.conf) | supervisord refuses to start if one resolves to nothing. Override them; never clear them. |
 | The plugin sync budget | `LOCOL_PLUGINS_SYNC_BUDGET_SECONDS` (5, max 9) + core's own registration work **<** Web's register timeout (10s, `Web/src/main.py`) | Web gives up first and shows a generic failure for a registration that may still complete. |
 | Plugin hold names | `owns_holds` in the operator's `plugins.yaml` ↔ the hold names each plugin returns | Holds a plugin doesn't own are dropped (logged): sign-ups go through unheld. |

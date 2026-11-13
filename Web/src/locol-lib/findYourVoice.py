@@ -2,7 +2,7 @@ import requests
 import streamlit as st
 
 from apiClient import api_post, api_put, api_delete
-from apiClient import LOCOL_API_URL, LLM_REQUEST_TIMEOUT, get_api_headers, FIND_YOUR_VOICE_ENABLED
+from apiClient import LOCOL_API_URL, LLM_REQUEST_TIMEOUT, get_api_headers
 from helpLinks import title_with_help
 from voices import fetch_voices, name_exists
 
@@ -17,33 +17,38 @@ st.write(
     "AI tone."
 )
 
-# ── Section 1: Analyze ───────────────────────────────────────────────────────
+# ── Section 1: Analyse your writing ───────────────────────────────────────────
 
-st.subheader("🔍 Analyze a Reddit account")
+# Mirrors BackEnd find_your_voice.py, so the common mistake is caught without a call.
+MIN_SAMPLE_CHARS = 300
+MAX_SAMPLE_CHARS = 20000
 
-if not FIND_YOUR_VOICE_ENABLED:
-    st.warning(
-        "**Reddit analysis is currently unavailable.** This tool worked by reading "
-        "search results for a Reddit account, and Reddit now blocks the automated "
-        "access it depended on. Write your voice by hand below instead — you know how "
-        "you sound better than a search engine does."
-    )
-
-reddit_username = st.text_input(
-    "Reddit Username",
-    placeholder="e.g. spez",
-    disabled=not FIND_YOUR_VOICE_ENABLED,
+st.subheader("🔍 Analyse your writing")
+st.write(
+    "Paste a few things you've written, on any channel, and the AI describes how you "
+    "write as a voice you can save. The text you paste isn't stored. Only the voice "
+    "you choose to save is."
 )
 
-if st.button("Analyze Voice", type="primary", disabled=not FIND_YOUR_VOICE_ENABLED):
-    if not reddit_username.strip():
-        st.error("Please enter a Reddit username.")
+samples = st.text_area(
+    "Paste some things you've written",
+    key="voice_samples",
+    height=250,
+    help="Two to five posts, emails or articles, separated by a blank line. Your own writing only.",
+)
+
+if st.button("Analyse Voice", type="primary"):
+    length = len(samples.strip())
+    if length < MIN_SAMPLE_CHARS:
+        st.error("Paste a bit more, at least a few paragraphs, so there's enough to go on.")
+    elif length > MAX_SAMPLE_CHARS:
+        st.error("That's more than needed. Paste up to about 20,000 characters.")
     else:
-        with st.spinner(f"Searching for u/{reddit_username.strip()}'s writing style..."):
+        with st.spinner("Analysing your writing style..."):
             try:
                 response = api_post(
                     f"{LOCOL_API_URL}/api/findYourVoice",
-                    json={"reddit_username": reddit_username.strip()},
+                    json={"samples": samples},
                     headers=get_api_headers(),
                     timeout=LLM_REQUEST_TIMEOUT,
                 )
@@ -53,16 +58,15 @@ if st.button("Analyze Voice", type="primary", disabled=not FIND_YOUR_VOICE_ENABL
                         st.error(data["error"])
                     elif data.get("voice_prompt"):
                         st.session_state.voice_prompt = data["voice_prompt"]
-                        st.session_state.analyzed_username = reddit_username.strip()
-                        st.session_state.voice_name_input = f"{reddit_username.strip()}'s voice"
+                        st.session_state.voice_name_input = "My voice"
                     else:
-                        st.error("The AI returned an empty response. Check the backend logs for details.")
+                        st.error("The AI returned an empty response. Please try again.")
                 else:
-                    st.error(f"Error {response.status_code}: {response.text}")
+                    st.error("Couldn't analyse your writing just now. Please try again.")
             except requests.exceptions.Timeout:
                 st.error("The request timed out. The analysis may take a while — please try again.")
-            except Exception as e:
-                st.error(f"An error occurred: {str(e)}")
+            except Exception:
+                st.error("Couldn't analyse your writing just now. Please try again.")
 
 if st.session_state.get("voice_prompt"):
     st.success("Voice analysis complete!")
@@ -95,7 +99,6 @@ if st.session_state.get("voice_prompt"):
                 if resp.status_code == 200 and resp.json().get("success"):
                     st.success(f"Voice '{voice_name.strip()}' saved!")
                     del st.session_state["voice_prompt"]
-                    st.session_state.pop("analyzed_username", None)
                     st.session_state.pop("voice_name_input", None)
                     st.session_state.pop("voices_cache", None)
                     st.rerun()
@@ -118,7 +121,7 @@ st.write(
 )
 
 with st.form("create_voice_form", clear_on_submit=True):
-    new_voice_name = st.text_input("Voice Name", placeholder="e.g. My Reddit voice")
+    new_voice_name = st.text_input("Voice Name", placeholder="e.g. My LinkedIn voice, or Plain and direct")
     new_voice_prompt = st.text_area(
         "Voice Prompt",
         height=250,

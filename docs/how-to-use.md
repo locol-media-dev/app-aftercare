@@ -122,10 +122,23 @@ A **voice** is a description of how someone writes, saved under a name. Pick one
 campaign project and every draft for that project is written in that style instead of a
 generic AI tone.
 
-> **🔍 Analyze a Reddit account is unavailable.** This tool used to derive a voice from
-> Google's index of your Reddit posts. Reddit now blocks the automated access it
-> depended on, so the username field and **Analyze Voice** are disabled. Write your
-> voice by hand instead — you know how you sound better than a search engine does.
+There are two ways to make one: let the AI describe your writing from samples, or
+write the description yourself.
+
+**From your own writing:**
+
+1. Open **🎤 Find your voice** from the sidebar.
+2. Under **🔍 Analyse your writing**, paste two to five things you've written into
+   **Paste some things you've written**: posts, emails or articles, on any channel,
+   separated by a blank line. You need at least a few paragraphs (300 characters), and
+   at most about 20,000.
+3. Press **Analyse Voice**. The AI that's in use for generation reads the samples and
+   returns a **Recommended Voice Prompt**. Read it and change anything that doesn't
+   sound like you.
+4. Give it a **Voice Name** and press **💾 Save Voice**. What you pasted isn't stored,
+   only the voice you save.
+
+**By hand:**
 
 1. Open **🎤 Find your voice** from the sidebar.
 2. Under **✍️ Create a voice**, give it a **Voice Name** and write the **Voice Prompt** —
@@ -528,7 +541,7 @@ with three tabs:
 
 **🎤 Find your voice** is the same tool as [Stage 1](#2-stage-1-optional--find-your-voice),
 reachable at any time — create, edit and delete the voice profiles your projects write in.
-(Its Reddit analyzer is disabled; Reddit blocks the access it needed.)
+You can analyse pasted samples there as well as writing voices by hand.
 
 ---
 

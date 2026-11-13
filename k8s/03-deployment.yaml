@@ -203,16 +203,6 @@ spec:
               optional: true
         - name: DEBUG
           value: "false"
-        # Only used by the Reddit writing-style analyzer, which is off by default
-        # (Reddit blocks the access it relies on - see BackEnd/src/find_your_voice.py).
-        # Optional so the pod still starts without a Serper account; set
-        # LOCOL_FIND_YOUR_VOICE_ENABLED on both deployments to turn it back on.
-        - name: SERPER_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: locol-ai-secrets
-              key: SERPER_API_KEY
-              optional: true
         # Only needed if you put Bifrost's governance API behind auth; optional so
         # the pod still starts when the key isn't in the secret.
         - name: LOCOL_BIFROST_ADMIN_TOKEN

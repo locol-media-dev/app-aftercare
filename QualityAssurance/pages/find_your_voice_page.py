@@ -1,9 +1,8 @@
 """Stage 1 - Find Your Voice: create, edit, copy and delete writing-style profiles.
 
-The Reddit analyser at the top of the page is disabled unless
-`LOCOL_FIND_YOUR_VOICE_ENABLED` is set on both Web and BackEnd; shipped
-configuration leaves it off, so `analyse_enabled()` reports what the run under
-test actually offers rather than assuming.
+The top section analyses pasted samples of the user's own writing (CORE-31). Its
+length check runs in the page before any request, so `too_short_error()` can be
+exercised without an LLM; `analyse()` with enough text makes a real AI call.
 
 Saved voices are rendered as bordered containers rather than keyed widgets, so a
 voice row is found by its name and its buttons are scoped to that row.
@@ -24,18 +23,30 @@ class FindYourVoicePage(StreamlitPage):
         super().__init__(page, base_url)
         self.nav = Sidebar(page)
 
-    # ---- 🔍 Analyze a Reddit account --------------------------------------
+    # ---- 🔍 Analyse your writing -------------------------------------------
 
-    def analyse_enabled(self) -> bool:
-        return self.main.input_by_label("Reddit Username").is_enabled()
+    SAMPLES_KEY = "voice_samples"
 
-    def unavailable_warning(self) -> Locator:
-        return self.main.warning("Reddit analysis is currently unavailable")
+    def samples_box(self) -> Locator:
+        return self.main.input(self.SAMPLES_KEY)
 
-    def analyse(self, reddit_username: str) -> None:
-        self.main.input_by_label("Reddit Username").fill(reddit_username)
-        self.main.button("Analyze Voice").click()
+    def analyse_button(self) -> Locator:
+        return self.main.button("Analyse Voice")
+
+    def submit_samples(self, text: str) -> None:
+        """Paste samples and press Analyse Voice, without waiting on an AI call."""
+        self.main.fill_and_commit(self.SAMPLES_KEY, text)
+        self.analyse_button().click()
+        self.wait_until_idle()
+
+    def analyse(self, text: str) -> None:
+        """Paste samples and wait for the AI's recommended voice (a real LLM call)."""
+        self.main.fill_and_commit(self.SAMPLES_KEY, text)
+        self.analyse_button().click()
         self.wait_for_llm()
+
+    def too_short_error(self) -> Locator:
+        return self.main.error("Paste a bit more")
 
     # ---- ✍️ Create a voice -------------------------------------------------
 

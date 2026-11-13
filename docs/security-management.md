@@ -356,7 +356,7 @@ mounted as **read-only volumes** and the app is told only where to look
 |---|---|---|
 | `locol-ai-jwt-keys` | `private_key.pem`, `public_key.pem`, `enc_private_key.pem`, `enc_public_key.pem` | `/keys`, read-only |
 | `locol-ai-db-key` | `db_encryption.key` | `/db-key`, read-only |
-| `locol-ai-secrets` | `SERPER_API_KEY`, `LOCOL_BIFROST_ADMIN_TOKEN` — both optional | env |
+| `locol-ai-secrets` | `LOCOL_BIFROST_ADMIN_TOKEN` — optional | env |
 | `bifrost-secrets` | The real provider API keys | Bifrost pod only |
 
 That last row is the point of the Bifrost design: the credential that can actually spend

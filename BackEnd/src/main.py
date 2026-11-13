@@ -379,7 +379,7 @@ async def _get_story_ideas(user_id: str = Depends(ensure_user_context)):
 @app.post("/api/findYourVoice")
 @limiter.limit(LLM_RATE_LIMIT, key_func=_user_rate_limit_key)
 async def _find_your_voice(request: Request, body: FindYourVoiceRequest, user_id: str = Depends(ensure_user_context)):
-    """Analyze a Reddit user's writing style and recommend a voice prompt"""
+    """Analyse pasted writing samples and recommend a voice prompt (CORE-31)."""
     response = await find_your_voice_invoke(body)
     return response
 

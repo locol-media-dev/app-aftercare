@@ -124,12 +124,21 @@ def test_config_manager_lists_the_seeded_templates(logged_in: HomePage):
     assert NEW_TEMPLATES <= names, NEW_TEMPLATES - names
 
 
-def test_find_your_voice_reports_whether_reddit_analysis_is_offered(logged_in: HomePage):
+def test_find_your_voice_offers_the_writing_samples_box(logged_in: HomePage):
     voices = FindYourVoicePage(logged_in.page, logged_in.base_url)
     logged_in.nav.go_to_find_your_voice()
     voices.wait_until_loaded()
 
-    if voices.analyse_enabled():
-        assert voices.unavailable_warning().count() == 0
-    else:
-        assert voices.unavailable_warning().count() == 1
+    assert voices.samples_box().is_visible()
+    assert voices.samples_box().is_enabled()
+    assert voices.analyse_button().is_enabled()
+
+
+def test_find_your_voice_asks_for_more_than_a_line(logged_in: HomePage):
+    """Too-short samples are refused in the page, before any AI call."""
+    voices = FindYourVoicePage(logged_in.page, logged_in.base_url)
+    logged_in.nav.go_to_find_your_voice()
+    voices.wait_until_loaded()
+
+    voices.submit_samples("Just one short line of my writing, nowhere near enough.")
+    assert voices.too_short_error().count() == 1

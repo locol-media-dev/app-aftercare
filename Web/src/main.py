@@ -653,7 +653,7 @@ HOME_STAGES = [
         "title": "Find Your Voice",
         "pill": "Optional",
         "pill_accent": False,
-        "description": "Describe how you write and save it as a reusable voice profile, then pick it on a project so drafts sound like you. (Reddit analysis is unavailable — Reddit blocks it.)",
+        "description": "Paste some of your own writing, or describe how you write, and save it as a reusable voice profile. Pick it on a project so drafts sound like you.",
         "cta": "🎤 Manage Voices",
         "target": "locol-lib/findYourVoice.py",
         "locked_note": None,

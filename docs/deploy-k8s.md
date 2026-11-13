@@ -200,8 +200,9 @@ kubectl create secret generic locol-ai-db-key --namespace locol-ai \
   --from-file=db_encryption.key=./keys/db_encryption.key \
   --dry-run=client -o yaml | kubectl apply -f -
 
+# Only if you put Bifrost's governance API behind auth (see the Bifrost section):
 kubectl create secret generic locol-ai-secrets --namespace locol-ai \
-  --from-literal=SERPER_API_KEY=<your-serper-api-key> \
+  --from-literal=LOCOL_BIFROST_ADMIN_TOKEN=<your-bifrost-admin-token> \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
@@ -224,14 +225,11 @@ kubectl create secret generic locol-ai-secrets --namespace locol-ai \
 > `private_key.pem` / `public_key.pem` if you want the upgrade to be seamless —
 > `generate-jwt-keys.sh` refuses to overwrite them without `--force`.
 
-`SERPER_API_KEY` (a [Serper](https://serper.dev/) Google-search key) is **optional**.
-It only fed the Reddit writing-style analyzer on the Find Your Voice page, which is
-disabled because Reddit blocks the automated access it relied on — voices are written
-by hand instead. The BackEnd deployment reads the key as an optional secret entry, so
-you can create `locol-ai-secrets` without it (or omit the secret entirely if you are
-not setting `LOCOL_BIFROST_ADMIN_TOKEN` either). To run the analyzer anyway, supply the
-key and set `LOCOL_FIND_YOUR_VOICE_ENABLED=true` on **both** the BackEnd and Web
-deployments.
+`locol-ai-secrets` is **optional**. Its only entry is `LOCOL_BIFROST_ADMIN_TOKEN`,
+which the BackEnd deployment reads as an optional secret entry, so omit the secret
+entirely if you aren't setting it. An older secret that still holds `SERPER_API_KEY`
+is harmless: nothing reads that key any more, because Find Your Voice now works from
+pasted writing samples.
 
 > **Secure your secrets at rest.** By default, native Kubernetes Secrets are only
 > Base64-encoded, **not encrypted** — anyone who can read them from the API or

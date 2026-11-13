@@ -9,7 +9,7 @@ See the [root README](../README.md) for how this fits into the overall project.
 `src/main.py` sets up navigation with four sections once a user is authenticated:
 
 1. **Home** — unauthenticated visitors see login/register forms (`POST /api/login-user`, `/api/register-user` on BackEnd); on successful login, `Web` mints its own session token locally — signing it with an RSA private key, then encrypting it to BackEnd's EC public key (see [Configuration](#configuration) and [docs/jwt.md](../docs/jwt.md)) — and shows a guided overview of the stages below.
-2. **Find Your Voice** *(optional)* — write and save reusable "voice" profiles (writing-style prompts) that steer content generation; a project's chosen voice is layered onto the system prompt of every draft it generates. The Reddit-analysis half of the page is disabled — Reddit blocks the automated access it relied on — and returns behind `LOCOL_FIND_YOUR_VOICE_ENABLED`.
+2. **Find Your Voice** *(optional)* — write and save reusable "voice" profiles (writing-style prompts) that steer content generation; a project's chosen voice is layered onto the system prompt of every draft it generates. A voice can be written by hand, or recommended by the AI from a few pasted samples of your own writing.
 3. **Business Survey** — describe the business/expertise; the survey feeds an LLM that returns initial content/story ideas.
 4. **Campaign Projects** — turn a story idea into a project: complete a strategic survey to sharpen the angle, then brainstorm specific content ideas per channel.
 5. **Content Editor handoff** — once an idea has generated content, a link opens the [FrontEnd](../FrontEnd)-built Content Editor (served by BackEnd at `LOCOL_WWW_URL/www/index.html`) with the project/item/JWT passed via URL parameters.
@@ -44,7 +44,6 @@ In any of these question sets, a question is mandatory when it carries `required
 | `LOCOL_WEB_PORT` | `8501` | Port this app listens on in the container image. Running Streamlit by hand takes `--server.port` instead; `run-web-debug.ps1` reads this as the default for its `-WebPort`. |
 | `LOCOL_JWT_KEYS_LOCATION` | `../keys` | Directory containing `private_key.pem`, used to sign session tokens at login, and `enc_public_key.pem`, used to encrypt them to `BackEnd/`. |
 | `LOCOL_LLM_REQUEST_TIMEOUT` | `180` | Seconds to wait on an LLM-backed request (brainstorming, content generation, voice analysis). Plain CRUD calls keep their own short timeouts. |
-| `LOCOL_FIND_YOUR_VOICE_ENABLED` | *(unset — analyzer off)* | Whether the Reddit writing-style analyzer is offered on the Find Your Voice page. Off because Reddit blocks the access it relies on; `BackEnd` reads the same variable and refuses the request independently, so set it on both services or neither. |
 
 ## Running locally
 

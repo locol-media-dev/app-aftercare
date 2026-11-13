@@ -268,18 +268,6 @@ model: "google-gla:gemini-2.0-flash"
 > virtual key are exempt; a hand-entered key is not. Nothing in normal use
 > triggers this — re-enter the key in Config Manager if it ever happens.
 
-`SERPER_API_KEY` is **not needed**. It only fed the Reddit writing-style analyzer on the
-Find Your Voice page, which is disabled because Reddit blocks the automated access it
-relied on — saved voices are written by hand instead. If you want to try the analyzer
-anyway, set both variables on both services before starting them:
-
-```bash
-export LOCOL_FIND_YOUR_VOICE_ENABLED=true      # macOS/Linux
-export SERPER_API_KEY=<your-serper-key>
-$env:LOCOL_FIND_YOUR_VOICE_ENABLED = "true"    # Windows PowerShell
-$env:SERPER_API_KEY = "<your-serper-key>"
-```
-
 ## 5. Run
 
 The installer does not start anything — launch the services yourself.
@@ -369,8 +357,6 @@ set any of them:
 | `LOCOL_JWT_KEYS_LOCATION` | `../keys` | JWT keypair dir (resolves to repo-root `keys/`). |
 | `LOCOL_DB_ENCRYPTION_KEY_LOCATION` | `../keys` | DB encryption key dir (repo-root `keys/`). |
 | `LOCOL_LLM_REQUEST_TIMEOUT` | `180` | Seconds the Web app waits on an LLM-backed request. |
-| `LOCOL_FIND_YOUR_VOICE_ENABLED` | *(unset — off)* | Re-enables the Reddit writing-style analyzer, which is off because Reddit blocks it. Set on both BackEnd and Web, or neither. |
-| `SERPER_API_KEY` | *(unset)* | Only used by that analyzer, and only when it is enabled. |
 | `LOCOL_BIFROST_ENABLED` | *(unset — off)* | Routing through the Bifrost LLM gateway, which local runs don't use. Left off, every LLM call goes straight to the provider using the key seeded from `BackEnd/config/default/llms/llm.yaml`. It's on in K8s. |
 | `DEBUG` | *(unset)* | Set `true` for verbose LLM/request logging. |
 | `LOCOL_PASSWORD_MIN_LENGTH` | `6` | Shortest password allowed at registration (characters). Read by BackEnd and Web; set on both if you run them separately. |
@@ -387,9 +373,6 @@ See [BackEnd/README.md](../BackEnd/README.md#configuration) for the full referen
   `LOCOL_BACKEND_PORT` also shifts the Web app's default `LOCOL_API_URL`, so the two
   stay pointed at each other. (`run-web-debug.ps1` refuses to start on an occupied
   BackEnd port rather than silently talking to the stale process.)
-- **`SERPER_API_KEY environment variable is not set`:** only reachable if you re-enabled
-  the Reddit analyzer with `LOCOL_FIND_YOUR_VOICE_ENABLED`. Export the key (§4.3) and
-  restart the BackEnd, or leave the analyzer off and write voices by hand.
 - **`FileNotFoundError` for `private_key.pem` / `enc_public_key.pem` /
   `db_encryption.key`, or a 500 `Server authentication key is not configured` from
   the BackEnd:** the one-time

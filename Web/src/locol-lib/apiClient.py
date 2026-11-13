@@ -28,14 +28,6 @@ def _describe_timeout(seconds):
 
 LLM_TIMEOUT_DESCRIPTION = _describe_timeout(LLM_REQUEST_TIMEOUT)
 
-# Whether the Reddit writing-style analyser on the Find Your Voice page is offered.
-# Off by default: Reddit blocks the automated access it depends on (see
-# BackEnd/src/find_your_voice.py). BackEnd reads the same variable and refuses the
-# request on its own, so the two must be set to the same value or the form is offered
-# and then answered with "unavailable".
-FIND_YOUR_VOICE_ENABLED = os.environ.get('LOCOL_FIND_YOUR_VOICE_ENABLED', '').lower() in ('true', '1', 'yes')
-
-
 def _password_limits():
     """The password lengths BackEnd enforces, for the registration form's hint.
 
