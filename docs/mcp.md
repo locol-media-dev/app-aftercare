@@ -126,6 +126,16 @@ The web app now creates projects the same way (`POST /api/projects`), instead of
 resending the whole project list. Before, two tabs, or the web app and an assistant,
 could each delete the other's new project.
 
+### Post ideas
+
+| Tool | Access | What it does |
+|---|---|---|
+| `generate_post_ideas` | Generate (one AI call) | A series of post ideas for the project's channels, from the saved surveys. Idea 1 introduces the series. **It replaces** the project's ideas (and their stars). Drafts stay in history. It refuses without `confirm_replace: true` when ideas exist |
+| `add_post_idea` | Edit | One more idea, on one of your enabled channels, last or at a position. Position 1 needs `replace_introduction: true` |
+| `update_post_idea` | Edit | Changes some fields; the draft, history and star stay attached |
+| `delete_post_idea` | Edit | Shows what it would delete; deletes only with `confirm: true`. Draft history is kept |
+| `set_post_idea_star` | Edit | Stars or unstars an idea: the same ⭐ as the web app's idea cards and **⭐ Working on** |
+
 ### Voices
 
 | Tool | Access | What it does |

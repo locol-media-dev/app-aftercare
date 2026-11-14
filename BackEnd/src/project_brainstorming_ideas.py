@@ -271,3 +271,51 @@ async def save_project_brainstorming_ideas_endpoint(request: SaveBrainstormIdeas
             message="Failed to save brainstorm ideas",
             error=str(e)
         )
+
+def get_raw_ideas(project_id: str) -> List[dict]:
+    """The project's ideas as stored, in display order - no generated_content or starred
+    overlay. For callers that edit and resave the list (the MCP idea tools, CORE-39), so
+    read-time overlays are never written back into idea_data."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS project_brainstorm_ideas (
+                project_id TEXT NOT NULL,
+                id TEXT NOT NULL,
+                idea_data TEXT NOT NULL,
+                create_datetime TEXT NOT NULL,
+                PRIMARY KEY (project_id, id)
+            )
+        """)
+        cursor.execute("""
+            SELECT id, idea_data FROM project_brainstorm_ideas
+            WHERE project_id = ? ORDER BY create_datetime ASC, rowid ASC
+        """, (project_id,))
+        ideas = []
+        for idea_id, raw in cursor.fetchall():
+            try:
+                idea = json.loads(raw) if raw else {}
+            except json.JSONDecodeError:
+                idea = {}
+            idea["id"] = idea_id
+            ideas.append(idea)
+        return ideas
+    finally:
+        conn.close()
+
+
+def delete_project_brainstorm_idea(project_id: str, idea_id: str) -> bool:
+    """Delete one idea and its star. Draft history rows are kept, as the UI keeps them."""
+    conn = get_db_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM project_brainstorm_ideas WHERE project_id = ? AND id = ?",
+                       (project_id, idea_id))
+        deleted = cursor.rowcount > 0
+        from item_stars import delete_star
+        delete_star(cursor, project_id, idea_id)
+        conn.commit()
+        return deleted
+    finally:
+        conn.close()

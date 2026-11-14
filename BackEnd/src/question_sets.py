@@ -61,6 +61,9 @@ class Question:
     required: bool
     options: List[str] = field(default_factory=list)
     conditional_on: Optional[dict] = None
+    # What the brainstorm sends the LLM in place of the question text, when set.
+    llm_prompt: str = ""
+    page_key: str = ""
 
     def as_dict(self, answer=None) -> dict:
         out = {"question_id": self.id, "question": self.question, "help": self.help,
@@ -96,7 +99,7 @@ class QuestionSet:
         return None
 
 
-def _question(qid: str, raw: dict) -> Question:
+def _question(qid: str, raw: dict, page_key: str = "") -> Question:
     if raw.get("channels"):
         qtype = "channels"
     else:
@@ -104,7 +107,8 @@ def _question(qid: str, raw: dict) -> Question:
     options = [str(o) for o in (raw.get("options") or [])]
     return Question(id=qid, question=str(raw.get("question", qid)), help=str(raw.get("help", "")),
                     type=qtype, required=bool(raw.get("required")), options=options,
-                    conditional_on=raw.get("conditional_on") if isinstance(raw.get("conditional_on"), dict) else None)
+                    conditional_on=raw.get("conditional_on") if isinstance(raw.get("conditional_on"), dict) else None,
+                    llm_prompt=str(raw.get("llm_prompt", "")), page_key=page_key)
 
 
 def _build(filename: str, data: dict) -> QuestionSet:
@@ -118,7 +122,7 @@ def _build(filename: str, data: dict) -> QuestionSet:
     for key, section in data.items():
         if key in RESERVED_KEYS or not isinstance(section, dict):
             continue
-        questions = [_question(str(qid), raw) for qid, raw in section.items() if isinstance(raw, dict)]
+        questions = [_question(str(qid), raw, key) for qid, raw in section.items() if isinstance(raw, dict)]
         if not questions:
             continue
         config = page_configs.get(key) if isinstance(page_configs.get(key), dict) else {}

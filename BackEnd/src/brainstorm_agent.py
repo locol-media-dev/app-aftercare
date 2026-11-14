@@ -1,5 +1,5 @@
 from llm import LLM
-from brainstorm_models import BrainstormRequest
+from brainstorm_models import BrainstormRequest, StrategicSurveyField
 import uuid
 from project_brainstorming_ideas import save_project_brainstorm_idea
 from db_manager import get_db_connection
@@ -241,3 +241,48 @@ async def brainstorm_agent_invoke(brainstorm_request: BrainstormRequest):
                 save_project_brainstorm_idea(project_id, idea_id, idea)
         
         return llm_data
+
+def load_brainstorm_inputs(project_id: str) -> BrainstormRequest:
+    """The BrainstormRequest Web would send for a project, built from what's stored.
+
+    For the MCP tools (CORE-39, CORE-40), which take ids rather than survey JSON. It
+    mirrors Web's send_to_brainstorm_llm (projectSurvey.py): business survey values as
+    saved; each project survey answer with the question's llm_prompt (else its text) and
+    its page as category; list answers joined with ", "; and a channels question's
+    names passed separately as selected_channels.
+    """
+    import question_sets
+    from business_survey import get_business_survey_data
+    from business_models import extract_survey_values
+    from persist_data import get_project_data
+
+    business = get_business_survey_data()
+    business_values = extract_survey_values(business.survey_data or {}) if business.success else {}
+
+    data = get_project_data(project_id) or {}
+    try:
+        qset = question_sets.load_set(data.get("question_set") or "Default Question Set")
+    except Exception:
+        qset = None
+    suffix = f"_{project_id}"
+    strategic, selected_channels = {}, []
+    for key, raw in extract_survey_values(data.get("survey_data") or {}).items():
+        qid = key[: -len(suffix)] if key.endswith(suffix) else key
+        question = qset.question(qid) if qset else None
+        value = raw
+        if isinstance(raw, list):
+            if question is not None and question.type == "channels":
+                selected_channels.extend(str(v) for v in raw)
+            value = ", ".join(str(v) for v in raw)
+        strategic[qid] = StrategicSurveyField(
+            question=(question.llm_prompt or question.question) if question else qid,
+            value=None if value is None else str(value),
+            category=question.page_key if question else None,
+        )
+    return BrainstormRequest(
+        project_id=project_id,
+        business_survey=business_values,
+        strategic_survey=strategic,
+        selected_channels=selected_channels,
+        request_type="strategic_brainstorm",
+    )
