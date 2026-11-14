@@ -14,8 +14,8 @@ for path in (current_dir, locol_lib_dir):
 # Logo path
 LOGO_PATH = os.path.join(current_dir, "locol-logo.png")
 
-from apiClient import api_get
-from apiClient import LOCOL_API_URL, LOCOL_WWW_URL, MCP_ENABLED, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, get_api_headers
+from apiClient import api_get, api_post
+from apiClient import LOCOL_API_URL, LOCOL_WWW_URL, MCP_ENABLED, MCP_OAUTH_ENABLED, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, get_api_headers
 from plainText import escape_markdown, bullet_list
 from helpLinks import help_button, title_with_help
 from pluginActions import action_buttons
@@ -358,11 +358,106 @@ def consume_redeem_link():
         st.session_state.pop("_redeem_result", None)
 
 
+ASSISTANT_SCOPE_WORDS = {
+    "read": "see your surveys, campaigns, ideas, drafts and voices",
+    "write": "save survey answers, ideas, drafts and voices",
+    "generate": "generate story ideas, post ideas, drafts and voice analysis (uses your AI credit)",
+}
+
+
+def consume_authorize_link():
+    """Pick up /?authorize=<request_id>: an AI assistant asking to connect (CORE-43).
+
+    Like a redeem link, it is taken out of the address bar at once and kept in session
+    state, and nothing happens until the person, logged in, presses Allow or Deny.
+    """
+    if not MCP_OAUTH_ENABLED:
+        return
+    request_id = st.query_params.get("authorize")
+    if request_id is None:
+        return
+    del st.query_params["authorize"]
+    if request_id:
+        st.session_state["_authorize_request"] = request_id
+        st.session_state.pop("_authorize_redirect", None)
+
+
+def render_assistant_consent():
+    """The consent screen for a pending assistant sign-in. True if it took the page.
+
+    Shows who is asking and where it will return, so a request the person didn't start
+    can be recognised and refused. Allow and Deny are server-side calls to BackEnd with
+    this session's token; the browser is then sent back by a link, not automatically.
+    """
+    redirect = st.session_state.get("_authorize_redirect")
+    if redirect:
+        st.success(redirect["message"])
+        st.link_button(f"Return to {redirect['client']}", redirect["url"], type="primary")
+        if st.button("Done", key="authorize_done"):
+            st.session_state.pop("_authorize_redirect", None)
+            st.rerun()
+        return True
+
+    request_id = st.session_state.get("_authorize_request")
+    if not request_id:
+        return False
+    try:
+        response = api_get(f"{LOCOL_API_URL}/api/oauth/requests/{request_id}",
+                           headers=get_api_headers(), timeout=10)
+    except requests.exceptions.RequestException:
+        st.error("Couldn't load the sign-in request. Reload the page to try again.")
+        return True
+    if response.status_code != 200:
+        st.session_state.pop("_authorize_request", None)
+        st.warning("This sign-in request has expired or was already used. Start again from your assistant.")
+        return False
+
+    info = response.json()
+    client = info.get("client_name") or "An assistant"
+    st.title("🔌 Connect an AI assistant")
+    st.markdown(f"**{escape_markdown(client)}** wants to use your Locol Content AI account.")
+    st.caption(f"It will return to: {escape_markdown(info.get('redirect_host') or '')}")
+    st.markdown("It will be able to:\n\n" + bullet_list(
+        [ASSISTANT_SCOPE_WORDS[s] for s in info.get("scopes", []) if s in ASSISTANT_SCOPE_WORDS]))
+    st.warning("Only allow this if you just started connecting an assistant. Nothing is ever posted for you.")
+    allow_col, deny_col = st.columns(2)
+    decision = None
+    with allow_col:
+        if st.button("Allow", key="authorize_allow", type="primary", use_container_width=True):
+            decision = True
+    with deny_col:
+        if st.button("Deny", key="authorize_deny", use_container_width=True):
+            decision = False
+    if decision is not None:
+        try:
+            result = api_post(f"{LOCOL_API_URL}/api/oauth/approve",
+                              json={"request_id": request_id, "allow": decision},
+                              headers=get_api_headers(), timeout=10)
+        except requests.exceptions.RequestException:
+            st.error("Couldn't reach the server. Try again.")
+            return True
+        st.session_state.pop("_authorize_request", None)
+        if result.status_code == 200:
+            st.session_state["_authorize_redirect"] = {
+                "url": result.json()["redirect_url"],
+                "client": client,
+                "message": (f"{client} is connected. You can revoke it any time on Connect an AI assistant."
+                            if decision else f"You refused {client}. Nothing was shared."),
+            }
+        else:
+            st.warning("This sign-in request has expired or was already used. Start again from your assistant.")
+        st.rerun()
+    return True
+
+
 def show_auth_notices():
     """One-off messages above the login form: a redeemed link, or a forced sign-out."""
     notice = st.session_state.pop(NOTICE_KEY, None)
     if notice:
         st.warning(notice)
+
+    if st.session_state.get("_authorize_request"):
+        st.info("An AI assistant is asking to connect to your Locol account. Log in to review the request.")
 
     if st.session_state.get("_redeem_token"):
         st.info("You opened a link from an email.")
@@ -394,6 +489,10 @@ def home_page():
     """Home page with overview"""
     init_auth_session()
     consume_redeem_link()
+    consume_authorize_link()
+    # A pending assistant sign-in takes the page once the person is logged in (CORE-43).
+    if st.session_state.get("authenticated") and render_assistant_consent():
+        return
 
     col_logo, col_title, col_badge = st.columns([0.5, 3, 2])
     with col_logo:

@@ -177,6 +177,20 @@ spec:
               name: locol-ai-config
               key: LOCOL_MCP_MAX_TOKENS_PER_USER
               optional: true
+        - name: LOCOL_MCP_OAUTH_ENABLED
+          valueFrom:
+            configMapKeyRef:
+              name: locol-ai-config
+              key: LOCOL_MCP_OAUTH_ENABLED
+              optional: true
+        # Web's public address: redeem links (plugins) and the OAuth consent screen
+        # (LOCOL_MCP_OAUTH_ENABLED). Optional; required by whichever of those is on.
+        - name: LOCOL_WEB_URL
+          valueFrom:
+            configMapKeyRef:
+              name: locol-ai-config
+              key: LOCOL_WEB_URL
+              optional: true
         - name: LOCOL_MCP_RATE_LIMIT
           valueFrom:
             configMapKeyRef:
@@ -277,12 +291,6 @@ spec:
         #     configMapKeyRef:
         #       name: locol-ai-config
         #       key: LOCOL_PLUGINS_SECRETS_LOCATION
-        #       optional: true
-        # - name: LOCOL_WEB_URL
-        #   valueFrom:
-        #     configMapKeyRef:
-        #       name: locol-ai-config
-        #       key: LOCOL_WEB_URL
         #       optional: true
         # - name: LOCOL_PLUGINS_SYNC_BUDGET_SECONDS
         #   valueFrom:

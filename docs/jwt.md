@@ -581,6 +581,12 @@ further out — breaks the signature and the request is rejected.
 > can **write the shared database** can insert a token hash for any user. That same
 > access already exposes every user's data, so it adds no new route to it. It does
 > mean the database file, not only the key, is what has to be protected.
+>
+> With `LOCOL_MCP_OAUTH_ENABLED` there is also a **second issuing path** for those
+> tokens: OAuth sign-in from a remote assistant ([mcp.md §6](./mcp.md#6-signing-in-with-oauth)).
+> It is anchored on a session JWT. BackEnd issues an authorization code only when Web
+> calls `/api/oauth/approve` with the logged-in user's session token, so OAuth adds no
+> way to obtain a credential that doesn't start from a normal Web login.
 
 **It protects against a stolen token being useful forever.** Twenty-four hours after
 issue, it's fabric.

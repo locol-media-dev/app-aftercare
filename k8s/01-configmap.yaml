@@ -129,6 +129,11 @@ data:
   # LOCOL_MCP_ENABLED: "true"
   # Live assistant tokens one user may hold. Default shown.
   # LOCOL_MCP_MAX_TOKENS_PER_USER: "10"
+  # OAuth sign-in, for assistants that connect only that way (claude.ai custom
+  # connectors). Needs LOCOL_MCP_ENABLED and LOCOL_WEB_URL (set in the plugins section
+  # below; it must match the ingress host), and the /oauth and /.well-known ingress
+  # paths in 05-ingress.yaml.
+  # LOCOL_MCP_OAUTH_ENABLED: "true"
   # Ceiling on all MCP calls per assistant token, slowapi "<count>/<period>" form. LLM
   # tools also count against LOCOL_LLM_RATE_LIMIT / _BATCH_ like their REST routes.
   # LOCOL_MCP_RATE_LIMIT: "120/minute"
@@ -150,8 +155,9 @@ data:
   # Where plugins.yaml and the plugin secret files are mounted (03-deployment.yaml).
   # LOCOL_PLUGINS_CONFIG_LOCATION: "/plugins-config"
   # LOCOL_PLUGINS_SECRETS_LOCATION: "/plugins-secrets"
-  # Web's public address, used in redeem links. Required when plugins are enabled:
-  # registration is refused until it is set. Must match the ingress host.
+  # Web's public address, used in redeem links and the OAuth consent screen. Required
+  # when plugins are enabled (registration is refused until it is set) or when
+  # LOCOL_MCP_OAUTH_ENABLED is on. Must match the ingress host.
   # LOCOL_WEB_URL: "https://<YOUR_HOST>"
   # Overall budget for synchronous plugin calls during registration. Must stay
   # below Web's 10s register timeout together with core's own work (max 9).

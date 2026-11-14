@@ -648,6 +648,12 @@ async def _submit_plugin_ui_action(request: Request, plugin: str, action_id: str
 # valid (plugins/service_api.py).
 app.include_router(build_plugin_router(limiter))
 
+# OAuth sign-in for remote MCP clients (CORE-43). The metadata and /oauth/* routes are
+# public by necessity and rate-limited per IP; the two /api/oauth/* routes Web calls for
+# the consent screen take ensure_user_context. All 404 unless LOCOL_MCP_OAUTH_ENABLED.
+import mcp_oauth
+app.include_router(mcp_oauth.build_router(limiter, _rate_limit_key, ensure_user_context))
+
 REDEEM_INVALID = "This link is invalid or has expired."
 REDEEM_DONE = "Done — you can log in now."
 REDEEM_MORE = "Done. Before you can log in, your account still needs:"

@@ -729,5 +729,9 @@ kubectl port-forward -n locol-ai deploy/locol-ai 8080:8080
   `/api/mcp` falls under the existing `/api` rule, with the same 240s read timeout. It
   answers JSON by default. If a client that asks for streamed progress sees it arrive
   all at once, add `nginx.ingress.kubernetes.io/proxy-buffering: "off"` to the ingress.
+  For assistants that sign in with OAuth (claude.ai connectors), also set
+  `LOCOL_MCP_OAUTH_ENABLED: "true"` and `LOCOL_WEB_URL` (your host). The ingress already
+  routes `/oauth` and `/.well-known/oauth-*` to BackEnd, and they answer 404 while
+  OAuth is off.
 - Set **resource requests/limits** appropriate to your load (the defaults in
   `03-deployment.yaml` are modest: 512Mi/100m requested, 1Gi/500m limit).

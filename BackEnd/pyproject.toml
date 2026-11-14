@@ -38,6 +38,10 @@ dependencies = [
     # tool needed it at runtime.
     "markdown-it-py>=4.0.0",
     "pydantic>=2.11.7",
+    # python-multipart (Apache-2.0) parses the form-encoded OAuth token and revocation
+    # requests (src/mcp_oauth.py, CORE-43). Installed through mcp already; declared
+    # because the token endpoint can't work without it.
+    "python-multipart>=0.0.22",
     "pydantic-ai>=0.4.4",
     # PyYAML (MIT) reads plugins.yaml and the seed config (load_*.py). It was only
     # installed transitively until the plugin registry made it load-bearing.

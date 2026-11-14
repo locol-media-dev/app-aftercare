@@ -46,6 +46,31 @@ spec:
             name: locol-ai-plugin-api-blocked
             port:
               name: blocked
+      # OAuth sign-in for remote MCP clients (docs/mcp.md). Both must reach BackEnd, not
+      # the Web UI that "/" goes to; they answer 404 unless LOCOL_MCP_OAUTH_ENABLED.
+      - path: /oauth
+        pathType: Prefix
+        backend:
+          service:
+            name: locol-ai-service
+            port:
+              name: backend
+      # Only the two OAuth metadata documents, not all of /.well-known: cert-manager's
+      # HTTP-01 challenges live under /.well-known/acme-challenge on this same host.
+      - path: /.well-known/oauth-authorization-server
+        pathType: Prefix
+        backend:
+          service:
+            name: locol-ai-service
+            port:
+              name: backend
+      - path: /.well-known/oauth-protected-resource
+        pathType: Prefix
+        backend:
+          service:
+            name: locol-ai-service
+            port:
+              name: backend
       - path: /api
         pathType: Prefix
         backend:

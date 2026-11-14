@@ -93,6 +93,12 @@ services:
       # interface at LOCOL_API_URL/api/mcp. Create a token on the web app's
       # "Connect an AI assistant" page. Set false to switch it off. See docs/mcp.md.
       LOCOL_MCP_ENABLED: ${LOCOL_MCP_ENABLED:-true}
+      # OAuth sign-in, only for assistants that can't take a token (claude.ai custom
+      # connectors, which also need this install reachable from the internet over
+      # https). Off here. LOCOL_WEB_URL is where the consent screen is: the web UI's
+      # address as your browser reaches it.
+      LOCOL_MCP_OAUTH_ENABLED: ${LOCOL_MCP_OAUTH_ENABLED:-false}
+      LOCOL_WEB_URL: ${LOCOL_WEB_URL:-http://localhost:8501}
       DEBUG: ${DEBUG:-false}
 
     # Streamlit's own health endpoint, which needs no application code. Checked with

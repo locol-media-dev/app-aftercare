@@ -527,6 +527,21 @@ written down rather than forgotten.
 > reachable. Tracked as a separate story: apply the plugin egress rules to `APIurl` on
 > save and before each call. Accepted residual risk until then.
 >
+> **OAuth client metadata is fetched from URLs strangers choose** (with
+> `LOCOL_MCP_OAUTH_ENABLED` on, [mcp.md §6](./mcp.md#6-signing-in-with-oauth)). A client
+> can name an https URL as its `client_id`, and BackEnd fetches it.
+> [`mcp_oauth.check_metadata_url`](../BackEnd/src/mcp_oauth.py) refuses:
+> - anything but https on port 443;
+> - the internal names the plugin egress rules refuse;
+> - any host that resolves to a non-public address.
+>
+> The fetch follows no redirects, ignores proxies, stops after 5 seconds and 64 KB, and is
+> cached for a day. The name is resolved for the check and again by the HTTP client, so
+> a host that answers differently the second time (DNS rebinding) could still reach an
+> internal address. The request is a body-less GET whose response must parse as client
+> metadata naming itself, so little can leak. Accepted residual risk. The five OAuth
+> routes are public by necessity and rate-limited per IP.
+>
 > **The container's root filesystem is writable.** `readOnlyRootFilesystem` is the one
 > item of the standard hardening set left unset on both Deployments. `uv run` resolves the
 > virtualenv at start-up, Streamlit writes under `$HOME` and supervisord writes a pidfile,

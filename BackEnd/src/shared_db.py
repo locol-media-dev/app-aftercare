@@ -188,3 +188,47 @@ def init_shared_schema() -> None:
             CREATE INDEX IF NOT EXISTS assistant_tokens_by_user
             ON assistant_tokens (user_id, created_at)
         """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS assistant_tokens_by_family
+            ON assistant_tokens (parent_id)
+        """)
+        # OAuth sign-in for remote MCP clients (mcp_oauth.py, CORE-43). Clients are
+        # either registered (kind 'dcr') or identified by a metadata document URL that
+        # is fetched and cached (kind 'cimd'). Requests and codes are short-lived; codes
+        # are stored only as SHA-256. Times are unix seconds.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS oauth_clients (
+                client_id TEXT PRIMARY KEY,
+                kind TEXT NOT NULL,
+                name TEXT NOT NULL,
+                redirect_uris TEXT NOT NULL,
+                fetched_at REAL NOT NULL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS oauth_requests (
+                id TEXT PRIMARY KEY,
+                client_id TEXT NOT NULL,
+                client_name TEXT NOT NULL,
+                redirect_uri TEXT NOT NULL,
+                code_challenge TEXT NOT NULL,
+                scopes TEXT NOT NULL,
+                state TEXT,
+                expires_at REAL NOT NULL,
+                used_at REAL
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS oauth_codes (
+                code_hash TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                client_id TEXT NOT NULL,
+                client_name TEXT NOT NULL,
+                redirect_uri TEXT NOT NULL,
+                code_challenge TEXT NOT NULL,
+                scopes TEXT NOT NULL,
+                family_id TEXT NOT NULL,
+                expires_at REAL NOT NULL,
+                used_at REAL
+            )
+        """)

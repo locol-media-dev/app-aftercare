@@ -224,6 +224,34 @@ A manual check against a Compose install (`LOCOL_MCP_ENABLED` is on there by def
    reading tools. Asking it to draft should get the "doesn't have Generate access" reply.
 6. Revoke the first token. The assistant's next request should fail to authenticate.
 
+## 6. Signing in with OAuth
+
+Some assistants can't be given a token. claude.ai custom connectors, for example, only
+connect by signing in. For those, an operator turns on `LOCOL_MCP_OAUTH_ENABLED`, which
+needs `LOCOL_WEB_URL` and, in Kubernetes, the `/oauth` and `/.well-known/oauth-*`
+ingress paths. Then:
+
+1. Add `<LOCOL_API_URL>/api/mcp` as a connector in the assistant.
+2. The assistant opens Locol's web app. Log in if you aren't already. A consent screen
+   shows the assistant's name, where it will return to, and what it will be able to do.
+3. **Allow** connects it. **Deny** refuses. Either way, press **Return to …** to go back
+   to the assistant.
+4. The connection appears on **🔌 Connect an AI assistant** marked "(signed in)". Revoke
+   it there like any token.
+
+How it works ([mcp_oauth.py](../BackEnd/src/mcp_oauth.py)):
+- **The flow.** OAuth 2.1 authorization code with PKCE (S256), public clients only.
+  Clients are identified by a Client ID Metadata Document (an https URL) or by
+  registering at `/oauth/register`.
+- **Tokens.** An access token lasts 1 hour. Its refresh token is replaced on every use,
+  and presenting an old one again ends the connection. Codes last 60 seconds, work
+  once, and are stored only as hashes.
+- **Who approved.** Web asks BackEnd to issue the code with your session token, so
+  BackEnd knows who approved from the same proof every route uses. It never sees your
+  password, and Web never sees the code verifier.
+- **Metadata fetches.** Fetching a client's metadata document is held to strict rules:
+  https on port 443 only, public addresses only, no redirects, 5 seconds, 64 KB.
+
 ## What this doesn't do
 
 - It never posts, schedules or sends content anywhere.

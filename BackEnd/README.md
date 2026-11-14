@@ -86,13 +86,14 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
 | `LOCOL_QUESTION_SETS_LOCATION` | `../Web/question-sets` (from `BackEnd/`) | Where BackEnd reads the survey question sets, for the MCP survey tools. The default is the directory Web reads, which is also where k8s mounts the question-sets ConfigMap, so it rarely needs setting. See `src/question_sets.py`. |
 | `LOCOL_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list returns (sidebar **⭐ Working on**, MCP "Catch me up"), 1–20. See `src/item_stars.py`. |
 | `LOCOL_MCP_ENABLED` | *(unset — off)* | The MCP interface for AI assistants: `/api/mcp` and the assistant token routes, and Web's **🔌 Connect an AI assistant** page. Read by Web too. Compose turns it on. See [docs/mcp.md](../docs/mcp.md). |
+| `LOCOL_MCP_OAUTH_ENABLED` | *(unset — off)* | OAuth 2.1 sign-in for MCP clients that connect only that way (claude.ai connectors). Needs `LOCOL_MCP_ENABLED` and `LOCOL_WEB_URL`. Read by Web too, for the consent screen. See `src/mcp_oauth.py`. |
 | `LOCOL_MCP_MAX_TOKENS_PER_USER` | `10` | Live assistant tokens one user may hold. See `src/assistant_tokens.py`. |
 | `LOCOL_MCP_MAX_DRAFTS_PER_CALL` | `3` | Ideas one MCP `generate_drafts` call may draft. They run one after another, each up to `LOCOL_LLM_REQUEST_TIMEOUT`, so raise this only together with the ingress read timeout. |
 | `LOCOL_MCP_RATE_LIMIT` | `120/minute` | Ceiling on all MCP calls per assistant token. LLM tools also count against the per-user LLM limits, shared with their REST routes. See `src/mcp_server/context.py`. |
 | `LOCOL_PLUGINS_ENABLED` | *(unset — off)* | Webhook plugins. Everything below is ignored unless this is truthy. See [docs/plugins.md](../docs/plugins.md). |
 | `LOCOL_PLUGINS_CONFIG_LOCATION` | `./config/plugins` | Directory holding `plugins.yaml`. |
 | `LOCOL_PLUGINS_SECRETS_LOCATION` | `../keys/plugins` | Directory holding each plugin's signing secret / API token files. |
-| `LOCOL_WEB_URL` | *(required with plugins)* | Web's public origin, used in redeem links. Registration is refused while it's missing. |
+| `LOCOL_WEB_URL` | *(required with plugins or MCP OAuth)* | Web's public origin, used in redeem links and as the OAuth consent page. Registration is refused while it's missing and plugins are on. |
 | `LOCOL_PLUGINS_SYNC_BUDGET_SECONDS` | `5` | Overall budget for one sync decision hook (max 9; must stay under Web's 10s register timeout). |
 | `LOCOL_PLUGINS_MAX_ATTEMPTS` | `8` | Async delivery attempts before a row is dead. |
 | `LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS` | `30` | Days delivered and dead outbox rows (which hold emails) are kept. |
