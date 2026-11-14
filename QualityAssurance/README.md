@@ -189,6 +189,13 @@ except the ones marked `llm`.
 an AI assistant** page, once: "QA suite all …" and "QA suite read …". It revokes them at
 the end (`conftest.assistant_tokens`).
 
+**Repeated runs.** The app lets one user create 10 tokens an hour. If a run fails with
+"You've created a lot of tokens in the last hour", create two tokens on the Connect page,
+one with all three kinds of access and one with Read only. Set them as `QA_MCP_TOKEN` and
+`QA_MCP_READ_TOKEN`; the suite then uses them and creates none. Run with
+`QA_TIMEOUT_MS=60000` once the account has accumulated many `QA MCP …` projects,
+because the sidebar lists them all.
+
 **Test data.** Most tests make a fresh campaign over MCP, called `QA MCP <date time>`,
 with two post ideas and no AI call (`conftest.campaign`). Projects can't be deleted, so
 each such test leaves one project behind; its ideas are deleted afterwards. Use an

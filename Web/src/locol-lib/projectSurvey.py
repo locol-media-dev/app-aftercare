@@ -1164,8 +1164,13 @@ def display_insights_section(insights, survey_data, category):
     
     for field_key, question_info in category_questions.items():
         field_data = survey_data.get(field_key, {})
-        value = field_data.get('value', '').strip()
-        
+        value = field_data.get('value', '') if isinstance(field_data, dict) else field_data
+        # A channels question (CORE-27) is a multiselect, so its answer is a list:
+        # .strip() on it crashed the whole insights page for any project that had one.
+        if isinstance(value, list):
+            value = ", ".join(str(v) for v in value)
+        value = str(value or "").strip()
+
         if value:
             question_text = question_info.get('question', field_key)
             

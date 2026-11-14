@@ -71,7 +71,8 @@ class ConnectAssistantPage(StreamlitPage):
         return self.main.warning("This is the only time you'll see this token")
 
     def mcp_url(self) -> str:
-        text = self.main.text("MCP URL:").first.inner_text()
+        # The label is bold and the URL a <code> beside it: read the whole markdown block.
+        text = self.main.root.locator('[data-testid="stMarkdown"]').filter(has_text="MCP URL:").first.inner_text()
         return text.split("MCP URL:", 1)[1].strip()
 
     def claude_code_snippet(self) -> str:

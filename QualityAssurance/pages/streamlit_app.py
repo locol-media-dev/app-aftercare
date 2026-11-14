@@ -261,7 +261,13 @@ class StreamlitRegion:
         """Open an expander if it is closed, and return it."""
         expander = self.expander(label).first
         summary = expander.locator("summary")
-        if summary.get_attribute("aria-expanded") != "true":
+        # An st.expander is a <details>: `open` is the reliable signal. aria-expanded
+        # isn't set on the summary in every Streamlit build, and treating its absence as
+        # "closed" clicked an already-open expander shut.
+        details = expander.locator("details").first
+        is_open = (details.count() and details.get_attribute("open") is not None) \
+            or summary.get_attribute("aria-expanded") == "true"
+        if not is_open:
             summary.click()
             self.wait_until_idle()
         return expander

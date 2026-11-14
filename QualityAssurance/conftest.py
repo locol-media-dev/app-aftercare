@@ -64,8 +64,20 @@ def mcp_enabled() -> None:
 
 @pytest.fixture(scope="session")
 def assistant_tokens(mcp_enabled, browser, base_url):
-    """{'all': token, 'read': token}, created through the UI and revoked afterwards."""
+    """{'all': token, 'read': token}, created through the UI and revoked afterwards.
+
+    The app allows 10 token creations per user per hour, so repeated runs can set
+    QA_MCP_TOKEN (all three scopes) and QA_MCP_READ_TOKEN (Read only) to reuse tokens
+    made on the Connect page instead. Those are left as they are afterwards.
+    """
+    import os
     from pages import ConnectAssistantPage, HomePage, LoginPage
+
+    given = {"all": os.environ.get("QA_MCP_TOKEN", "").strip(),
+             "read": os.environ.get("QA_MCP_READ_TOKEN", "").strip()}
+    if all(given.values()):
+        yield given
+        return
 
     context = browser.new_context()
     page = context.new_page()
@@ -116,6 +128,10 @@ def campaign(mcp):
     name = f"QA MCP {time.strftime('%Y-%m-%d %H%M%S')}"
     project = mcp.call("create_project", question_set="Tell your story", name=name)
     pid = project["project_id"]
+    # The web app shows a project's ideas only once its survey has answers ("Please
+    # complete the strategic survey first!"), as a real user's would.
+    mcp.call("save_project_survey_answers", project_id=pid,
+             answers={"q1": "It started in a garden shed.", "q8": [channel["name"]]})
     ideas = [
         mcp.call("add_post_idea", project_id=pid, title=f"{name} intro", description="Why we started",
                  content_type=content_type, platform=channel["name"], goal="introduce")["idea"],
