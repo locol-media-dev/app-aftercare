@@ -7,7 +7,6 @@ from datetime import datetime
 import time
 import requests
 import yaml
-from uuid_utils import uuid7
 from apiClient import api_get, api_post
 from apiClient import (
     LOCOL_API_URL,
@@ -245,81 +244,24 @@ def get_strategic_survey_data():
     """Get strategic survey data from session state if available"""
     return getattr(st.session_state, 'strategic_survey_data', {})
 
-def generate_business_survey_summary(survey_data):
-    """Copy all business survey answers into a formatted text block."""
-    if not survey_data:
-        return ""
+def create_story_project(idea):
+    """Create a project from a story idea, pre-filled with the Generated Story survey.
 
-    # Build field_key -> question text from the YAML config
-    questions_config = load_business_survey_questions()
-    question_labels = {}
-    for category, questions in questions_config.items():
-        if not isinstance(questions, dict):
-            continue
-        for field_key, field_def in questions.items():
-            if isinstance(field_def, dict) and 'question' in field_def:
-                question_labels[field_key] = field_def['question']
-
-    lines = []
-    for field_key, field_data in survey_data.items():
-        val = field_data.get('value', '') if isinstance(field_data, dict) else field_data
-        if not val or (isinstance(val, list) and not val):
-            continue
-        if isinstance(val, list):
-            val = ', '.join(str(v) for v in val)
-        label = question_labels.get(field_key, field_key.replace('_', ' ').title())
-        lines.append(f"{label}: {val}")
-
-    return "\n\n".join(lines)
-
-def create_story_project(project_name, summary_text, skill_content):
-    """Create a new project pre-filled with Generated Story survey data."""
+    BackEnd builds the pre-fill from the saved business survey and the idea, and adds
+    the project without rewriting the project list (POST /api/projects, CORE-38), so the
+    web app and an AI assistant fill a new story project the same way.
+    """
     try:
-        # Fetch existing projects
-        response = api_get(f"{LOCOL_API_URL}/api/get-projects", headers=get_api_headers(), timeout=10)
+        response = api_post(
+            f"{LOCOL_API_URL}/api/projects",
+            json={"name": idea.get('title') or None, "question_set": "Generated Story",
+                  "story_idea_id": idea.get('id')},
+            headers=get_api_headers(),
+            timeout=10
+        )
         if response.status_code == 200:
-            existing = response.json()
-        else:
-            existing = []
-
-        # Build new project item
-        now = datetime.now().isoformat()
-        new_id = str(uuid7())
-        new_item = {"id": new_id, "name": project_name, "parent": None,
-                    "create_datetime": now, "replace_datetime": now}
-        existing.append(new_item)
-
-        # Persist updated project list
-        persist_resp = api_post(
-            f"{LOCOL_API_URL}/api/persist-projects",
-            json={"dropdownList": existing},
-            headers=get_api_headers(),
-            timeout=10
-        )
-        if persist_resp.status_code != 200:
-            return None
-
-        # Save pre-filled Generated Story survey data
-        survey_payload = {
-            "project_id": new_id,
-            "survey_type": "project_survey",
-            "survey_data": {
-                "q1": {"value": summary_text},
-                "q2": {"value": skill_content},
-            },
-            "question_set": "Generated Story",
-            "timestamp": now,
-        }
-        save_resp = api_post(
-            f"{LOCOL_API_URL}/api/save-project",
-            json=survey_payload,
-            headers=get_api_headers(),
-            timeout=10
-        )
-        if save_resp.status_code == 200:
-            return new_id
+            return response.json().get("id")
         return None
-
     except requests.exceptions.ConnectionError:
         return None
     except Exception:
@@ -540,11 +482,7 @@ def show_survey_page():
                             cols[1].caption(f"Source: {idea.get('source', '')}")
                             if st.button("🚀 Create Project", key=f"create_project_{i}"):
                                 idea_title = idea.get('title', f'Story Idea {i + 1}')
-                                summary = generate_business_survey_summary(st.session_state.survey_data)
-                                angle = idea.get('story_angle', '')
-                                why_relevant = idea.get('why_relevant', '')
-                                skill_content = '\n\n'.join(filter(None, [angle, why_relevant]))
-                                result = create_story_project(idea_title, summary, skill_content)
+                                result = create_story_project(idea)
                                 if result:
                                     st.success(f"✅ Project '{idea_title}' created! Open the Projects page to continue.")
                                 else:

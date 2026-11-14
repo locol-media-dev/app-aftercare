@@ -225,6 +225,9 @@ async def _get_prompt_templates(selected: str, user_id: str = Depends(ensure_use
 
 @app.post("/api/persist-projects/")
 async def _persist_projects(body: DropDowndropdownList, user_id: str = Depends(ensure_user_context)):
+    """Replace the whole project list (renames, reordering). Last writer wins: a list
+    loaded before another client added a project deletes it. Create projects with
+    POST /api/projects instead (CORE-38)."""
     return persist_projects(body.dropdownList)
 
 @app.get("/api/get-projects/")
@@ -497,6 +500,21 @@ async def _get_project_voice(project_id: str, user_id: str = Depends(ensure_user
 async def _set_project_voice(project_id: str, body: SetProjectVoiceRequest, user_id: str = Depends(ensure_user_context)):
     """Select (or clear, with a null voice_id) the voice a project generates in"""
     return set_project_voice(project_id, body)
+
+class ProjectCreate(BaseModel):
+    name: Optional[str] = Field(None, max_length=500)
+    question_set: str = Field(..., max_length=200)
+    story_idea_id: Optional[str] = Field(None, max_length=100)
+
+
+@app.post("/api/projects")
+async def _create_project(body: ProjectCreate, user_id: str = Depends(ensure_user_context)):
+    """Add one campaign project (CORE-38). Unlike /api/persist-projects, which rewrites the
+    whole list, this never touches another project, so two tabs or the web app and an
+    assistant can't delete each other's. Pre-fills Generated Story from a story idea."""
+    from project_creation import create_project
+    return await run_in_threadpool(create_project, body.name, body.question_set, body.story_idea_id)
+
 
 @app.post("/api/save-project")
 async def _save_project(body: SaveProjectRequest, user_id: str = Depends(ensure_user_context)):

@@ -3,6 +3,7 @@
 
 # Question set configuration
 name: "Tell your story"
+description: "Eight questions on how your business started, who it serves and which channels the series goes to."
 page_configs_file: "tell_your_story_config.yaml"
 
 business_story:

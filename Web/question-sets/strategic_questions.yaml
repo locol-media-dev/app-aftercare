@@ -3,6 +3,7 @@
 
 # Page configuration file to use for this questions set
 name: "Default Question Set"
+description: "A longer strategic interview: motivation, positioning, audience, timing and what sets you apart."
 page_configs_file: "page_configs.yaml"
 
 emotional_motivation:

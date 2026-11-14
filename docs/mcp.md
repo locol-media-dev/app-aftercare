@@ -112,6 +112,20 @@ Resources, for clients that browse them: `locol://business-survey`, `locol://cha
 The questions come from the same YAML files the web app uses
 (`LOCOL_QUESTION_SETS_LOCATION`, by default Web's own `question-sets/`).
 
+### Campaign projects
+
+| Tool | Access | What it does |
+|---|---|---|
+| `list_question_sets` | Read | The question sets a project can use, and what each is for |
+| `create_project` | Edit | A new project, usually from a story idea with **Generated Story**, which pre-fills its survey from your business survey and the idea. It adds one project and changes no other |
+| `get_project_survey_questions` | Read | A project's questions, page by page, with current answers |
+| `save_project_survey_answers` | Edit | Merges answers in. A channels question takes your enabled channel names. One wrong answer and nothing is saved |
+| `set_project_voice` | Edit | The voice a project's drafts are written in, or `null` for the house style |
+
+The web app now creates projects the same way (`POST /api/projects`), instead of
+resending the whole project list. Before, two tabs, or the web app and an assistant,
+could each delete the other's new project.
+
 ### Voices
 
 | Tool | Access | What it does |

@@ -227,49 +227,48 @@ def save_project_data(project_id, survey_type, survey_data, question_set=None):
         return {"success": False, "message": f"Error saving project: {str(e)}"}
 
 def create_new_project(project_name, question_set_name):
-    """Create a new project by adding to dropdown list and persisting"""
+    """Create a new project with POST /api/projects and add it to the local list.
+
+    BackEnd adds one row and touches no other project (CORE-38). This used to append to
+    the in-session list and send the whole list to /api/persist-projects, which deletes
+    and re-inserts every project - so a list loaded before another tab, or an AI
+    assistant, created a project would delete it.
+    """
     try:
-        # Ensure we have a dropdown list in session state
         if st.session_state.dropdown_list is None:
             st.session_state.dropdown_list = DropDowndropdownList()
-        
-        # Add new project to session state dropdown list
-        new_item = st.session_state.dropdown_list.add_item(project_name)
-        
-        # Persist the updated dropdown list to the API
-        payload = st.session_state.dropdown_list.to_dict()
-        response = api_post(f"{LOCOL_API_URL}/api/persist-projects", json=payload, headers=get_api_headers(), timeout=10)
-        
-        if response.status_code == 200:
-            # Save the question set for this project
-            project_data = {}
-            save_result = save_project_data(new_item.id, "project_survey", project_data, question_set_name)
-            if not save_result["success"]:
-                st.warning(f"Project created but failed to save question set: {save_result['message']}")
 
-            return {
-                "id": new_item.id,
-                "name": new_item.name,
-                "parent": new_item.parent,
-                "create_datetime": new_item.create_datetime,
-                "replace_datetime": new_item.replace_datetime
-            }
-        else:
-            # Remove the item from local list if persist failed
-            st.session_state.dropdown_list.items.pop()
-            st.error(f"Failed to persist project: HTTP {response.status_code}")
+        response = api_post(
+            f"{LOCOL_API_URL}/api/projects",
+            json={"name": project_name, "question_set": question_set_name},
+            headers=get_api_headers(),
+            timeout=10,
+        )
+        if response.status_code != 200:
+            st.error(f"Failed to create project: HTTP {response.status_code}")
             return None
-            
+
+        created = response.json()
+        new_item = DropDownItem(
+            id=created["id"],
+            name=created["name"],
+            parent=created.get("parent"),
+            create_datetime=created.get("create_datetime"),
+            replace_datetime=created.get("replace_datetime"),
+        )
+        st.session_state.dropdown_list.items.append(new_item)
+        return {
+            "id": new_item.id,
+            "name": new_item.name,
+            "parent": new_item.parent,
+            "create_datetime": new_item.create_datetime,
+            "replace_datetime": new_item.replace_datetime
+        }
+
     except requests.exceptions.ConnectionError:
-        # Remove the item from local list if connection failed
-        if st.session_state.dropdown_list and st.session_state.dropdown_list.items:
-            st.session_state.dropdown_list.items.pop()
         st.error(f"Could not connect to project server at {LOCOL_API_URL}")
         return None
     except Exception as e:
-        # Remove the item from local list if error occurred
-        if st.session_state.dropdown_list and st.session_state.dropdown_list.items:
-            st.session_state.dropdown_list.items.pop()
         st.error(f"Error creating project: {str(e)}")
         return None
 

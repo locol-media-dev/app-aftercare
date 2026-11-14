@@ -2,6 +2,7 @@
 # Two-question set pre-filled from the business survey and story idea
 
 name: "Generated Story"
+description: "For a project made from a story idea: two questions, pre-filled from your business survey and the idea."
 page_configs_file: "generated_story_config.yaml"
 
 generated_story:
