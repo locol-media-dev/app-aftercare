@@ -105,6 +105,12 @@ Two things about it are architecturally load-bearing rather than incidental:
   do to enforce it.
 - **It is stateful only through the filesystem.** There is no cache, no queue, no
   session store. A restart loses nothing except in-flight requests.
+- **It also serves AI assistants, when MCP is on.** `/api/mcp` is an MCP server
+  inside the same process ([`mcp_server/`](../BackEnd/src/mcp_server/),
+  [mcp.md](./mcp.md)). It is stateless Streamable HTTP and authenticates with assistant
+  tokens, not session JWTs. Its tools call the same module functions as the REST
+  routes, as the token's user, through one decorator (`@user_tool`) that sets the same
+  per-user ContextVar.
 
 ### Web — the user-facing app, and the token issuer
 
@@ -401,6 +407,7 @@ things most likely to be broken by an otherwise reasonable edit.
 | The plugin sync budget | `LOCOL_PLUGINS_SYNC_BUDGET_SECONDS` (5, max 9) + core's own registration work **<** Web's register timeout (10s, `Web/src/main.py`) | Web gives up first and shows a generic failure for a registration that may still complete. |
 | Plugin hold names | `owns_holds` in the operator's `plugins.yaml` ↔ the hold names each plugin returns | Holds a plugin doesn't own are dropped (logged): sign-ups go through unheld. |
 | The public Web origin | `LOCOL_WEB_URL` ↔ the ingress host | Redeem links in emails point nowhere. |
+| The shared LLM budget | Each MCP tool's `llm_limit` route name ([`mcp_server/`](../BackEnd/src/mcp_server/)) ↔ the REST route function it mirrors in `main.py` | Renaming the route function silently gives the assistant a budget of its own, so the UI and the assistant each get the full limit. |
 | The published contract | [`plugin-contract/`](../plugin-contract/) ↔ the code that generates it (`scripts/generate_plugin_contract.py`) | `test_plugin_contract_spec.py` fails; plugin authors would build against a stale spec. |
 
 ## 9. Build and release
@@ -541,7 +548,8 @@ elsewhere in this document.
   with a secret each is what would make the boundary real.
 - **Tenancy rests on one dependency.** `ensure_user_context` is applied per route, so a
   route added without it is public by default. The test suite is what converts that
-  convention into a check.
+  convention into a check. The MCP interface has its own equivalent, `@user_tool`, and
+  its own guard test ([mcp.md](./mcp.md)).
 - **sqlite-web ships in the image.** An unauthenticated database admin UI is one
   Service edit away from being public. It is excluded from the Service and the Ingress;
   nothing structurally prevents someone adding it.

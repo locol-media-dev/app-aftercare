@@ -129,6 +129,9 @@ data:
   # LOCOL_MCP_ENABLED: "true"
   # Live assistant tokens one user may hold. Default shown.
   # LOCOL_MCP_MAX_TOKENS_PER_USER: "10"
+  # Ceiling on all MCP calls per assistant token, slowapi "<count>/<period>" form. LLM
+  # tools also count against LOCOL_LLM_RATE_LIMIT / _BATCH_ like their REST routes.
+  # LOCOL_MCP_RATE_LIMIT: "120/minute"
 
   # ---- Plugins (off by default) ------------------------------------------------
   # Operator-configured webhook plugins: see docs/plugins.md and docs/deploy-k8s.md

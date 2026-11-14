@@ -58,6 +58,7 @@ from plugins import resend as hold_resend
 from plugins import ui_actions as plugin_ui_actions
 from plugins import ui_submissions as plugin_ui_submissions
 from plugins.service_api import build_router as build_plugin_router
+from mcp_server import runtime as mcp_runtime
 from prompt import get_prompt_templates
 from persist_history import retrieve_query_history
 from buttons_handler import get_projects,persist_projects,get_items,persist_items,get_channels,get_llms
@@ -88,7 +89,10 @@ async def lifespan(app: FastAPI):
         # Async plugin events (plugins/outbox.py). One task in this one process: the
         # deployment is a single replica (CLAUDE.md §4.8).
         outbox_task = asyncio.create_task(plugin_outbox.run_forever())
-    yield
+    # The MCP interface (CORE-35): built here, once per start, only if it is on. It
+    # shares the slowapi limiter so tools and REST routes spend one budget.
+    async with mcp_runtime.lifespan(limiter):
+        yield
     if outbox_task is not None:
         outbox_task.cancel()
         with suppress(asyncio.CancelledError):
@@ -145,6 +149,11 @@ limiter = Limiter(key_func=_rate_limit_key)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
+# /api/mcp goes to the MCP server (mcp_server/runtime.py), which authenticates with
+# assistant tokens and applies its own limits per tool. Added last, so it is outermost:
+# MCP traffic never reaches the REST routes, and REST traffic passes straight through.
+# A 404 while LOCOL_MCP_ENABLED is off.
+app.add_middleware(mcp_runtime.MCPDispatch)
 
 # The user guide as one static page, generated from docs/how-to-use.md by
 # scripts/generate_help_page.py. Public like the editor's index.html: it is the guide

@@ -27,6 +27,11 @@ dependencies = [
     # Keep this version floor in step with Web/pyproject.toml: both ends of one token
     # format have to agree on how it is serialized and parsed.
     "jwcrypto>=1.6.0",
+    # mcp (MIT), the official Model Context Protocol SDK, serves /api/mcp for AI
+    # assistants (src/mcp_server/, docs/mcp.md). It was already installed transitively
+    # through pydantic-ai; declaring it means the interface can't lose it to a change in
+    # that tree. fastmcp, also in uv.lock through pydantic-ai, is not used.
+    "mcp>=1.26.0",
     "pydantic>=2.11.7",
     "pydantic-ai>=0.4.4",
     # PyYAML (MIT) reads plugins.yaml and the seed config (load_*.py). It was only

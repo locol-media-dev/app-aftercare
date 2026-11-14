@@ -291,6 +291,11 @@ repeated here.
 | 5/hour | `/api/register-user` | IP |
 | 10/minute | `/api/login-user` | IP |
 
+The MCP interface ([mcp.md](./mcp.md)) shares these counters. A tool that reaches an LLM
+hits the same per-user counter as the REST route it mirrors, so the web app and an
+assistant spend one budget. Every MCP call also counts against `LOCOL_MCP_RATE_LIMIT`
+(120/minute) per token.
+
 The two IP-keyed limits have to be IP-keyed — there's no authenticated user yet. The
 login limit is the control against online password guessing, on top of bcrypt's
 deliberate slowness.
@@ -331,6 +336,13 @@ from outside is the Ingress, which routes just three paths — and sends a fourt
 `/api/plugin`, to a Service with no endpoints, so the in-cluster plugin service API
 is not on the public edge even though it also requires a token. Bifrost has no Ingress at
 all — reaching its admin UI requires `kubectl port-forward`.
+
+**`/api/mcp` takes bearer tokens only, and checks Host and Origin.** The MCP endpoint
+([mcp.md](./mcp.md)) is under `/api`, so the same ingress rule publishes it. It accepts an
+assistant token in the `Authorization` header and nothing else: no cookie, no query
+string, no session JWT. It refuses requests whose `Host` isn't one of our own URLs, or
+which carry a browser `Origin` from anywhere else. That stops a web page from driving a
+local Compose install's endpoint through the browser.
 
 **There is no CSRF token anywhere, and the design doesn't currently need one.** Worth
 stating explicitly rather than leaving as an apparent omission: authentication is a

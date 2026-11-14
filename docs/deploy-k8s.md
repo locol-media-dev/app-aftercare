@@ -724,5 +724,10 @@ kubectl port-forward -n locol-ai deploy/locol-ai 8080:8080
   boundary this deployment enforces: anything with shell access in the pod can both
   mint a token and decrypt one. Splitting the two services into separate Deployments
   with a secret each is what would make it real.
+- **The MCP interface for AI assistants is off** until you set `LOCOL_MCP_ENABLED:
+  "true"` in `01-configmap.yaml` ([mcp.md](./mcp.md)). It needs no ingress change:
+  `/api/mcp` falls under the existing `/api` rule, with the same 240s read timeout. It
+  answers JSON by default. If a client that asks for streamed progress sees it arrive
+  all at once, add `nginx.ingress.kubernetes.io/proxy-buffering: "off"` to the ingress.
 - Set **resource requests/limits** appropriate to your load (the defaults in
   `03-deployment.yaml` are modest: 512Mi/100m requested, 1Gi/500m limit).

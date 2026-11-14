@@ -37,6 +37,51 @@ A user may hold up to 10 live tokens (`LOCOL_MCP_MAX_TOKENS_PER_USER`).
 - A held account ([plugins.md §8](./plugins.md#8-holds-and-redeem-links)) can't use its
   tokens.
 
+## 2. The endpoint
+
+| | |
+|---|---|
+| URL | `<LOCOL_API_URL>/api/mcp` |
+| Transport | Streamable HTTP, **stateless**: no MCP session is kept between requests, so a restart between two calls costs the client nothing |
+| Auth | `Authorization: Bearer lca_…` only. No cookies, no query-string tokens, and session JWTs aren't accepted. Every failure is the same `401` |
+| Code | [`BackEnd/src/mcp_server/`](../BackEnd/src/mcp_server/) |
+
+**Every tool runs as the token's user.** Each tool, prompt and resource goes through one
+decorator, `@user_tool` ([context.py](../BackEnd/src/mcp_server/context.py)). It is the
+MCP form of `ensure_user_context`. For each call it:
+
+1. checks the token's access;
+2. refuses a held account;
+3. applies the limits below;
+4. sets the per-user ContextVar, so the tool opens only that user's database;
+5. turns any failure into a generic message with a reference id.
+
+A guard test fails if anything in the catalogue skips the decorator.
+
+**Lists show only what the token allows.** A token without Generate access doesn't see
+the generating tools. If it calls one by name anyway, it's refused: "This assistant token
+doesn't have Generate access…".
+
+**Limits.**
+- Every call counts against `LOCOL_MCP_RATE_LIMIT` (120/minute per token).
+- Tools that reach an LLM also count against the same per-user limit as the REST route
+  they mirror (`LOCOL_LLM_RATE_LIMIT`, `LOCOL_LLM_BATCH_RATE_LIMIT`). The web app and the
+  assistant share one budget.
+- The counters live in memory and reset on restart, like the REST ones.
+
+**Errors.** A failed call returns "Something went wrong on the Locol side. Try again in a
+moment. (ref 1a2b3c4d)". The detail goes to the server log under that reference. It never
+reaches the assistant. Messages written for the user, such as "No idea with that id.",
+are passed through as they are.
+
+**Host and Origin.** Requests must use one of our own hosts (from `LOCOL_API_URL` /
+`LOCOL_WWW_URL`, or localhost). A browser `Origin` from anywhere else is refused. That
+keeps a web page from driving a local install's endpoint.
+
+**Logging.** One line per call: the tool name, token id (never the token), user id,
+outcome and duration. Arguments and results aren't logged, because they hold survey
+answers and drafts.
+
 ## What this doesn't do
 
 - It never posts, schedules or sends content anywhere.

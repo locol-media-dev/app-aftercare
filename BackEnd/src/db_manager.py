@@ -1,6 +1,7 @@
 import sqlite3
 import os
-from typing import Optional
+from typing import Iterator, Optional
+from contextlib import contextmanager
 from contextvars import ContextVar
 
 from sql_identifiers import quote_identifier
@@ -42,6 +43,20 @@ def set_current_user(user_id: str):
 def get_current_user() -> Optional[str]:
     """Get the current user ID from context"""
     return _current_user_id.get()
+
+@contextmanager
+def user_context(user_id: str) -> Iterator[None]:
+    """Run a block as `user_id` and put the previous value back afterwards.
+
+    For the MCP tools (mcp_server/context.py), which set the user per tool call rather
+    than per HTTP request: reset() rather than set(None), so a nested or interleaved
+    call can't leave the wrong user behind.
+    """
+    token = _current_user_id.set(user_id)
+    try:
+        yield
+    finally:
+        _current_user_id.reset(token)
 
 def get_current_user_db_path() -> str:
     """Get the current user's database path"""

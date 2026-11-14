@@ -363,6 +363,7 @@ set any of them:
 | `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest (characters). Passwords over 72 bytes are refused regardless. Invalid values fall back to 6/64 with an `[ERROR]`. |
 | `LOCOL_MCP_ENABLED` | *(unset — off)* | The MCP interface for AI assistants ([mcp.md](./mcp.md)). Read by BackEnd and Web; set on both if you run them separately. |
 | `LOCOL_MCP_MAX_TOKENS_PER_USER` | `10` | Live assistant tokens one user may hold. |
+| `LOCOL_MCP_RATE_LIMIT` | `120/minute` | Ceiling on all MCP calls per assistant token. |
 | `LOCOL_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list shows, 1–20. |
 | `LOCOL_PLUGINS_ENABLED` | *(unset — off)* | Webhook plugins ([plugins.md](./plugins.md)). Local runs normally leave it off. To try it, the [echo plugin's README](../examples/plugins/echo/README.md) lists the other variables to set (`LOCOL_PLUGINS_CONFIG_LOCATION`, `LOCOL_PLUGINS_SECRETS_LOCATION`, `LOCOL_WEB_URL`, `LOCOL_PLUGINS_ALLOW_HTTP_HOSTS`). |
 
