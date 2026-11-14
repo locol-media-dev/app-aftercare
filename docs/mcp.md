@@ -101,6 +101,13 @@ Resources, for clients that browse them: `locol://business-survey`, `locol://cha
 `locol://voices`, `locol://projects/{project_id}` and
 `locol://projects/{project_id}/ideas/{idea_id}/draft` (Markdown).
 
+### Voices
+
+| Tool | Access | What it does |
+|---|---|---|
+| `analyse_writing_samples` | Generate (one AI call) | Turns 300–20,000 characters of your own writing into a suggested voice prompt. Saves nothing, and the samples are never stored or logged |
+| `save_voice` / `update_voice` | Edit | Keep a voice, or change its name or prompt. Deleting voices stays in **🎤 Find your voice** |
+
 Never returned: the prompts sent to the AI (they contain your whole survey), template
 text, LLM keys, URLs or model names. Drafts are capped at 50,000 characters and lists at
 200 entries, with a `truncated` flag.

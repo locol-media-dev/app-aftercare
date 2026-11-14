@@ -46,5 +46,15 @@ def max_drafts_per_call() -> int:
     return _positive_int("LOCOL_MCP_MAX_DRAFTS_PER_CALL", DEFAULT_MAX_DRAFTS_PER_CALL, 25)
 
 
+def llm_rate_limit() -> str:
+    """Same variable and default as main.LLM_RATE_LIMIT, so MCP and REST agree."""
+    return os.environ.get("LOCOL_LLM_RATE_LIMIT", "20/minute")
+
+
+def llm_batch_rate_limit() -> str:
+    """Same variable and default as main.LLM_BATCH_RATE_LIMIT."""
+    return os.environ.get("LOCOL_LLM_BATCH_RATE_LIMIT", "5/minute")
+
+
 def mcp_rate_limit() -> str:
     return os.environ.get("LOCOL_MCP_RATE_LIMIT", "").strip() or DEFAULT_MCP_RATE_LIMIT

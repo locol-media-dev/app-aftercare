@@ -42,6 +42,7 @@ MCP_PATH = "/api/mcp"
 # Modules whose @user_tool handlers make up the catalogue. Imported at start, in order.
 HANDLER_MODULES: List[str] = [
     "mcp_server.read_tools",       # CORE-36
+    "mcp_server.voice_tools",      # CORE-41
 ]
 
 INSTRUCTIONS = """\

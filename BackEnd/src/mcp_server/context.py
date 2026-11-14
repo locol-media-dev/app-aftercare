@@ -130,7 +130,8 @@ async def _call_as_user(spec: Spec, fn: Callable, args, kwargs) -> Any:
             outcome = "limited"
             raise ToolError(MCP_LIMITED)
         if spec.llm_limit:
-            route_scope, limit_string = spec.llm_limit
+            route_scope, limit = spec.llm_limit
+            limit_string = limit() if callable(limit) else limit
             if not _hit(limit_string, f"user:{principal.user_id}", route_scope):
                 outcome = "limited"
                 raise ToolError(LLM_LIMITED)
