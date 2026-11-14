@@ -6,7 +6,10 @@ click on this page - is enough to make it unrecoverable. That is the point: the 
 says it's shown once, and it is.
 """
 
+import io
 import json
+import os
+import zipfile
 from datetime import datetime
 
 import requests
@@ -52,6 +55,26 @@ def _error_detail(response, fallback):
     # BackEnd's messages for this route are written for users (assistant_tokens.py);
     # anything else (a 422's validation list, a 429) gets the fallback.
     return detail if isinstance(detail, str) else fallback
+
+
+SKILL_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..",
+                                         "examples", "agent-skill"))
+
+
+def _skill_bundle_zip():
+    """The Agent Skill (examples/agent-skill/, CORE-42) as a zip, or None if absent."""
+    folder = os.path.join(SKILL_DIR, "locol-content-ai")
+    if not os.path.isdir(folder):
+        return None
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name in sorted(os.listdir(folder)):
+            archive.write(os.path.join(folder, name), f"locol-content-ai/{name}")
+        for name in ("LICENSE", "NOTICE"):
+            path = os.path.join(SKILL_DIR, name)
+            if os.path.isfile(path):
+                archive.write(path, f"locol-content-ai/{name}")
+    return buffer.getvalue()
 
 
 def _client_snippets(token):
@@ -118,6 +141,19 @@ if submitted:
             st.error("You've created a lot of tokens in the last hour. Try again later.")
         else:
             st.error(_error_detail(response, "Couldn't create the token. Check the form and try again."))
+
+st.subheader("Teach your assistant the steps")
+st.write(
+    "Download the Locol Content AI skill and add it to your assistant. It explains the "
+    "order of the steps, when to stop and ask you, and that nothing is ever posted. It "
+    "works only with the connection above."
+)
+_skill_zip = _skill_bundle_zip()
+if _skill_zip is not None:
+    st.download_button("⬇️ Download the skill (.zip)", data=_skill_zip,
+                       file_name="locol-content-ai-skill.zip", mime="application/zip")
+else:
+    st.caption("The skill isn't included in this installation.")
 
 st.subheader("Your assistant tokens")
 tokens = _fetch_tokens()

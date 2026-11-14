@@ -69,6 +69,8 @@ WORKDIR /app
 COPY Web/ ./Web/
 COPY BackEnd/ ./BackEnd/
 COPY scripts/ ./scripts/
+# The Agent Skill the Connect an AI assistant page offers as a download (CORE-42).
+COPY examples/agent-skill/ ./examples/agent-skill/
 RUN rm -rf ./BackEnd/db
 
 # Create supervisor configuration

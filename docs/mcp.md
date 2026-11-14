@@ -162,6 +162,30 @@ Never returned: the prompts sent to the AI (they contain your whole survey), tem
 text, LLM keys, URLs or model names. Drafts are capped at 50,000 characters and lists at
 200 entries, with a `truncated` flag.
 
+## 4. Guided workflows and the Agent Skill
+
+Each skill is also offered as an MCP **prompt**, which most clients show as a command,
+so you can pick "Plan the series" and the assistant walks you through it in the right
+order:
+
+`catch_me_up`, `find_my_voice`, `tell_my_business_story`, `find_story_ideas`,
+`start_a_campaign`, `plan_the_series`, `draft_the_posts`, `polish_a_draft`,
+`survey_to_first_draft`.
+
+- **What they contain.** A prompt carries the steps, where to stop and ask you, and the
+  rules (nothing posted, your own words, ask before replacing).
+- **What they leave out.** They include your project and idea *names*, never your
+  answers or drafts; the assistant reads those through tools.
+- **Access.** If your token lacks the access a workflow needs, the prompt says so at the
+  start.
+
+The same text is packaged as an **Agent Skill** in
+[`examples/agent-skill/`](../examples/agent-skill/) (Apache-2.0), downloadable from
+**🔌 Connect an AI assistant**. Both are generated from
+`BackEnd/src/mcp_server/workflows/*.md`. After editing those, run
+`uv run --project BackEnd python scripts/build_agent_skill.py`. A test fails if the
+committed skill is stale.
+
 ## What this doesn't do
 
 - It never posts, schedules or sends content anywhere.
