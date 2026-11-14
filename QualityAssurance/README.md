@@ -145,10 +145,11 @@ Two applications are covered:
 | `ConfigManagerPage` | ⚙️ LLMs, Channels, Prompt Templates | `/configManager` |
 | `ContentEditorPage` | Stage 4 Quill editor, served by BackEnd | `/www/index.html` |
 | `ConnectAssistantPage` | 🔌 Connect an AI assistant: create, list and revoke assistant tokens, download the skill (only with MCP on) | `/assistantTokens` |
+| `HotListPage` | 🔥 Hot List: ⭐ Starred and 🕒 Recently worked on tables, star toggles, Open, and the start-page toggle | `/hotList` |
 | `AssistantConsentPage` | The OAuth consent screen an assistant's sign-in lands on (only with MCP OAuth on) | `/?authorize=…` |
 
-`IdeaCard` also has `is_starred()` / `toggle_star()`, `Sidebar` has `working_on_items()` /
-`open_working_on()` for **⭐ Working on**, and `CampaignProjectsPage.open_idea_from_sidebar()`
+`IdeaCard` also has `is_starred()` / `toggle_star()`, `Sidebar` has `go_to_hot_list()`,
+`working_on_items()` / `open_working_on()` for the starred ideas under **🔥 Hot List**, and `CampaignProjectsPage.open_idea_from_sidebar()`
 reaches an idea in a project made elsewhere (for example over MCP).
 
 **Beyond the browser**, [`mcp_client.py`](./mcp_client.py) is a small standard-library
@@ -206,6 +207,7 @@ account whose data you don't mind.
 | `test_mcp_interface.py` | The endpoint over HTTP: 401 without a valid token, the instructions (including the one-account rule), the full catalogue, read-only scope, a whole campaign without AI (survey answers, ideas, stars, drafts, voices, prompts, resources), the replace and cap guards. `llm`: generate then revise a draft |
 | `test_connect_assistant.py` | The Connect page: a token is shown once and works, scopes match, revoking cuts the assistant off, the skill downloads as a zip |
 | `test_stars.py` | ☆/⭐ on the idea card, ⭐ in the sidebar, **⭐ Working on**, and each agreeing with `get_overview` both ways. A star survives editing the idea and goes when the idea is deleted |
+| `test_hot_list.py` | 🔥 Hot List matches `get_overview`; star from Recent and unstar from Starred (sidebar and MCP agree); a star set over MCP shows on 🔄 Refresh; Open lands on the idea; the Hot List as the start page applies once per login |
 | `test_mcp_in_web.py` | What an assistant does over MCP shows in the web app (project, ideas, a saved draft on the card, voice, survey answer), and a project made in the web app is visible over MCP. Projects made in both places at once are both kept |
 | `test_mcp_oauth.py` | OAuth sign-in end to end: register, authorize with PKCE, log in, Allow/Deny, exchange the code from the Return link, use the token. Covers the consent screen naming the signed-in account, refresh rotation, revoking on the Connect page, a replayed code and a reused request |
 

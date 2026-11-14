@@ -89,6 +89,9 @@ Once you are in, the home page shows **"Welcome back, *username*!"** followed by
 Stage 4 has no button because it opens from inside a Campaign Project once you have
 generated content for an idea. See [section 8](#8-stage-4--the-content-editor).
 
+If you'd rather pick up where you left off, you can have the **🔥 Hot List** open
+instead of this page each time you log in (see [Your Hot List](#hot-list)).
+
 <a id="sidebar"></a>
 
 ### The sidebar
@@ -98,9 +101,9 @@ The sidebar is your real navigation and stays with you everywhere:
 - **🏠 Home** — back to the stage overview.
 - **📝 Business Survey** — expands to the four survey pages, so you can jump straight
   to one.
-- **⭐ Working on** — every idea you've starred, from all your projects, as
-  "idea · project". Click one to jump to it. It only appears once you've starred
-  something (see [Stage 3b](#post-ideas), "Working with the ideas").
+- **🔥 Hot List** — opens your Hot List: the ideas you've starred and the ones you
+  worked on last (see [Your Hot List](#hot-list)). Under it, every idea you've starred,
+  from all your projects, as "⭐ idea · project". Click one to jump straight to it.
 - **📁 Campaign Projects** — lists your projects; each expands to show its **💡 ideas**
   (**⭐** for the ones you've starred).
   Two small buttons sit beside the heading: **➕** to add a new project and **🔄** to
@@ -418,8 +421,9 @@ Each idea carries five fields:
 Every idea is a card with a **View Details** panel and these controls:
 
 - **☆ / ⭐** — beside the title. Star the ideas you're working on: one click and it's
-  saved. Starred ideas are listed together under **⭐ Working on** in the sidebar, and
-  an AI assistant connected to Locol sees them first when you ask it to catch you up.
+  saved. Starred ideas are listed together on the **🔥 Hot List** and under it in the
+  sidebar, and an AI assistant connected to Locol sees them first when you ask it to
+  catch you up.
   Click **⭐** again to unstar. Deleting an idea, clearing the project or generating
   the ideas again removes their stars, since those ideas are gone.
 - **✏️ Edit** — opens **✏️ Edit Idea**, where all five fields are editable, with
@@ -442,6 +446,34 @@ Every idea is a card with a **View Details** panel and these controls:
 
 Refine the list until it reads like a series you would actually want to publish, then
 move on.
+
+<a id="hot-list"></a>
+
+### Your Hot List
+
+**🔥 Hot List** in the sidebar opens one screen with two tables, across all your
+projects. They're the same two lists an AI assistant connected to Locol gets when you
+ask it to catch you up.
+
+- **⭐ Starred** — every idea you've starred, the most recently starred first.
+- **🕒 Recently worked on** — the ideas whose drafts you worked on last: a draft
+  generated, a re-prompt or a save in the Content Editor. Starred ideas aren't repeated
+  here. An idea with no draft never shows up here, so star it if you want to keep it in
+  view.
+
+Each row shows the idea, its project, its channel, whether it has a draft (✅) and when
+you last worked on it. **Open** takes you to the idea in its project, and
+**📝 Editor** (once there's a draft) opens it in the Content Editor.
+
+Click **⭐** on a starred row to unstar it, or **☆** on a recent row to star it. Either
+one is saved straight away, and the idea moves to the other table. An unstarred idea
+only stays on the screen if it's one of your most recent drafts. **🔄 Refresh** reloads
+both tables, for example after starring something from your assistant.
+
+**Open the Hot List when I log in** — switch this on and the Hot List, not the home
+page, opens each time you log in. **🏠 Home** in the sidebar still takes you home.
+Switch it off to go back to the home page. The choice is saved with your account, so it
+applies on any device.
 
 ---
 
@@ -583,3 +615,4 @@ The details are in the MCP guide (`docs/mcp.md`).
 | 3b | Project insights page | **🚀 Generate Strategic Campaigns** | **🎯 Project Post Ideas** — the actual posts in your series |
 | 3c | Idea cards | tick **Generate Content** → pick a **🎤 Voice** → **🚀 Generate Content** | A draft on each selected card (25 per batch), in the chosen voice |
 | 4 | An idea with a draft | **📝 Content Editor** | The full editor, with re-prompting and save |
+| — | 🔥 Hot List | **☆ / ⭐**, **Open** | Your starred and most recent ideas, across projects |

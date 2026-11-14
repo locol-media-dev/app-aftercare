@@ -1,7 +1,7 @@
 """Starred post ideas and recently worked-on ones: the user's working list (CORE-44).
 
 A star is the user's own marker for "I'm working on this one". It is shown on the idea
-cards and in the sidebar's Working on section, and returned to an assistant by "Catch me
+cards, on the Hot List and under it in the sidebar, and returned to an assistant by "Catch me
 up" over MCP.
 
 Why a table of its own rather than a flag inside idea_data: Web saves a project's ideas

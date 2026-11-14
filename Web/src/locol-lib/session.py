@@ -18,7 +18,14 @@ USER_CONTEXT_KEYS = [
     'dropdown_list', 'selected_project', 'strategic_survey_data',
     'strategic_survey_completed', 'current_strategic_page', 'strategic_insights',
     'brainstorming_data', 'strategic_llm_loading', 'questions_config',
-    'show_create_project', 'available_question_sets'
+    'show_create_project', 'available_question_sets',
+    # Sidebar caches (main.py). They hold project names and starred idea titles, so
+    # leaving them would show one user's titles to the next person to log in in the
+    # same tab (CORE-47).
+    'sidebar_nav_projects', 'sidebar_nav_ideas_cache', 'sidebar_nav_working_items',
+    'nav_expanded_project',
+    # Where to land after logging in, until home_page() acts on it (CORE-47).
+    '_start_page_pending',
 ]
 
 # Shown once on the login form after a forced sign-out.

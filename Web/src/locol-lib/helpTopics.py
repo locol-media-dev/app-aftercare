@@ -25,6 +25,7 @@ HELP_TOPICS = {
     "project-survey": "Campaign Projects, the project survey",
     "post-ideas": "Campaign Projects, the insights page",
     "generating-content": "Campaign Projects, the Generate Content section",
+    "hot-list": "Hot List",
     "settings": "Config Manager",
     "content-editor": "Content Editor (FrontEnd/src/index.html links here directly)",
 }

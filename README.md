@@ -42,8 +42,8 @@ To do that it manages the whole cycle in one place:
    then finished by hand in a built-in rich-text editor with the AI on call for
    re-writes.
 
-Along the way you can star the post ideas you're working on, and the sidebar's
-**⭐ Working on** list brings you back to them. You can also do all of this in
+Along the way you can star the post ideas you're working on, and the
+**🔥 Hot List** brings you back to them, along with the ones you drafted last. You can also do all of this in
 conversation from an AI assistant such as Claude: Locol has an
 [MCP](https://modelcontextprotocol.io/) interface, which you connect from
 **🔌 Connect an AI assistant** with a token you can revoke ([docs/mcp.md](./docs/mcp.md)).

@@ -29,6 +29,7 @@ from channelsClient import (
 from htmlSanitize import sanitize_generated_html
 from generate_items_models import MAX_IDEAS_PER_BATCH
 from voices import voice_selectbox
+from ideaStars import STAR_HELP, UNSTAR_HELP, invalidate_sidebar_ideas, set_idea_star
 from projectState import (
     get_project_data,
     get_available_question_sets,
@@ -583,21 +584,6 @@ def get_business_survey_data():
     
     return survey_data
 
-def invalidate_sidebar_ideas(project_id, expand=False):
-    """Force the sidebar nav to re-fetch this project's ideas on the next render.
-
-    The sidebar renders its 💡 entries from project_brainstorm_ideas via a
-    per-project cache (see render_campaign_projects_nav in main.py), so any
-    write to that table has to drop the cached copy or the nav goes stale.
-    """
-    st.session_state.setdefault("sidebar_nav_ideas_cache", {}).pop(project_id, None)
-    # The ⭐ Working on section lists ideas from every project, so any idea write -
-    # a star, a delete, a regenerate - can change it (CORE-44).
-    st.session_state.pop("sidebar_nav_working_items", None)
-    if expand:
-        st.session_state.nav_expanded_project = project_id
-
-
 def toggle_idea_star(project_id, idea):
     """Flip an idea's ⭐ "working on" marker and save it straight away (CORE-44).
 
@@ -605,23 +591,14 @@ def toggle_idea_star(project_id, idea):
     PUT and never a resave of the idea list. The local copy is updated so the card
     shows the new state on the rerun without refetching the ideas.
     """
-    idea_id = idea.get('id')
-    new_value = not idea.get('starred', False)
-    try:
-        response = api_put(
-            f"{LOCOL_API_URL}/api/projects/{project_id}/ideas/{idea_id}/star",
-            json={"starred": new_value},
-            headers=get_api_headers(),
-            timeout=10,
-        )
-    except requests.exceptions.RequestException:
-        st.error("Couldn't update the star. Check your connection and try again.")
+    outcome, starred, message = set_idea_star(project_id, idea.get('id'), not idea.get('starred', False))
+    if outcome == "gone":
+        st.error(f"{message} Reload the page to update the list.")
         return
-    if response.status_code != 200:
-        st.error("Couldn't update the star. Reload the page and try again.")
+    if outcome != "ok":
+        st.error(message)
         return
-    idea['starred'] = bool(response.json().get("starred"))
-    invalidate_sidebar_ideas(project_id)
+    idea['starred'] = starred
     st.rerun()
 
 
@@ -1366,8 +1343,7 @@ def display_brainstorm_ideas_table(brainstorm_data):
             if st.button(
                 "⭐" if is_starred else "☆",
                 key=f"star_{idea_id}",
-                help="Remove from your working list" if is_starred
-                     else "Star this idea to keep it in your working list",
+                help=UNSTAR_HELP if is_starred else STAR_HELP,
             ):
                 # Toggling reruns the page, which would throw away an open edit.
                 if st.session_state.get("manual_edit_idea_id") is not None:
@@ -1796,7 +1772,7 @@ def delete_idea_from_brainstorm_data(idea_id):
         # Save to database if project is selected
         if hasattr(st.session_state, 'selected_project') and st.session_state.selected_project:
             save_brainstorming_ideas_to_db(st.session_state.selected_project, st.session_state.brainstorming_data['data'])
-            # The sidebar's 💡 list and ⭐ Working on are cached: without this the
+            # The sidebar's 💡 list and its starred ideas are cached: without this the
             # deleted idea stayed in both until the next login.
             invalidate_sidebar_ideas(st.session_state.selected_project)
 

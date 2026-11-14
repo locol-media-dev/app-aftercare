@@ -175,7 +175,7 @@ could each delete the other's new project.
 | `add_post_idea` | Edit | One more idea, on one of your enabled channels, last or at a position. Position 1 needs `replace_introduction: true` |
 | `update_post_idea` | Edit | Changes some fields; the draft, history and star stay attached |
 | `delete_post_idea` | Edit | Shows what it would delete; deletes only with `confirm: true`. Draft history is kept |
-| `set_post_idea_star` | Edit | Stars or unstars an idea: the same ⭐ as the web app's idea cards and **⭐ Working on** |
+| `set_post_idea_star` | Edit | Stars or unstars an idea: the same ⭐ as the web app's idea cards and **🔥 Hot List** |
 
 ### Drafts
 
@@ -240,7 +240,7 @@ A manual check against a Compose install (`LOCOL_MCP_ENABLED` is on there by def
    app and check the result is where the web app would have put it:
    - survey answers on **📝 Business Survey**;
    - projects under **📁 Campaign Projects**;
-   - ideas on the project page, with ⭐ for starred ones and in **⭐ Working on**;
+   - ideas on the project page, with ⭐ for starred ones, and on the **🔥 Hot List**, whose two tables are the same starred and recent lists "catch me up" returns;
    - drafts on the idea cards and in the Content Editor's **History**;
    - voices in **🎤 Find your voice**.
 4. Star an idea in the web app, then ask "what was I working on?". The assistant should

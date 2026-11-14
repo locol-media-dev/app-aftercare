@@ -6,7 +6,7 @@ See the [root README](../README.md) for how this fits into the overall project.
 
 ## User journey
 
-`src/main.py` sets up navigation once a user is authenticated. The sidebar's **⭐ Working on** section lists the post ideas you've starred and the ones you drafted most recently, and leads straight to each. The stages are:
+`src/main.py` sets up navigation once a user is authenticated. The sidebar's **🔥 Hot List** opens `locol-lib/hotList.py`, the ideas you've starred and the ones you drafted most recently (the same lists as MCP "Catch me up"), and lists the starred ones under it as shortcuts. A user can make the Hot List their start page after login (CORE-46, CORE-47). The stages are:
 
 1. **Home** — unauthenticated visitors see login/register forms (`POST /api/login-user`, `/api/register-user` on BackEnd); on successful login, `Web` mints its own session token locally — signing it with an RSA private key, then encrypting it to BackEnd's EC public key (see [Configuration](#configuration) and [docs/jwt.md](../docs/jwt.md)) — and shows a guided overview of the stages below.
 2. **Find Your Voice** *(optional)* — write and save reusable "voice" profiles (writing-style prompts) that steer content generation; a project's chosen voice is layered onto the system prompt of every draft it generates. A voice can be written by hand, or recommended by the AI from a few pasted samples of your own writing.

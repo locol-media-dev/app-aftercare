@@ -194,7 +194,7 @@ def delete_post_idea(project_id: str, idea_id: str, confirm: bool = False) -> di
 @user_tool(scope="write", idempotent=True, story="CORE-39, CORE-44", title="Star a post idea",
            description="""
 Star (starred: true) or unstar an idea: the user's marker for what they're working on.
-Stars show in the web app's Working on list and lead get_overview. Only star or unstar
+Stars show on the web app's Hot List and lead get_overview. Only star or unstar
 when the user asks.
 """)
 def set_post_idea_star(project_id: str, idea_id: str, starred: bool) -> dict:

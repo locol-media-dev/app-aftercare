@@ -25,6 +25,7 @@ from .connect_assistant_page import ConnectAssistantPage
 from .content_editor_page import ContentEditorPage
 from .find_your_voice_page import FindYourVoicePage
 from .home_page import HomePage
+from .hot_list_page import HotListPage
 from .idea_card import IdeaCard, IdeaEditPanel
 from .login_page import LoginPage
 from .sidebar import Sidebar
@@ -39,6 +40,7 @@ __all__ = [
     "ContentEditorPage",
     "FindYourVoicePage",
     "HomePage",
+    "HotListPage",
     "IdeaCard",
     "IdeaEditPanel",
     "LoginPage",

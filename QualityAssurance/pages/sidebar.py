@@ -66,15 +66,21 @@ class Sidebar:
     def go_to_business_survey(self) -> None:
         self.go_to_business_survey_page(0)
 
-    # ---- working on section (CORE-44) -----------------------------------
+    # ---- hot list section (CORE-44, CORE-46) -----------------------------
+
+    def go_to_hot_list(self) -> None:
+        """🔥 Hot List, the section heading: opens the Hot List screen."""
+        self.region.click_key("nav_hot_list")
 
     def working_on_items(self) -> list[str]:
-        """Entries under ⭐ Working on, as "idea · project". Empty when the section is hidden."""
+        """The starred ideas under 🔥 Hot List, as "idea · project" (without the ⭐).
+        Empty when nothing is starred."""
         buttons = self.region.root.locator('[class*="st-key-nav_working_"] button:visible')
-        return [buttons.nth(i).inner_text().strip() for i in range(buttons.count())]
+        return [buttons.nth(i).inner_text().strip().removeprefix("⭐ ").strip()
+                for i in range(buttons.count())]
 
     def open_working_on(self, idea_title: str) -> None:
-        """Jump to a starred idea from the ⭐ Working on section."""
+        """Jump to a starred idea from under 🔥 Hot List."""
         self.region.root.locator(
             f'[class*="st-key-nav_working_"] button:visible:has-text("{idea_title}")'
         ).first.click()

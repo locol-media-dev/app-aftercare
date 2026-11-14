@@ -50,7 +50,7 @@ Source lives in `src/`, grouped by concern:
 
 **Per-user data & config**
 - `db_manager.py` — manages one SQLite database per user (`db/users/<user_id>.sqlite`), including path sanitization, an async-safe "current user" context (which an MCP call pins, so it can't be switched to another user), and first-time table creation/seeding.
-- `item_stars.py` — the ☆/⭐ marks on the post ideas a user is working on, and the working list (starred, then recently drafted) behind the sidebar's **⭐ Working on** and the assistant's "Catch me up" (CORE-44).
+- `item_stars.py` — the ☆/⭐ marks on the post ideas a user is working on, and the working list (starred, then recently drafted) behind the **🔥 Hot List** (screen and sidebar) and the assistant's "Catch me up" (CORE-44).
 - `llm_selection.py` — which LLM row writes a user's content (**✅ Use for generation**); every pipeline step builds its agent from it (CORE-23).
 - `config_manager.py` — CRUD for a user's LLM/Channel/Prompt configs. LLM API keys are encrypted at rest and only ever returned to clients masked (last 4 characters visible).
 - `db_crypto.py` — Fernet encryption helpers used to store LLM API keys at rest. A value that won't decrypt is never assumed to be plaintext and never written back: `decrypt_value()` raises `UndecryptableValue`, and `decrypt_or_none()` returns `None` for callers that are only scanning for a marker prefix.
@@ -103,7 +103,7 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
 | `LOCOL_PASSWORD_MIN_LENGTH` | `6` | Shortest password accepted at registration, in characters (after NFKC). Web reads it too, for the form hint. A deliberately low floor; the cloud password-policy plugin enforces more. See `src/password_policy.py`. |
 | `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. A fixed 72-byte limit (bcrypt) applies on top. Invalid values: both fall back to 6/64, with an `[ERROR]`. |
 | `LOCOL_QUESTION_SETS_LOCATION` | `../Web/question-sets` (from `BackEnd/`) | Where BackEnd reads the survey question sets, for the MCP survey tools. The default is the directory Web reads, which is also where k8s mounts the question-sets ConfigMap, so it rarely needs setting. See `src/question_sets.py`. |
-| `LOCOL_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list returns (sidebar **⭐ Working on**, MCP "Catch me up"), 1–20. See `src/item_stars.py`. |
+| `LOCOL_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list returns (**🔥 Hot List**, MCP "Catch me up"), 1–20. See `src/item_stars.py`. |
 | `LOCOL_LLM_RATE_LIMIT` | `20/minute` | Per-user ceiling on each route that calls an LLM (drafting, re-prompting, story and post ideas, voice analysis). MCP tools that reach an LLM share it. |
 | `LOCOL_LLM_BATCH_RATE_LIMIT` | `5/minute` | Per-user ceiling on `/api/generate-project-items`, which makes one LLM call per selected idea, and on MCP `generate_drafts`. |
 | `LOCOL_MCP_ENABLED` | *(unset — off)* | The MCP interface for AI assistants: `/api/mcp` and the assistant token routes, and Web's **🔌 Connect an AI assistant** page. Read by Web too. Compose turns it on. See [docs/mcp.md](../docs/mcp.md). |
@@ -192,6 +192,7 @@ A representative (non-exhaustive) list of endpoints:
 - **Content generation:** `POST /api/llm-invoke/`, `POST /api/persist-content/`, `POST /api/get-history/`
 - **Brainstorming/projects:** `POST /api/brainstorm-idea`, `GET /api/get-project-brainstorming-ideas`, `POST /api/generate-project-items`, `POST /api/save-project`
 - **Projects and stars:** `POST /api/projects` (create one), `PUT /api/projects/{project_id}/ideas/{idea_id}/star`, `GET /api/working-items`
+- **Preferences:** `GET`/`PUT /api/start-page` (`home` or `hot_list`: the screen to land on after logging in, CORE-47)
 - **Voice/story tools:** `POST /api/findYourVoice`, `GET/POST/PUT/DELETE /api/voices`, `GET/PUT /api/projects/{project_id}/voice`, `GET /api/get-story-ideas`
 - **Choosing the LLM:** `GET/PUT /api/llm-selection`
 - **Plugin UI actions:** `GET /api/plugin-ui/actions`, `POST /api/plugin-ui/actions/{plugin}/{action_id}`

@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager, suppress
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.concurrency import run_in_threadpool
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -294,6 +294,25 @@ async def _get_working_items(recent_limit: Optional[int] = Query(None, ge=1, le=
     """
     from item_stars import working_items
     return await run_in_threadpool(working_items, recent_limit)
+
+
+class StartPageUpdate(BaseModel):
+    # Mirrors user_preferences.ALLOWED_START_PAGES; anything else is a 422.
+    start_page: Literal["home", "hot_list"]
+
+
+@app.get("/api/start-page")
+async def _get_start_page(user_id: str = Depends(ensure_user_context)):
+    """The screen this user lands on after logging in (CORE-47): home or hot_list."""
+    from user_preferences import get_start_page
+    return await run_in_threadpool(get_start_page)
+
+
+@app.put("/api/start-page")
+async def _set_start_page(body: StartPageUpdate, user_id: str = Depends(ensure_user_context)):
+    """Choose the screen to land on after logging in (CORE-47)."""
+    from user_preferences import set_start_page
+    return await run_in_threadpool(set_start_page, body.start_page)
 
 
 # ---- Assistant access tokens (CORE-34) ---------------------------------------

@@ -24,6 +24,7 @@ from session import NOTICE_KEY, clear_user_context, sign_out
 # survey.py, ...) from here: that re-runs the page's top-level Streamlit code on
 # every page and makes any error in it break the whole app's sidebar.
 from projectState import select_project
+from ideaStars import EDIT_IN_PROGRESS, idea_edit_in_progress, open_idea
 from surveyPages import get_business_survey_pages
 
 # Set page config at the module level (before any other streamlit commands)
@@ -186,6 +187,9 @@ def show_login_form():
                     st.session_state.user_id = new_user_id
                     st.session_state.jwt_token = result["jwt_token"]
                     st.session_state.username = username
+                    # Read with the new session's token; home_page() acts on it once
+                    # (apply_start_page, CORE-47).
+                    st.session_state["_start_page_pending"] = fetch_start_page()
                     st.success(result["message"])
                     st.rerun()
                 elif result.get("holds"):
@@ -503,6 +507,36 @@ def show_auth_notices():
         st.success(escape_markdown(result["message"]))
 
 
+def fetch_start_page():
+    """The screen this user chose to land on after logging in (CORE-47): "home" or
+    "hot_list". Any failure means Home: login must never fail over this (§4.7)."""
+    try:
+        response = api_get(f"{LOCOL_API_URL}/api/start-page", headers=get_api_headers(), timeout=5)
+        if response.status_code == 200:
+            return response.json().get("start_page", "home")
+        print(f"[WARN] Reading the start page answered {response.status_code}; opening Home")
+    except requests.exceptions.RequestException as e:
+        print(f"[WARN] Reading the start page failed ({e!r}); opening Home")
+    return "home"
+
+
+def apply_start_page():
+    """Once per login: open the Hot List if that's the user's start page (CORE-47).
+
+    The flag is set by the login form and popped here, so it acts once; afterwards
+    🏠 Home opens Home. A screen that is waiting for the person - an assistant asking to
+    connect, an emailed link - always wins, so the flag is dropped instead. The value
+    is a fixed token mapped to a page registered here, never a path from the server.
+    """
+    pending = st.session_state.pop("_start_page_pending", None)
+    if not pending or not st.session_state.get("authenticated"):
+        return
+    if any(st.session_state.get(k) for k in ("_authorize_request", "_authorize_redirect", "_redeem_token")):
+        return
+    if pending == "hot_list":
+        st.switch_page("locol-lib/hotList.py")
+
+
 # Define page functions
 def home_page():
     """Home page with overview"""
@@ -511,7 +545,9 @@ def home_page():
     consume_authorize_link()
     # A pending assistant sign-in takes the page once the person is logged in (CORE-43).
     if st.session_state.get("authenticated") and render_assistant_consent():
+        st.session_state.pop("_start_page_pending", None)
         return
+    apply_start_page()
 
     col_logo, col_title, col_badge = st.columns([0.5, 3, 2])
     with col_logo:
@@ -1062,13 +1098,11 @@ def render_business_survey_nav(pg, business_survey_page):
                             st.switch_page("locol-lib/survey.py")
 
 
-def _idea_edit_in_progress():
-    """True only if the user is genuinely mid-edit (clicked "Edit" and hasn't saved/cancelled)."""
-    return st.session_state.get("manual_edit_idea_id") is not None
+_idea_edit_in_progress = idea_edit_in_progress
 
 
 def _fetch_sidebar_working_items():
-    """Fetch the starred ideas for the sidebar's Working on section (CORE-44)."""
+    """Fetch the starred ideas for the sidebar's Hot List section (CORE-44, CORE-46)."""
     try:
         response = api_get(f"{LOCOL_API_URL}/api/working-items", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
@@ -1079,38 +1113,41 @@ def _fetch_sidebar_working_items():
     return []
 
 
-def render_working_on_nav(pg, project_survey_page):
-    """Global sidebar: every starred idea, across projects, above Campaign Projects.
+def render_hot_list_nav(pg, hot_list_page, project_survey_page):
+    """Global sidebar: 🔥 Hot List, with every starred idea under it (CORE-44, CORE-46).
 
-    Hidden when nothing is starred. Cached like the project list and dropped whenever a
-    star changes (projectSurvey.toggle_idea_star).
+    The heading is a button that opens the Hot List screen, and is always there. The
+    starred ideas below it, as "idea · project", jump straight to that idea; with
+    nothing starred there are none. Cached like the project list and dropped whenever a
+    star changes (ideaStars.invalidate_sidebar_ideas).
     """
     if "sidebar_nav_working_items" not in st.session_state:
         st.session_state.sidebar_nav_working_items = _fetch_sidebar_working_items()
     starred = st.session_state.sidebar_nav_working_items
-    if not starred:
-        return
 
     with st.sidebar:
-        st.markdown("**⭐ Working on**")
+        on_hot_list = (pg.url_path == hot_list_page.url_path)
+        if st.button("🔥 Hot List", key="nav_hot_list", help="Your starred and recent ideas",
+                     use_container_width=True):
+            if _idea_edit_in_progress():
+                st.warning(EDIT_IN_PROGRESS)
+            elif on_hot_list:
+                st.rerun()
+            else:
+                st.switch_page(hot_list_page)
+
         on_project_page = (pg.url_path == project_survey_page.url_path)
         for item in starred:
             pid = item.get("project_id")
             idea_id = item.get("idea_id")
-            label = f"{item.get('title', 'Untitled idea')} · {item.get('project_name', '')}"
-            if st.button(escape_markdown(label), key=f"nav_working_{pid}_{idea_id}", use_container_width=True):
-                if _idea_edit_in_progress():
-                    st.warning("⚠️ Please save or cancel your idea edits before navigating.")
-                else:
-                    already_here = on_project_page and st.session_state.get("selected_project") == pid
-                    if st.session_state.get("selected_project") != pid:
-                        select_project(pid, item.get("project_name", pid))
-                    st.session_state.navigate_to_idea = idea_id
-                    st.session_state.current_page = "campaign_insights"
-                    if already_here:
-                        st.rerun()
-                    else:
-                        st.switch_page("locol-lib/projectSurvey.py")
+            label = f"⭐ {item.get('title', 'Untitled idea')} · {item.get('project_name', '')}"
+            # Same [1, 5] indent as the Business Survey pages under their heading.
+            _, button_col = st.columns([1, 5])
+            with button_col:
+                if st.button(escape_markdown(label), key=f"nav_working_{pid}_{idea_id}",
+                             use_container_width=True):
+                    open_idea(pid, item.get("project_name", pid), idea_id,
+                              already_on_project_page=on_project_page)
 
 
 def render_campaign_projects_nav(pg, project_survey_page):
@@ -1247,6 +1284,7 @@ init_auth_session()
 
 # Create pages using st.Page
 home = st.Page(home_page, title="🏠 Home", icon="🏠", default=True)
+hot_list = st.Page("locol-lib/hotList.py", title="🔥 Hot List", icon="🔥")
 
 # Survey pages (only if authenticated)
 business_survey = st.Page("locol-lib/survey.py", title="📝 Business Survey", icon="📝")
@@ -1269,14 +1307,14 @@ connect_assistant = (
 if st.session_state.authenticated:
     # Show full navigation for authenticated users
     pg = st.navigation({
-        "🏠 Main": [home],
+        "🏠 Main": [home, hot_list],
         "📋 Survey Tools": [business_survey, project_survey],
         "⚙️ Settings and Tools": [config_manager, find_your_voice]
                                  + ([connect_assistant] if connect_assistant else [])
     })
     render_home_nav(pg, home)
     render_business_survey_nav(pg, business_survey)
-    render_working_on_nav(pg, project_survey)
+    render_hot_list_nav(pg, hot_list, project_survey)
     render_campaign_projects_nav(pg, project_survey)
     render_settings_and_tools_nav(pg, config_manager, find_your_voice, connect_assistant)
 else:
