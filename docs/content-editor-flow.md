@@ -354,6 +354,15 @@ an item" is by definition its newest row.
 | `rag_on_off` | Always `false` from the editor — the RAG toggle is commented out in the UI, and `invoke()`'s RAG branch is a stub (it passes `NO_RETRIEVED_CONTEXT`; no retriever is wired up). |
 | `raw_output` | HTML (LLM path) or plain text (save path) — the one column Web reads. |
 
+**Rows written by an AI assistant** ([mcp.md](./mcp.md), `generate_drafts`,
+`revise_draft` and `save_draft`) are the same kind of row, so they appear in **History**
+and load into the editor like any other.
+- `fields` holds `mcp:generated`, `mcp:revised` or `mcp:saved` instead of the editor's
+  JSON, so a version's origin is recorded rather than guessed.
+- An assistant's save stores HTML in `raw_output` (not plain text), so the formatting
+  survives.
+- `panel_fractions` is empty, so the editor keeps its current layout for that row.
+
 ## 8. Build and deploy relationship
 
 `FrontEnd/` compiles straight into `BackEnd/www/` via the `www` output target in

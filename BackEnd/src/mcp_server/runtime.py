@@ -46,6 +46,7 @@ HANDLER_MODULES: List[str] = [
     "mcp_server.survey_tools",     # CORE-37
     "mcp_server.project_tools",    # CORE-38
     "mcp_server.idea_tools",       # CORE-39
+    "mcp_server.draft_tools",      # CORE-40
 ]
 
 INSTRUCTIONS = """\

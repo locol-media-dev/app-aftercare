@@ -32,6 +32,11 @@ dependencies = [
     # through pydantic-ai; declaring it means the interface can't lose it to a change in
     # that tree. fastmcp, also in uv.lock through pydantic-ai, is not used.
     "mcp>=1.26.0",
+    # markdown-it-py (MIT) turns a draft an AI assistant saves as Markdown into HTML
+    # (src/html_markdown.py, CORE-40), and renders docs/how-to-use.md into BackEnd/help/
+    # (scripts/generate_help_page.py). It was a dev dependency until the MCP save_draft
+    # tool needed it at runtime.
+    "markdown-it-py>=4.0.0",
     "pydantic>=2.11.7",
     "pydantic-ai>=0.4.4",
     # PyYAML (MIT) reads plugins.yaml and the seed config (load_*.py). It was only
@@ -43,9 +48,6 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx>=0.28.1",
-    # markdown-it-py (MIT) renders docs/how-to-use.md into BackEnd/help/
-    # (scripts/generate_help_page.py). The page is committed, so the image never needs it.
-    "markdown-it-py>=4.0.0",
     "pytest>=8.0.0",
 ]
 

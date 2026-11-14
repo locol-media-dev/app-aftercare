@@ -102,3 +102,18 @@ def html_to_text(html: str) -> str:
     blocks = [b.get_text(" ", strip=True) for b in soup.find_all(["p", "h1", "h2", "h3", "li", "blockquote"])]
     text = "\n\n".join(b for b in blocks if b) or soup.get_text(" ", strip=True)
     return _BLANK_LINES.sub("\n\n", text).strip()
+
+
+def markdown_to_html(markdown: str) -> str:
+    """HTML for a draft an assistant saves as Markdown (CORE-40).
+
+    CommonMark plus strikethrough, with raw HTML in the input **escaped**, not passed
+    through: a Markdown draft can't smuggle a script or an iframe into the stored HTML.
+    The result goes through quill_html_to_delta like a generated draft, which keeps only
+    the tags the editor understands.
+    """
+    from markdown_it import MarkdownIt
+    if not markdown or not str(markdown).strip():
+        return ""
+    md = MarkdownIt("commonmark", {"html": False}).enable("strikethrough")
+    return md.render(str(markdown)).strip()

@@ -136,6 +136,21 @@ could each delete the other's new project.
 | `delete_post_idea` | Edit | Shows what it would delete; deletes only with `confirm: true`. Draft history is kept |
 | `set_post_idea_star` | Edit | Stars or unstars an idea: the same ⭐ as the web app's idea cards and **⭐ Working on** |
 
+### Drafts
+
+| Tool | Access | What it does |
+|---|---|---|
+| `generate_drafts` | Generate (one AI call per idea) | Drafts up to 3 ideas per call (`LOCOL_MCP_MAX_DRAFTS_PER_CALL`) from each channel's drafting template, in the project voice, and reports progress after each. One failure doesn't stop the rest. Counts once against the batch limit, like the web app's 🚀 Generate Content |
+| `revise_draft` | Generate (one AI call) | Re-prompts the latest draft with your instruction, as the Content Editor's re-prompt does: the channel's editor template, with `{Content}` set to the draft and `{Additional_Context}` to the instruction |
+| `save_draft` | Edit | Saves your own text as the newest version, without AI. Markdown, or HTML reduced to the same safe tags |
+
+Every version lands in the Content Editor's **History** pane, and the idea card shows the
+newest. **Nothing is posted.**
+
+Why 3 per call: ideas are drafted one after another, and each can take up to
+`LOCOL_LLM_REQUEST_TIMEOUT` (180s). A call has to finish inside the ingress read timeout
+(240s) and the assistant's own timeout. Raise the cap only together with those.
+
 ### Voices
 
 | Tool | Access | What it does |

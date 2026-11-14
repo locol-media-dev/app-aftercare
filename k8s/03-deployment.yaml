@@ -183,6 +183,12 @@ spec:
               name: locol-ai-config
               key: LOCOL_MCP_RATE_LIMIT
               optional: true
+        - name: LOCOL_MCP_MAX_DRAFTS_PER_CALL
+          valueFrom:
+            configMapKeyRef:
+              name: locol-ai-config
+              key: LOCOL_MCP_MAX_DRAFTS_PER_CALL
+              optional: true
         - name: LOCOL_QUESTION_SETS_LOCATION
           valueFrom:
             configMapKeyRef:

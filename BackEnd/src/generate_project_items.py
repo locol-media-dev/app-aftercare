@@ -25,12 +25,22 @@ def channel_writing_context(channel_id):
     return channel.get("guidance") or "", str(max_length) if max_length else ""
 
 
-async def process_generate_project_items(request: GenerateItemsRequest) -> GenerateItemsResponse:
+# Shown on an idea that failed to draft. The exception itself is logged, never returned:
+# it can carry provider error text, URLs or keys (the CORE-10 rule).
+GENERATION_FAILED = "The AI request failed or timed out. Try this one again."
+
+
+async def process_generate_project_items(request: GenerateItemsRequest, on_progress=None,
+                                         history_fields: str = "") -> GenerateItemsResponse:
     """
     Process generate project items request by merging selected ideas with existing project items
     
     Parameters:
         request (GenerateItemsRequest): The request containing project_id and selected_ideas
+        on_progress: optional async callable(done, total, title), awaited after each idea.
+            The MCP generate_drafts tool reports progress with it (CORE-40); REST passes none.
+        history_fields: stored in each query_history row's `fields` column. MCP passes
+            "mcp:generated" so a version's origin is recorded, not guessed (CORE-36).
         
     Returns:
         GenerateItemsResponse: Success/error response with item count
@@ -46,7 +56,8 @@ async def process_generate_project_items(request: GenerateItemsRequest) -> Gener
         processed_items_dict = {}
         
         # Process each selected idea
-        for selected_idea in request.selected_ideas:
+        total = len(request.selected_ideas)
+        for done, selected_idea in enumerate(request.selected_ideas, start=1):
             idea_dict = selected_idea.dict()
             
             # Channel template first, else the generic platform:* template (CORE-28)
@@ -100,7 +111,7 @@ async def process_generate_project_items(request: GenerateItemsRequest) -> Gener
                         channel_id=channel_id,
                         prompt_id=prompt_template['id'],
                         content=context,
-                        fields="",
+                        fields=history_fields,
                         llm=resolve_pipeline_llm_id(),
                         prompt_template=prompt_template['template'],
                         query=question,
@@ -120,10 +131,10 @@ async def process_generate_project_items(request: GenerateItemsRequest) -> Gener
                     idea_dict['timestamp'] = rag_result.timestamp if hasattr(rag_result, 'timestamp') else None
                     
                 except Exception as e:
-                    error_msg = f"Error generating content for idea {selected_idea.id}: {str(e)}"
-                    logger.error(error_msg, exc_info=DEBUG)
+                    logger.error("Error generating content for idea %s: %s", selected_idea.id, e,
+                                 exc_info=DEBUG)
                     idea_dict['generated_content'] = None
-                    idea_dict['generation_error'] = str(e)
+                    idea_dict['generation_error'] = GENERATION_FAILED
             else:
                 error_msg = (
                     f"No drafting template for {selected_idea.platform}. Add one in Config "
@@ -143,6 +154,12 @@ async def process_generate_project_items(request: GenerateItemsRequest) -> Gener
             
             # Add the processed item to the return dictionary
             processed_items_dict[idea_dict['id']] = items_dict[idea_dict['id']].copy()
+
+            if on_progress is not None:
+                try:
+                    await on_progress(done, total, selected_idea.title)
+                except Exception as e:  # progress is a courtesy; never fail the batch for it
+                    logger.warning("Progress report failed: %s", e)
         
         # Convert to DropDownItem list for persistence
         current_datetime = datetime.now().isoformat()
@@ -182,8 +199,9 @@ async def process_generate_project_items(request: GenerateItemsRequest) -> Gener
         )
         
     except Exception as e:
+        logger.error("Generating project items failed for %s: %s", request.project_id, e, exc_info=True)
         return GenerateItemsResponse(
             success=False,
             message="Failed to generate project items",
-            error=str(e)
+            error="Something went wrong generating these drafts. Try again."
         )

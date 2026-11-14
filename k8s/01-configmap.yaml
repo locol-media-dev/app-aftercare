@@ -132,6 +132,9 @@ data:
   # Ceiling on all MCP calls per assistant token, slowapi "<count>/<period>" form. LLM
   # tools also count against LOCOL_LLM_RATE_LIMIT / _BATCH_ like their REST routes.
   # LOCOL_MCP_RATE_LIMIT: "120/minute"
+  # Ideas one generate_drafts call may draft. They run one after another, each up to
+  # LOCOL_LLM_REQUEST_TIMEOUT: raise only together with the ingress proxy-read-timeout.
+  # LOCOL_MCP_MAX_DRAFTS_PER_CALL: "3"
   # Where BackEnd reads the question sets for the MCP survey tools. The image default
   # is /app/Web/question-sets, which is where the question-sets ConfigMap is mounted
   # below, so leave this unset unless you move that mount.
