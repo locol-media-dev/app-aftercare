@@ -48,6 +48,15 @@ def _password_limits():
 
 PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH = _password_limits()
 
+# The MCP interface (CORE-32 … CORE-43). Read by both services, which share a container:
+# BackEnd serves /api/mcp and the token routes, Web shows the Connect an AI assistant
+# page. Same parsing as BackEnd/src/mcp_flags.py.
+_TRUTHY = ("1", "true", "yes", "on")
+MCP_ENABLED = os.environ.get('LOCOL_MCP_ENABLED', '').strip().lower() in _TRUTHY
+MCP_OAUTH_ENABLED = MCP_ENABLED and (
+    os.environ.get('LOCOL_MCP_OAUTH_ENABLED', '').strip().lower() in _TRUTHY
+)
+
 
 def get_api_headers():
     """Get headers with JWT token for API calls"""

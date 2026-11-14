@@ -15,7 +15,7 @@ for path in (current_dir, locol_lib_dir):
 LOGO_PATH = os.path.join(current_dir, "locol-logo.png")
 
 from apiClient import api_get
-from apiClient import LOCOL_API_URL, LOCOL_WWW_URL, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, get_api_headers
+from apiClient import LOCOL_API_URL, LOCOL_WWW_URL, MCP_ENABLED, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, get_api_headers
 from plainText import escape_markdown, bullet_list
 from helpLinks import help_button, title_with_help
 from pluginActions import action_buttons
@@ -1090,8 +1090,9 @@ def render_campaign_projects_nav(pg, project_survey_page):
                                     st.switch_page("locol-lib/projectSurvey.py")
 
 
-def render_settings_and_tools_nav(pg, config_manager_page, find_your_voice_page):
-    """Global sidebar: Settings and Tools (Config Manager, Find your voice)."""
+def render_settings_and_tools_nav(pg, config_manager_page, find_your_voice_page, connect_assistant_page=None):
+    """Global sidebar: Settings and Tools (Config Manager, Find your voice, and Connect an
+    AI assistant when MCP is on)."""
     with st.sidebar:
         st.markdown("**⚙️ Settings and Tools**")
 
@@ -1108,6 +1109,14 @@ def render_settings_and_tools_nav(pg, config_manager_page, find_your_voice_page)
                 st.rerun()
             else:
                 st.switch_page("locol-lib/findYourVoice.py")
+
+        if connect_assistant_page is not None:
+            on_connect_page = (pg.url_path == connect_assistant_page.url_path)
+            if st.button("🔌 Connect an AI assistant", key="nav_connect_assistant", use_container_width=True):
+                if on_connect_page:
+                    st.rerun()
+                else:
+                    st.switch_page("locol-lib/assistantTokens.py")
 
         # A link, not a page: the guide opens in its own window (helpLinks.py).
         help_button(align="left")
@@ -1131,6 +1140,13 @@ config_manager = st.Page("locol-lib/configManager.py", title="⚙️ Config Mana
 # Voice tools pages
 find_your_voice = st.Page("locol-lib/findYourVoice.py", title="Find your voice", icon="🎤")
 
+# Assistant tokens for the MCP interface (CORE-34). Registered only when MCP is on, so
+# without the flag the page doesn't exist at all.
+connect_assistant = (
+    st.Page("locol-lib/assistantTokens.py", title="🔌 Connect an AI assistant", icon="🔌")
+    if MCP_ENABLED else None
+)
+
 # Create navigation based on authentication status
 if st.session_state.authenticated:
     # Show full navigation for authenticated users
@@ -1138,12 +1154,13 @@ if st.session_state.authenticated:
         "🏠 Main": [home],
         "📋 Survey Tools": [business_survey, project_survey],
         "⚙️ Settings and Tools": [config_manager, find_your_voice]
+                                 + ([connect_assistant] if connect_assistant else [])
     })
     render_home_nav(pg, home)
     render_business_survey_nav(pg, business_survey)
     render_working_on_nav(pg, project_survey)
     render_campaign_projects_nav(pg, project_survey)
-    render_settings_and_tools_nav(pg, config_manager, find_your_voice)
+    render_settings_and_tools_nav(pg, config_manager, find_your_voice, connect_assistant)
 else:
     # Show only home page for unauthenticated users
     pg = st.navigation({

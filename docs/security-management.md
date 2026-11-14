@@ -455,7 +455,11 @@ encryption key, which lives in a different Kubernetes Secret.
 because the file is never opened.
 
 **A forged session is not possible.** Minting a token requires a private key that only
-`Web` holds.
+`Web` holds. With the MCP interface on there is a second credential: assistant access
+tokens, which a logged-in user creates and which are stored as SHA-256 hashes in the
+shared database ([mcp.md](./mcp.md)). Forging one means writing that database, which
+already exposes every user's data. So the database file joins the private key as what
+must not be writable by an attacker ([jwt.md §11](./jwt.md#11-what-this-protects-against--and-what-it-doesnt)).
 
 **What is not defended:** anything that follows from an attacker holding both a database
 file *and* the encryption key; anything that follows from a token being copied while

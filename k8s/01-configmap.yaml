@@ -122,6 +122,14 @@ data:
   # "Working on", MCP "Catch me up"), 1-20. BackEnd only. Default shown.
   # LOCOL_RECENT_ITEMS_LIMIT: "5"
 
+  # ---- MCP interface for AI assistants (off by default) -----------------------
+  # Serves /api/mcp and the Connect an AI assistant page (docs/mcp.md). Read by
+  # BackEnd and Web, which share the container. 03-deployment.yaml reads every key
+  # here as optional.
+  # LOCOL_MCP_ENABLED: "true"
+  # Live assistant tokens one user may hold. Default shown.
+  # LOCOL_MCP_MAX_TOKENS_PER_USER: "10"
+
   # ---- Plugins (off by default) ------------------------------------------------
   # Operator-configured webhook plugins: see docs/plugins.md and docs/deploy-k8s.md
   # "Enabling plugins". All of these are read by BackEnd only, and 03-deployment.yaml

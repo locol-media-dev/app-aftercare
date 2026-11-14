@@ -162,3 +162,29 @@ def init_shared_schema() -> None:
                 expires_at REAL NOT NULL
             )
         """)
+        # Assistant access tokens for the MCP interface (assistant_tokens.py, CORE-34).
+        # Shared, not per-user: the token is what *selects* the user, so it has to be
+        # found before any user file can be opened. Only the SHA-256 is stored. Times
+        # are unix seconds. source is 'manual' (created on the Connect page) or 'oauth'
+        # (CORE-43); parent_id links an OAuth access token to its refresh token family.
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS assistant_tokens (
+                id TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                token_hash TEXT NOT NULL UNIQUE,
+                scopes TEXT NOT NULL,
+                kind TEXT NOT NULL DEFAULT 'access',
+                source TEXT NOT NULL DEFAULT 'manual',
+                client_id TEXT,
+                parent_id TEXT,
+                created_at REAL NOT NULL,
+                last_used_at REAL,
+                expires_at REAL NOT NULL,
+                revoked_at REAL
+            )
+        """)
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS assistant_tokens_by_user
+            ON assistant_tokens (user_id, created_at)
+        """)

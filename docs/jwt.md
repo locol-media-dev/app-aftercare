@@ -571,6 +571,17 @@ claiming to be another user, because minting one requires the private key, which
 `Web` has. Editing an existing token — swapping in a different `user_id`, pushing `exp`
 further out — breaks the signature and the request is rejected.
 
+> **A second credential exists when MCP is on.** With `LOCOL_MCP_ENABLED`, a user can
+> create **assistant access tokens** for an AI assistant
+> ([mcp.md](./mcp.md), `BackEnd/src/assistant_tokens.py`). They are not JWTs: random
+> `lca_…` strings whose SHA-256 is stored in the shared database. They are only
+> accepted at `/api/mcp`, never by the REST routes above. They can be scoped, revoked
+> at once, and last 30 days to a year. They change one claim in this section:
+> "minting requires the private key" is no longer the whole story, because anyone who
+> can **write the shared database** can insert a token hash for any user. That same
+> access already exposes every user's data, so it adds no new route to it. It does
+> mean the database file, not only the key, is what has to be protected.
+
 **It protects against a stolen token being useful forever.** Twenty-four hours after
 issue, it's fabric.
 

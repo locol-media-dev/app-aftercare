@@ -283,6 +283,51 @@ async def _get_working_items(recent_limit: Optional[int] = Query(None, ge=1, le=
     from item_stars import working_items
     return await run_in_threadpool(working_items, recent_limit)
 
+
+# ---- Assistant access tokens (CORE-34) ---------------------------------------
+# Managed only from a browser session (ensure_user_context): an assistant holding an
+# assistant token cannot reach these routes, so it can't mint itself more. Always
+# registered, so the route inventory test sees one app; 404 while MCP is off.
+
+class AssistantTokenCreate(BaseModel):
+    name: str = Field(..., max_length=200)
+    scopes: list[str] = Field(..., max_length=10)
+    expires_days: int = 90
+
+
+def _require_mcp_enabled():
+    import mcp_flags
+    if not mcp_flags.mcp_enabled():
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+@app.get("/api/assistant-tokens")
+async def _list_assistant_tokens(user_id: str = Depends(ensure_user_context)):
+    """The user's assistant tokens: names, access, dates and status. Never the token."""
+    _require_mcp_enabled()
+    import assistant_tokens
+    return await run_in_threadpool(assistant_tokens.list_for, user_id)
+
+
+@app.post("/api/assistant-tokens")
+@limiter.limit("10/hour", key_func=_user_rate_limit_key)
+async def _create_assistant_token(request: Request, body: AssistantTokenCreate,
+                                  user_id: str = Depends(ensure_user_context)):
+    """Create a token. This response is the only time the token itself is returned."""
+    _require_mcp_enabled()
+    import assistant_tokens
+    return await run_in_threadpool(
+        assistant_tokens.create, user_id, body.name, body.scopes, body.expires_days
+    )
+
+
+@app.delete("/api/assistant-tokens/{token_id}")
+async def _revoke_assistant_token(token_id: str, user_id: str = Depends(ensure_user_context)):
+    """Revoke a token. The next MCP request using it fails."""
+    _require_mcp_enabled()
+    import assistant_tokens
+    return await run_in_threadpool(assistant_tokens.revoke, user_id, token_id)
+
 # =============================================================================
 # Configuration CRUD Endpoints
 # =============================================================================
