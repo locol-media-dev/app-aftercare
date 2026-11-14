@@ -361,6 +361,8 @@ set any of them:
 | `DEBUG` | *(unset)* | Set `true` for verbose LLM/request logging. |
 | `LOCOL_PASSWORD_MIN_LENGTH` | `6` | Shortest password allowed at registration (characters). Read by BackEnd and Web; set on both if you run them separately. |
 | `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest (characters). Passwords over 72 bytes are refused regardless. Invalid values fall back to 6/64 with an `[ERROR]`. |
+| `LOCOL_LLM_RATE_LIMIT` | `20/minute` | Per-user ceiling on each route that calls an LLM. MCP tools that reach an LLM share it. |
+| `LOCOL_LLM_BATCH_RATE_LIMIT` | `5/minute` | Per-user ceiling on batch draft generation (🚀 Generate Content, MCP `generate_drafts`). |
 | `LOCOL_MCP_ENABLED` | *(unset — off)* | The MCP interface for AI assistants ([mcp.md](./mcp.md)). Read by BackEnd and Web; set on both if you run them separately. |
 | `LOCOL_MCP_OAUTH_ENABLED` | *(unset — off)* | OAuth sign-in for MCP clients that need it. Needs `LOCOL_MCP_ENABLED` and `LOCOL_WEB_URL` (for example `http://localhost:8501`). Read by BackEnd and Web. |
 | `LOCOL_MCP_MAX_TOKENS_PER_USER` | `10` | Live assistant tokens one user may hold. |

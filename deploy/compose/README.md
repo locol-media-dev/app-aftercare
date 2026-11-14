@@ -176,6 +176,15 @@ with the older version — release tags never move.
 The full guide — what the entrypoint does, the reverse-proxy and Kubernetes paths, and
 the configuration reference — is [docs/deploy-compose.md][deploy-compose].
 
+## Connect an AI assistant
+
+This install has the MCP interface on, so an assistant such as Claude can work on your
+content with you in conversation. In the app, open **⚙️ Settings and Tools →
+🔌 Connect an AI assistant**, create a token, and paste the address and token it shows
+into your assistant. The token is shown once. It works only for your account, and you can
+revoke it there at any time. Nothing is ever posted for you. Set
+`LOCOL_MCP_ENABLED=false` in `.env` to turn it off. The [MCP guide][mcp] has the details.
+
 ## Security
 
 This stack has no TLS and no reverse proxy. That is fine on a machine you alone use; put
@@ -196,3 +205,4 @@ the project's own notice. Third-party components keep their own licenses, listed
 [how-to-use]: https://github.com/locol-media/locol-content-ai/blob/main/docs/how-to-use.md
 [deploy-compose]: https://github.com/locol-media/locol-content-ai/blob/main/docs/deploy-compose.md
 [security]: https://github.com/locol-media/locol-content-ai/blob/main/docs/security-management.md
+[mcp]: https://github.com/locol-media/locol-content-ai/blob/main/docs/mcp.md

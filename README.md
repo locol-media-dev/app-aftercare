@@ -42,6 +42,13 @@ To do that it manages the whole cycle in one place:
    then finished by hand in a built-in rich-text editor with the AI on call for
    re-writes.
 
+Along the way you can star the post ideas you're working on, and the sidebar's
+**⭐ Working on** list brings you back to them. You can also do all of this in
+conversation from an AI assistant such as Claude: Locol has an
+[MCP](https://modelcontextprotocol.io/) interface, which you connect from
+**🔌 Connect an AI assistant** with a token you can revoke ([docs/mcp.md](./docs/mcp.md)).
+An assistant only ever works on the one account that connected it.
+
 Everything you produce stays yours: each account gets its own database, and nothing
 is posted anywhere. The tool takes you as far as a finished draft — publishing, and
 the judgment about which community it genuinely belongs in, remain with you.
@@ -82,16 +89,17 @@ Working on the code instead? See [Development](#development) below.
 
 ## How it's put together
 
-Three components share one backend:
+Three components share one backend, and AI assistants can use it too:
 
 - **[BackEnd](./BackEnd)** — a FastAPI service that owns accounts, per-user data (SQLite, one database per user), LLM configuration, and content-generation/brainstorming logic. Both UI surfaces below talk to it as their API.
 - **[Web](./Web)** — a Streamlit app that's the main entry point: login/registration, a business survey, campaign brainstorming, and configuration (which LLMs/channels/prompts are available).
 - **[FrontEnd](./FrontEnd)** — the source project for the Content Editor, a rich-text authoring UI (built on [Quill](https://quilljs.com/) via a customized fork of [stencil-quill](https://github.com/KillerCodeMonkey/stencil-quill)). It's built as static assets served directly by `BackEnd`, not run as its own service.
+- **MCP interface** — `BackEnd` also serves `/api/mcp`, where an AI assistant uses a scoped assistant token (or OAuth sign-in) to read and work on its user's surveys, campaigns, ideas, drafts and voices. Off unless `LOCOL_MCP_ENABLED` is set; Docker Compose turns it on. See [docs/mcp.md](./docs/mcp.md).
 
 ```
-Web (Streamlit, :8501*) ──┐
-                           ├──▶ BackEnd (FastAPI, :8000*) ──▶ SQLite (per user) + LLM providers
-FrontEnd (built into /www)┘        (OpenAI / Gemini / Claude / local)
+Web (Streamlit, :8501*) ───┐
+FrontEnd (built into /www) ┼──▶ BackEnd (FastAPI, :8000*) ──▶ SQLite (per user) + LLM providers
+AI assistant (/api/mcp) ───┘        (OpenAI / Gemini / Claude / local)
 ```
 
 <sub>* Default ports — both are configurable via `LOCOL_WEB_PORT` / `LOCOL_BACKEND_PORT`; see [docs/deploy-local.md](./docs/deploy-local.md#9-configuration-reference).</sub>
@@ -103,10 +111,16 @@ See each subproject's README for details: [BackEnd](./BackEnd/README.md), [Web](
 ## Documentation
 
 - **Using the app** — the full workflow, stage by stage: [docs/how-to-use.md](./docs/how-to-use.md)
+- **Using it from an AI assistant** — connecting with a token or OAuth, every tool and guided workflow, scopes, limits, and how each connection is held to one account: [docs/mcp.md](./docs/mcp.md)
 - **Installing with Docker Compose** — the standard install, in full: what the first start creates, backups, other machines, reverse proxies, upgrading, configuration and troubleshooting: [docs/deploy-compose.md](./docs/deploy-compose.md)
 - **Architecture** — the components, the request path, where state lives, and what a production deployment looks like: [docs/application-architecture.md](./docs/application-architecture.md)
 - **Kubernetes (EKS / DigitalOcean)** — the hosted, multi-user deployment: image build, secrets, manifests, DNS/TLS: [docs/deploy-k8s.md](./docs/deploy-k8s.md)
 - **Cutting a release** — the GHCR tag scheme, how to publish an image, the Compose package, provenance and rollback: [docs/release.md](./docs/release.md)
+- **Running from a clone** — prerequisites, keys, running BackEnd and Web side by side, and the configuration reference: [docs/deploy-local.md](./docs/deploy-local.md)
+- **The Content Editor's wire protocol** — how Web hands off to the editor and what it sends back: [docs/content-editor-flow.md](./docs/content-editor-flow.md)
+- **Plugins** — the hosted deployment's webhook plugins: configuration, events, holds, redeem links and the service API: [docs/plugins.md](./docs/plugins.md)
+- **LLM API keys** — how they're encrypted at rest, and how the Bifrost gateway gives each user a capped, scoped virtual key instead of a shared provider key: [docs/llm-keys.md](./docs/llm-keys.md)
+- **Security overview** — the map of every layer, the controls no other document covers, and an honest register of the gaps: [docs/security-management.md](./docs/security-management.md)
 
 ## Development
 
@@ -119,8 +133,6 @@ Content Editor. That setup is for development; to simply *run* the app, use the
 
 Tests: `cd BackEnd && uv run pytest tests/ -v` is hermetic. The browser suite in
 [QualityAssurance/](./QualityAssurance/README.md) needs both services running.
-- **LLM API keys** — how they're encrypted at rest, and how the Bifrost gateway gives each user a capped, scoped virtual key instead of a shared provider key: [docs/llm-keys.md](./docs/llm-keys.md)
-- **Security overview** — the map of every layer, the controls no other document covers, and an honest register of the gaps: [docs/security-management.md](./docs/security-management.md)
 
 ## Container images
 
@@ -145,7 +157,7 @@ so there is no setup step: [docs/deploy-compose.md](./docs/deploy-compose.md).
 
 ## Tech stack
 
-- **BackEnd:** Python, FastAPI, [pydantic-ai](https://ai.pydantic.dev/) (OpenAI/Gemini/Claude/local model providers), SQLite, nested-JWT auth (RS256 signature inside an ECDH-ES+A256KW/A256GCM JWE), Fernet encryption for secrets at rest.
+- **BackEnd:** Python, FastAPI, [pydantic-ai](https://ai.pydantic.dev/) (OpenAI/Gemini/Claude/local model providers), SQLite, nested-JWT auth (RS256 signature inside an ECDH-ES+A256KW/A256GCM JWE), Fernet encryption for secrets at rest, and the official [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) for the assistant interface.
 - **Web:** Python, Streamlit.
 - **FrontEnd:** TypeScript, [Stencil.js](https://stenciljs.com/), Quill.
 
@@ -155,7 +167,7 @@ If you're deploying this yourself: set your LLM provider key in the app — regi
 
 **[docs/security-management.md](./docs/security-management.md) is the entry point.** It maps every layer of the defence — identity, session, tenancy, secrets at rest, spend control, the network edge — says which document owns each one, and covers the controls that have no deep-dive of their own: how per-user database isolation works, how untrusted text is handled, and how the code is scanned. It ends with a register of the gaps that nothing else records.
 
-The three deep-dives it points at are written in plain language and are honest about their own limits: [docs/password-hashing.md](./docs/password-hashing.md) on how passwords are hashed with bcrypt and never stored in recoverable form, [docs/jwt.md](./docs/jwt.md) on the session tokens that keep you logged in afterwards, and [docs/llm-keys.md](./docs/llm-keys.md) on the credential that costs money — encryption at rest, and the budget-capped Bifrost virtual key that replaces a shared provider key.
+The three deep-dives it points at are written in plain language and are honest about their own limits: [docs/password-hashing.md](./docs/password-hashing.md) on how passwords are hashed with bcrypt and never stored in recoverable form, [docs/jwt.md](./docs/jwt.md) on the session tokens that keep you logged in afterwards (and the assistant tokens an AI assistant uses instead), and [docs/llm-keys.md](./docs/llm-keys.md) on the credential that costs money — encryption at rest, and the budget-capped Bifrost virtual key that replaces a shared provider key.
 
 ## License
 
@@ -165,4 +177,4 @@ Third-party components vendored into this repository keep their own licenses —
 
 `FrontEnd/` is built on [stencil-quill](https://github.com/KillerCodeMonkey/stencil-quill), which remains under its original MIT license — see [FrontEnd/LICENSE](./FrontEnd/LICENSE) and [FrontEnd/VENDOR_README.md](./FrontEnd/VENDOR_README.md). The Locol-specific additions in that folder are covered by this repository's GPLv3 license: `src/index.html` and the Locol files in `src/includes/` (`auth.js`, `dynamic-*`, `grid-master.*`, `prompt-window.*`, `quill-editor-window.js`) — but *not* the vendored Quill files that also live under `src/includes/vendor/`.
 
-**Exception: the plugin contract.** [`plugin-contract/`](./plugin-contract/) (schemas, OpenAPI, signed fixtures, the reference verifier) and the reference plugin in [`examples/plugins/`](./examples/plugins/) are licensed **Apache-2.0**, as stated in the `LICENSE` and `NOTICE` files in each directory, so plugins in separate, possibly proprietary repositories can build against them. Plugins are separate programs that talk to this application only through that documented JSON-over-HTTP contract ([docs/plugins.md §11](./docs/plugins.md#11-versioning-and-the-licence-boundary)). Contributions to those directories are accepted under Apache-2.0.
+**Exception: the plugin contract and the Agent Skill.** [`plugin-contract/`](./plugin-contract/) (schemas, OpenAPI, signed fixtures, the reference verifier), the reference plugin in [`examples/plugins/`](./examples/plugins/) and the Agent Skill in [`examples/agent-skill/`](./examples/agent-skill/) are licensed **Apache-2.0**, as stated in the `LICENSE` and `NOTICE` files in each directory, so plugins in separate, possibly proprietary repositories can build against them. Plugins are separate programs that talk to this application only through that documented JSON-over-HTTP contract ([docs/plugins.md §11](./docs/plugins.md#11-versioning-and-the-licence-boundary)). Contributions to those directories are accepted under Apache-2.0.

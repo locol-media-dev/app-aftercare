@@ -48,6 +48,7 @@ one job, arranged so that getting past one doesn't get you past the next.
 |---|---|---|
 | **Identity** | Prove you are who you say, without us ever storing your password | [password-hashing.md](./password-hashing.md) |
 | **Session** | Remember that proof on every later click, unforgeably | [jwt.md](./jwt.md) |
+| **Assistant access** | Let an AI assistant act for one user, with scopes and revocation, and never for anyone else | [mcp.md](./mcp.md), §4 — here |
 | **Tenancy** | Point every database read at *your* data and nobody else's | §4 — here |
 | **Secrets at rest** | Make a stolen database file useless without a separate key | [llm-keys.md](./llm-keys.md) |
 | **Spend control** | Cap what a leaked credential can cost | [llm-keys.md](./llm-keys.md) |
@@ -149,11 +150,18 @@ Nothing falls back to a default, either:
 [`get_current_user_db_path()`](../BackEnd/src/db_manager.py#L46-L51) raises if no user is
 set, so an unauthenticated code path can't silently land on a shared file.
 
-**47 of the 49 routes** in [`BackEnd/src/main.py`](../BackEnd/src/main.py) declare
-`Depends(ensure_user_context)`. The only two that don't are
-[`/api/register-user`](../BackEnd/src/main.py#L462-L466) and
-[`/api/login-user`](../BackEnd/src/main.py#L468-L476) — which is how you get a token in
-the first place. Both are rate-limited (5/hour, 10/minute) because anyone can reach them.
+**58 of the 68 `/api/` routes** declare `Depends(ensure_user_context)`. Six more, the
+plugin service API under `/api/plugin/v1`, take a plugin token instead (below). The
+other four are public on purpose:
+- `/api/register-user` and `/api/login-user`, which is how you get a token in the first
+  place;
+- `/api/holds/redeem` and `/api/holds/resend-link`, which serve someone whose held
+  account can't log in.
+
+All four are rate-limited, because anyone can reach them. The MCP endpoint `/api/mcp`
+isn't a FastAPI route: a dispatcher hands it to the MCP server, which authenticates every
+request with an assistant token (below). The OAuth routes that MCP sign-in needs live
+outside `/api` and are public by necessity ([mcp.md §6](./mcp.md#6-signing-in-with-oauth)).
 
 A third, `/api/current-user`, used to sit unauthenticated alongside them; it has been
 deleted, since authenticating it would only have made it echo back the caller's own id.
@@ -286,8 +294,10 @@ sanitiser above assumes the model may have been talked into emitting anything.
 
 ## 6. Rate limiting — the cost ceiling
 
-Eight of the fifty routes carry a limit. Six are the endpoints that reach an LLM and
-therefore spend real money; two are the unauthenticated auth endpoints.
+Every route that spends money, and every route reachable without a session, carries a
+limit. Six are the endpoints that reach an LLM and therefore spend real money. The rest
+are the public routes, and the few authenticated ones whose abuse would cost something
+else: tokens minted, or messages queued to a plugin.
 
 The interesting design choice is *what the limit counts against*. For the spending
 endpoints it's the authenticated user, not the IP address
@@ -302,6 +312,14 @@ repeated here.
 | 5/minute | `/api/generate-project-items`, which fans out to one call per idea | User |
 | 5/hour | `/api/register-user` | IP |
 | 10/minute | `/api/login-user` | IP |
+| 10/minute | `/api/holds/redeem` | IP |
+| 5/minute, and 3 per account per day | `/api/holds/resend-link` | IP, then account |
+| 10/hour | Creating an assistant token (`POST /api/assistant-tokens`) | User |
+| 10/hour | Each plugin UI action's submit route | User and action |
+| 120/minute | The plugin service API (`/api/plugin/v1`) | Plugin |
+| 30/minute | `/oauth/authorize`, `/oauth/token`, `/oauth/revoke` | IP |
+| 10/hour | `/oauth/register` | IP |
+| 60/minute | `/.well-known/oauth-authorization-server` | IP |
 
 The MCP interface ([mcp.md](./mcp.md)) shares these counters. A tool that reaches an LLM
 hits the same per-user counter as the REST route it mirrors, so the web app and an
@@ -344,8 +362,9 @@ deployment property, which is why both [jwt.md](./jwt.md) and
 only protected in transit if the deployment is doing its job.
 
 **Nothing is exposed that needn't be.** Both Services are `ClusterIP`; the only way in
-from outside is the Ingress, which routes just three paths — and sends a fourth,
-`/api/plugin`, to a Service with no endpoints, so the in-cluster plugin service API
+from outside is the Ingress. It routes `/`, `/api` and `/www`, plus `/oauth` and the two
+`/.well-known/oauth-*` documents for MCP sign-in. It also sends `/api/plugin` to a
+Service with no endpoints, so the in-cluster plugin service API
 is not on the public edge even though it also requires a token. Bifrost has no Ingress at
 all — reaching its admin UI requires `kubectl port-forward`.
 
@@ -589,7 +608,7 @@ written down rather than forgotten.
 >
 > **The API documentation is public.** `FastAPI()` is constructed with defaults
 > ([main.py:94](../BackEnd/src/main.py#L94)), so `/docs`, `/redoc` and `/openapi.json` are
-> served unauthenticated and enumerate all fifty routes with their schemas.
+> served unauthenticated and enumerate every route with its schema.
 >
 > **Prompt and response text is printed to standard output on every call.**
 > [llm.py:403](../BackEnd/src/llm.py#L403) and [:411](../BackEnd/src/llm.py#L411) log the

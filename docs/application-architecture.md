@@ -45,6 +45,7 @@ Four components, one of which is optional and one of which is not a service at a
 ```mermaid
 flowchart LR
     U([Browser])
+    A([AI assistant<br/>optional])
     subgraph pod["locol-ai pod (one image)"]
         W["Web<br/>Streamlit :8501"]
         B["BackEnd<br/>FastAPI :8000<br/>serves /www"]
@@ -56,6 +57,7 @@ flowchart LR
 
     U -- "/" --> W
     U -- "/www, /api" --> B
+    A -- "/api/mcp + assistant token" --> B
     W -- "REST + bearer JWT" --> B
     B --> DB
     S --> DB
@@ -74,6 +76,10 @@ flowchart LR
 - **[Bifrost](../bifrost/k8s/)** is a separate pod, off by default locally and on in
   production, through which every model call is routed so each user gets a
   budget-capped virtual key instead of a shared provider key.
+- **An AI assistant** (Claude and others) is an optional third client. With
+  `LOCOL_MCP_ENABLED` it reaches BackEnd's MCP endpoint at `/api/mcp` with an assistant
+  token the user created, or one issued by OAuth sign-in ([mcp.md](./mcp.md)). Compose
+  turns this on; the cloud leaves it off until an operator enables it.
 
 Three properties shape everything below:
 
@@ -110,7 +116,8 @@ Two things about it are architecturally load-bearing rather than incidental:
   [mcp.md](./mcp.md)). It is stateless Streamable HTTP and authenticates with assistant
   tokens, not session JWTs. Its tools call the same module functions as the REST
   routes, as the token's user, through one decorator (`@user_tool`) that sets the same
-  per-user ContextVar.
+  per-user ContextVar and pins it for the whole call, so nothing a tool reaches can
+  switch to another user (CORE-45).
 
 ### Web — the user-facing app, and the token issuer
 
@@ -238,14 +245,18 @@ committed (key material, provider keys) or already lives elsewhere in the repo
 (`Web/question-sets/` is the single source of truth for the survey content). They must
 exist before the Deployment is applied.
 
-**Routing.** The Ingress publishes exactly three paths on one host, and addresses the
-Service **by port name** rather than number:
+**Routing.** The Ingress publishes three application paths on one host, plus the OAuth
+paths MCP sign-in needs, and addresses the Service **by port name** rather than number:
 
 | Path | Service port | Reaches |
 |---|---|---|
-| `/api` | `backend` | FastAPI |
+| `/api` | `backend` | FastAPI, including the MCP endpoint `/api/mcp` |
+| `/oauth`, `/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource` | `backend` | MCP OAuth sign-in. Answers 404 unless `LOCOL_MCP_OAUTH_ENABLED` is on |
 | `/www` | `backend` | The Content Editor and the help page (`/www/help/`), served by FastAPI |
 | `/` | `frontend` | Streamlit |
+
+One more rule sends `/api/plugin` to a Service with no endpoints, so the plugin service
+API isn't reachable from outside.
 
 TLS terminates at the ingress; `ssl-redirect` and `force-ssl-redirect` are both on, so
 plain HTTP is redirected rather than served. No application code enforces TLS — it is a
@@ -328,8 +339,8 @@ Everything the application persists sits under one mount point, on one volume.
 
 | What | Path | Contents |
 |---|---|---|
-| Shared accounts database | `db/persistent_data.sqlite` | Usernames, emails, bcrypt hashes. With plugins enabled also: account holds, redeem-token hashes, and the plugin outbox (envelopes Fernet-encrypted) — see [plugins.md](./plugins.md). Created by [`shared_db.py`](../BackEnd/src/shared_db.py) at startup |
-| Per-user databases | `db/users/<user_id>.sqlite` | Projects, ideas, surveys, generated content, voices, history, and that user's channels / LLMs / prompt templates — LLM API keys Fernet-encrypted |
+| Shared accounts database | `db/persistent_data.sqlite` | Usernames, emails, bcrypt hashes. With plugins enabled also: account holds, redeem-token hashes, and the plugin outbox (envelopes Fernet-encrypted) — see [plugins.md](./plugins.md). With MCP enabled also: assistant-token hashes, and the OAuth clients, pending requests and code hashes — see [mcp.md](./mcp.md). Created by [`shared_db.py`](../BackEnd/src/shared_db.py) at startup |
+| Per-user databases | `db/users/<user_id>.sqlite` | Projects, ideas and their stars, surveys, generated content, voices, history, and that user's channels / LLMs / prompt templates — LLM API keys Fernet-encrypted |
 | Bifrost state | `/app/data` on its own PVC | Provider configuration, request logs, optional semantic cache |
 
 Three consequences:
@@ -348,7 +359,8 @@ Three consequences:
   Snapshot it.
 
 Non-persistent by design: session state (Streamlit in-process), the rate limiter's
-counters (in-memory, per replica), and everything under `/tmp`.
+counters (in-memory, per replica, shared by the REST routes and the MCP tools), and
+everything under `/tmp`. The MCP endpoint is stateless, so it keeps no sessions to lose.
 
 ## 7. Configuration — three sources, in order
 
@@ -526,8 +538,8 @@ Three layers, all run by hand:
 
 | Suite | Scope | Run from |
 |---|---|---|
-| [`BackEnd/tests/`](../BackEnd/tests) | Session-token format, and the rule that every `/api/` route requires a token. Hermetic — a fixture generates throwaway keypairs, so no `keys/`, no database, no running service. | `BackEnd/` (`main.py` mounts `www/` by relative path at import time) |
-| [`QualityAssurance/`](../QualityAssurance) | Playwright page objects driving the real UI — login, surveys, campaign projects, config manager, and the Content Editor. Needs both services running. | `QualityAssurance/` |
+| [`BackEnd/tests/`](../BackEnd/tests) | Session tokens, the rule that every `/api/` route requires a token, registration and holds, the plugin architecture and its published contract, channels and templates, starred items, and the MCP interface (tokens, endpoint, every tool group, OAuth, the one-user binding, the catalogue pinned to its master story). Hermetic: fixtures generate throwaway keys and temp databases, so no `keys/`, no network and no running service. | `BackEnd/` (`main.py` mounts `www/` by relative path at import time) |
+| [`QualityAssurance/`](../QualityAssurance) | Playwright page objects driving the real UI (login, surveys, campaign projects, stars, config manager, the Content Editor, Connect an AI assistant and the OAuth consent screen), plus a stdlib MCP client that drives `/api/mcp`. Needs both services running; the MCP and OAuth tests skip when those are off. | `QualityAssurance/` |
 | [Bearer](https://docs.bearer.com/) | Static analysis over first-party source, scoped by [`bearer.yml`](../bearer.yml) with a triage record in [`bearer.ignore`](../bearer.ignore). | `scripts/run-bearer-scan.*` |
 
 `run-bearer-scan.sh --fail` exits non-zero on any finding — the hook a CI job would
@@ -549,7 +561,8 @@ elsewhere in this document.
 - **Tenancy rests on one dependency.** `ensure_user_context` is applied per route, so a
   route added without it is public by default. The test suite is what converts that
   convention into a check. The MCP interface has its own equivalent, `@user_tool`, and
-  its own guard test ([mcp.md](./mcp.md)).
+  its own guard tests ([mcp.md](./mcp.md)). It goes further than REST: the user is
+  pinned for the whole call, and no tool may take a user-selecting parameter.
 - **sqlite-web ships in the image.** An unauthenticated database admin UI is one
   Service edit away from being public. It is excluded from the Service and the Ingress;
   nothing structurally prevents someone adding it.
@@ -573,6 +586,8 @@ elsewhere in this document.
 | Bifrost provisioning | [`BackEnd/src/bifrost_manager.py`](../BackEnd/src/bifrost_manager.py) |
 | Seed configuration | [`BackEnd/config/default/`](../BackEnd/config/default/) |
 | Plugin architecture | [`BackEnd/src/plugins/`](../BackEnd/src/plugins/), [`BackEnd/src/holds.py`](../BackEnd/src/holds.py) |
+| MCP interface for AI assistants | [`BackEnd/src/mcp_server/`](../BackEnd/src/mcp_server/), [`BackEnd/src/assistant_tokens.py`](../BackEnd/src/assistant_tokens.py), [`BackEnd/src/mcp_oauth.py`](../BackEnd/src/mcp_oauth.py), [`Web/src/locol-lib/assistantTokens.py`](../Web/src/locol-lib/assistantTokens.py) |
+| Agent Skill (Apache-2.0, generated) | [`examples/agent-skill/`](../examples/agent-skill/), [`scripts/build_agent_skill.py`](../scripts/build_agent_skill.py) |
 | Published plugin contract (Apache-2.0) | [`plugin-contract/`](../plugin-contract/), [`examples/plugins/echo/`](../examples/plugins/echo/) |
 | Survey content | [`Web/question-sets/`](../Web/question-sets/) |
 | Content Editor source / build | [`FrontEnd/`](../FrontEnd) → [`BackEnd/www/`](../BackEnd/www) |
@@ -594,3 +609,6 @@ elsewhere in this document.
 | [llm-keys.md](./llm-keys.md) | Provider credentials, virtual keys, budgets |
 | [content-editor-flow.md](./content-editor-flow.md) | The editor's wire protocol |
 | [plugins.md](./plugins.md) | Webhook plugins: config, events, holds, redeem links, the service API |
+| [mcp.md](./mcp.md) | The MCP interface: connecting, tools, workflows, limits, OAuth, one account per connection |
+| [deploy-compose.md](./deploy-compose.md) | The standard self-hosted install |
+| [release.md](./release.md) | Image tags, cutting a release, the Compose package |

@@ -203,11 +203,11 @@ account whose data you don't mind.
 
 | File | What it checks |
 |---|---|
-| `test_mcp_interface.py` | The endpoint over HTTP: 401 without a valid token, the full catalogue, read-only scope, a whole campaign without AI (survey answers, ideas, stars, drafts, voices, prompts, resources), the replace and cap guards. `llm`: generate then revise a draft |
+| `test_mcp_interface.py` | The endpoint over HTTP: 401 without a valid token, the instructions (including the one-account rule), the full catalogue, read-only scope, a whole campaign without AI (survey answers, ideas, stars, drafts, voices, prompts, resources), the replace and cap guards. `llm`: generate then revise a draft |
 | `test_connect_assistant.py` | The Connect page: a token is shown once and works, scopes match, revoking cuts the assistant off, the skill downloads as a zip |
 | `test_stars.py` | ☆/⭐ on the idea card, ⭐ in the sidebar, **⭐ Working on**, and each agreeing with `get_overview` both ways. A star survives editing the idea and goes when the idea is deleted |
 | `test_mcp_in_web.py` | What an assistant does over MCP shows in the web app (project, ideas, a saved draft on the card, voice, survey answer), and a project made in the web app is visible over MCP. Projects made in both places at once are both kept |
-| `test_mcp_oauth.py` | OAuth sign-in end to end: register, authorize with PKCE, log in, Allow/Deny, exchange the code from the Return link, use the token. Covers refresh rotation, revoking on the Connect page, a replayed code and a reused request |
+| `test_mcp_oauth.py` | OAuth sign-in end to end: register, authorize with PKCE, log in, Allow/Deny, exchange the code from the Return link, use the token. Covers the consent screen naming the signed-in account, refresh rotation, revoking on the Connect page, a replayed code and a reused request |
 
 **OAuth** additionally needs `LOCOL_MCP_OAUTH_ENABLED=true`, and `LOCOL_WEB_URL` set to the
 web app's address as the browser running the tests reaches it (`QA_WEB_URL`). Without
@@ -221,7 +221,7 @@ because it is fast and needs none of the setup above:
 
 ```bash
 cd ../BackEnd
-uv run pytest tests/ -v        # about 370 tests, under a minute
+uv run pytest tests/ -v        # about 700 tests, a few minutes
 uv run pytest tests/test_password_policy.py -v    # one file
 ```
 
@@ -231,7 +231,7 @@ uv run pytest tests/test_password_policy.py -v    # one file
 | Needs an account or an LLM key | No — fixtures make throwaway keys and temp databases | Yes (see [Setup](#setup)) |
 | Installed with | `uv` (BackEnd has a `pyproject.toml`) | the `.venv` here |
 | Run from | `BackEnd/` — `main.py` mounts `www/` by relative path at import time | `QualityAssurance/` |
-| Covers | Every `/api/` route requires a token, session tokens, registration and the password rule, holds, the plugin architecture and its published contract | Locators, the Streamlit flows, the Content Editor |
+| Covers | Every `/api/` route requires a token, session tokens, registration and the password rule, holds, the plugin architecture and its published contract, stars, and the MCP interface including OAuth and the one-user binding | Locators, the Streamlit flows, the Content Editor, and MCP as an assistant sees it |
 
 [BackEnd/README.md#tests](../BackEnd/README.md#tests) lists what each test file
 covers.

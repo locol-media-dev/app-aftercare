@@ -562,6 +562,8 @@ series, and draft and polish posts.
 - **The skill.** The page also offers a skill you can download, which teaches the
   assistant the steps.
 - **Nothing is posted** by an assistant either.
+- **Only your account.** An assistant works only on the account that connected it. It
+  can't see or change anyone else's, whatever it's asked.
 
 The details are in the MCP guide (`docs/mcp.md`).
 

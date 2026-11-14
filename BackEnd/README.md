@@ -12,10 +12,26 @@ Source lives in `src/`, grouped by concern:
 - `jwt_auth.py` — decrypts session tokens with the EC private key, then verifies the RS256 signature inside with the RSA public key (it holds neither the signing key nor the encryption public key — those live with `Web/`), and exposes FastAPI dependencies for extracting the authenticated user. See [docs/jwt.md](../docs/jwt.md).
 - `user_management.py` — registration/login against the shared `users` table (bcrypt password hashing). See [docs/password-hashing.md](../docs/password-hashing.md) for a plain-English walkthrough of the hashing and the known gaps.
 - `user_models.py` — request/response models for register/login (and the redeem route).
-- `shared_db.py` — the one way to reach the shared database (`db/persistent_data.sqlite`): its path, connections with a busy timeout, and `init_shared_schema()` (users, account holds, plugin outbox, redeem tokens), run at startup.
+- `shared_db.py` — the one way to reach the shared database (`db/persistent_data.sqlite`): its path, connections with a busy timeout, and `init_shared_schema()` (users, account holds, plugin outbox, redeem tokens, assistant tokens and the OAuth tables), run at startup.
 - `holds.py` — account holds: named conditions (e.g. "email not verified") that keep an existing account out until lifted. Login reports them after a correct password; `ensure_user_context` refuses a held account's token (403 `account_on_hold`) when plugins are enabled.
 - `plain_text.py` — reduces untrusted short strings (plugin messages) to one bounded line.
 - `password_policy.py` — the registration password rule: configurable min/max length (`LOCOL_PASSWORD_MIN_LENGTH`/`_MAX_LENGTH`) plus bcrypt's fixed 72-byte limit.
+- `accounts.py` — deleting an account that never got in, on a plugin's request (CORE-15): only one held by that plugin, never logged in, never given a Bifrost key.
+- `sql_identifiers.py` — `quote_identifier()` and the `ALLOWED_TABLES` list every interpolated table name must be in. `safe_paths.py` keeps YAML config reads inside the config root.
+
+**AI assistants (MCP)** (inert unless `LOCOL_MCP_ENABLED`) — see [docs/mcp.md](../docs/mcp.md)
+- `mcp_flags.py` — the MCP flags and limits, read on every request.
+- `assistant_tokens.py` — the assistant's credential: `lca_` tokens a user creates, scopes (read / write / generate) and revokes on Web's **🔌 Connect an AI assistant** page. Only a SHA-256 is stored, in the shared database.
+- `mcp_server/` — the MCP server at `/api/mcp` (official MCP Python SDK, stateless Streamable HTTP):
+  - `runtime.py` builds the server in the app's lifespan and routes `/api/mcp` to it;
+  - `auth.py` turns a bearer token into the user it belongs to;
+  - `context.py` holds `@user_tool`, which every tool, prompt and resource wears. It checks scope, holds and limits, **pins the call to the token's user** so nothing in it can reach another account (CORE-45), and turns failures into generic messages;
+  - `read_tools.py`, `survey_tools.py`, `project_tools.py`, `idea_tools.py`, `draft_tools.py` and `voice_tools.py` hold the tools, with `lookups.py` for their shared reads;
+  - `workflows.py` and `workflows/*.md` hold the guided workflows (MCP prompts), which also render the Agent Skill in [`examples/agent-skill/`](../examples/agent-skill/) (`scripts/build_agent_skill.py`).
+- `mcp_oauth.py` — OAuth 2.1 sign-in (authorization code + PKCE) for assistants that can't take a token (`LOCOL_MCP_OAUTH_ENABLED`). It issues ordinary assistant tokens. Each connection, and each client registered at `/oauth/register`, belongs to one user.
+- `question_sets.py` — reads the survey question sets (`LOCOL_QUESTION_SETS_LOCATION`) so the MCP survey tools can ask the same questions Web does.
+- `project_creation.py` — creating a campaign project as one inserted row (`POST /api/projects`), shared by Web and MCP, never by rewriting the list.
+- `html_markdown.py` — converts drafts between the editor's HTML and the Markdown an assistant reads and writes.
 
 **Plugins** (cloud only; inert unless `LOCOL_PLUGINS_ENABLED`) — see [docs/plugins.md](../docs/plugins.md)
 - `plugins/registry.py` — loads and validates the operator's `plugins.yaml` and secrets; a bad config blocks registration, never crashes.
@@ -23,7 +39,8 @@ Source lives in `src/`, grouped by concern:
 - `plugins/events.py`, `plugins/signing.py` — the event catalogue, per-recipient envelopes, HMAC signatures.
 - `plugins/hooks.py` — synchronous decision hooks (allow / reject / hold), run concurrently within a budget.
 - `plugins/outbox.py` — durable async events and the background delivery loop.
-- `plugins/redemption.py` — single-use redeem links that lift one hold.
+- `plugins/redemption.py` — single-use redeem links that lift one hold. `plugins/resend.py` lets a held user ask for the link again from the login screen (CORE-14).
+- `plugins/ui_actions.py`, `plugins/ui_submissions.py` — buttons a plugin declares beside Help, and queueing what the user submits to that plugin only (CORE-20/21).
 - `plugins/service_api.py` — `/api/plugin/v1`, the token-authenticated API plugins call back.
 - `plugins/contract.py`, `plugins/contract_spec.py` — the contract version and the generator for the published spec in [`plugin-contract/`](../plugin-contract/).
 
@@ -32,7 +49,9 @@ Source lives in `src/`, grouped by concern:
 - `help/` — the user guide as one page, mounted at `/www/help/` (ahead of `/www`). `index.html` and `locol-logo.png` are generated from [`docs/how-to-use.md`](../docs/how-to-use.md) by `scripts/generate_help_page.py`; edit the guide and regenerate, never the HTML. `help.css` is hand-written. It is not under `www/` because the Stencil build empties that folder.
 
 **Per-user data & config**
-- `db_manager.py` — manages one SQLite database per user (`db/users/<user_id>.sqlite`), including path sanitization, an async-safe "current user" context, and first-time table creation/seeding.
+- `db_manager.py` — manages one SQLite database per user (`db/users/<user_id>.sqlite`), including path sanitization, an async-safe "current user" context (which an MCP call pins, so it can't be switched to another user), and first-time table creation/seeding.
+- `item_stars.py` — the ☆/⭐ marks on the post ideas a user is working on, and the working list (starred, then recently drafted) behind the sidebar's **⭐ Working on** and the assistant's "Catch me up" (CORE-44).
+- `llm_selection.py` — which LLM row writes a user's content (**✅ Use for generation**); every pipeline step builds its agent from it (CORE-23).
 - `config_manager.py` — CRUD for a user's LLM/Channel/Prompt configs. LLM API keys are encrypted at rest and only ever returned to clients masked (last 4 characters visible).
 - `db_crypto.py` — Fernet encryption helpers used to store LLM API keys at rest. A value that won't decrypt is never assumed to be plaintext and never written back: `decrypt_value()` raises `UndecryptableValue`, and `decrypt_or_none()` returns `None` for callers that are only scanning for a marker prefix.
 - `load_channels.py`, `load_llms.py`, `load_prompts.py` — sync the default YAML config (see below) into a user's tables.
@@ -41,7 +60,7 @@ Source lives in `src/`, grouped by concern:
   > The marker name couples the code to `config/default/llms/llm.yaml` — change one and you must change the other, or provisioning silently finds nothing.
 - `persist_data.py`, `persist_history.py` — generic dropdown/table persistence and LLM-invocation history.
 - `buttons_handler.py` — thin wrappers used by the front-end dropdown lists.
-- `business_models.py` / `business_survey.py`, `voice_manager.py`, `story_creation_models.py` / `story_ideas.py`, `project_brainstorming_ideas.py`, `generate_items_models.py`, `models.py` — models and persistence for the business survey, saved "voice" presets (including which voice a project generates in, and layering that voice onto an agent's system prompt), story ideas, and project/brainstorm data.
+- `business_models.py` / `business_survey.py`, `voice_manager.py`, `story_creation_models.py` / `story_ideas.py`, `project_brainstorming_ideas.py`, `brainstorm_models.py`, `generate_items_models.py`, `models.py` — models and persistence for the business survey, saved "voice" presets (including which voice a project generates in, and layering that voice onto an agent's system prompt), story ideas, and project/brainstorm data.
 - `quill_delta.py`, `quill_op.py`, `quill_html_to_delta.py` — convert LLM HTML output to/from the Quill editor's Delta format, so generated content drops straight into the Content Editor.
 
 **LLM invocation**
@@ -55,11 +74,11 @@ Source lives in `src/`, grouped by concern:
 - `find_your_voice.py` — turns 300–20,000 characters of the user's own pasted writing into a recommended voice prompt, using the LLM the user chose for generation. The samples are fenced with delimiters in the prompt and never stored. Only a voice the user saves is kept.
 - `generate_project_items.py` — merges selected brainstormed ideas into a project's content items.
 
-FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registration, 10/minute login), static file mounting of `www/` (the built [FrontEnd](../FrontEnd) Content Editor, served at `/www/index.html`), and an `ensure_user_context` dependency that nearly every route uses to authenticate the caller and set up their per-user database context.
+FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registration, 10/minute login, the per-user LLM limits above), the MCP dispatcher for `/api/mcp` and the OAuth routes, static file mounting of `www/` (the built [FrontEnd](../FrontEnd) Content Editor, served at `/www/index.html`), and an `ensure_user_context` dependency that nearly every route uses to authenticate the caller and set up their per-user database context.
 
 > **Security note:** four endpoints that used to exist here were removed because they were unauthenticated. Three were admin-style and could delete/create arbitrary user data: `/api/recreate-users-table`, `/api/init-user-database/{user_id}` and `/api/set-current-user/{user_id}`. `init_user_database` and `set_current_user` are still used internally (during registration and JWT authentication respectively), just not exposed as routes; `recreate_users_table` has been deleted outright, since reissuing user ids orphans the `db/users/<user_id>.sqlite` files named after them.
 >
-> The fourth, `/api/current-user`, reported session state with no token. It was deleted rather than authenticated: giving it `ensure_user_context` would have made it echo back the `user_id` from the token the caller had just presented, which is no information they did not already hold. Nothing called it. [`tests/test_route_auth.py`](tests/test_route_auth.py) now asserts that every `/api/` route carries the dependency (or, under `/api/plugin/`, the plugin-token dependency `ensure_plugin_client`, never both), with an explicit allowlist for register, login and the redeem route, so a future route added without it fails the suite.
+> The fourth, `/api/current-user`, reported session state with no token. It was deleted rather than authenticated: giving it `ensure_user_context` would have made it echo back the `user_id` from the token the caller had just presented, which is no information they did not already hold. Nothing called it. [`tests/test_route_auth.py`](tests/test_route_auth.py) now asserts that every `/api/` route carries the dependency (or, under `/api/plugin/`, the plugin-token dependency `ensure_plugin_client`, never both), with an explicit allowlist for register, login, the redeem route and the resend-link route, so a future route added without it fails the suite. The MCP tools have the same kind of guard: every handler must wear `@user_tool`, and none may take a user-selecting parameter.
 
 ## Configuration
 
@@ -85,6 +104,8 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
 | `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. A fixed 72-byte limit (bcrypt) applies on top. Invalid values: both fall back to 6/64, with an `[ERROR]`. |
 | `LOCOL_QUESTION_SETS_LOCATION` | `../Web/question-sets` (from `BackEnd/`) | Where BackEnd reads the survey question sets, for the MCP survey tools. The default is the directory Web reads, which is also where k8s mounts the question-sets ConfigMap, so it rarely needs setting. See `src/question_sets.py`. |
 | `LOCOL_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list returns (sidebar **⭐ Working on**, MCP "Catch me up"), 1–20. See `src/item_stars.py`. |
+| `LOCOL_LLM_RATE_LIMIT` | `20/minute` | Per-user ceiling on each route that calls an LLM (drafting, re-prompting, story and post ideas, voice analysis). MCP tools that reach an LLM share it. |
+| `LOCOL_LLM_BATCH_RATE_LIMIT` | `5/minute` | Per-user ceiling on `/api/generate-project-items`, which makes one LLM call per selected idea, and on MCP `generate_drafts`. |
 | `LOCOL_MCP_ENABLED` | *(unset — off)* | The MCP interface for AI assistants: `/api/mcp` and the assistant token routes, and Web's **🔌 Connect an AI assistant** page. Read by Web too. Compose turns it on. See [docs/mcp.md](../docs/mcp.md). |
 | `LOCOL_MCP_OAUTH_ENABLED` | *(unset — off)* | OAuth 2.1 sign-in for MCP clients that connect only that way (claude.ai connectors). Needs `LOCOL_MCP_ENABLED` and `LOCOL_WEB_URL`. Read by Web too, for the consent screen. See `src/mcp_oauth.py`. |
 | `LOCOL_MCP_MAX_TOKENS_PER_USER` | `10` | Live assistant tokens one user may hold. See `src/assistant_tokens.py`. |
@@ -158,7 +179,7 @@ cd BackEnd
 uv run pytest tests/ -v
 ```
 
-Covers the session-token format (`tests/test_jwt_auth.py`), the rule that every `/api/` route requires a token (`tests/test_route_auth.py`), registration and holds, and the plugin architecture (`test_plugin_registry.py`, `test_egress.py`, `test_delivery.py`, `test_hooks.py`, `test_outbox.py`, `test_redemption.py`, `test_service_api.py`, and `test_plugin_contract_spec.py`, which fails if [`plugin-contract/`](../plugin-contract/) drifts from the code), and the help page (`test_help_page.py`: it matches the guide, and every Help link lands on a real section). The suite is hermetic — fixtures generate throwaway keys and put the databases in temp directories, a local `http.server` on 127.0.0.1 stands in for plugins, and nothing needs `keys/`, real DNS or a running service. Must be run from `BackEnd/`: `main.py` mounts `www/` and `help/` by relative path at import time.
+Covers the session-token format (`tests/test_jwt_auth.py`), the rule that every `/api/` route requires a token (`tests/test_route_auth.py`), registration and holds, and the plugin architecture (`test_plugin_registry.py`, `test_egress.py`, `test_delivery.py`, `test_hooks.py`, `test_outbox.py`, `test_redemption.py`, `test_service_api.py`, and `test_plugin_contract_spec.py`, which fails if [`plugin-contract/`](../plugin-contract/) drifts from the code), the help page (`test_help_page.py`: it matches the guide, and every Help link lands on a real section), starred items (`test_item_stars.py`), and the MCP interface: assistant tokens, the endpoint, every tool group, the guided workflows, OAuth and the one-user binding (`test_assistant_tokens.py`, `test_mcp_*.py`; `test_mcp_catalogue.py` pins the catalogue to the master story). The suite is hermetic — fixtures generate throwaway keys and put the databases in temp directories, a local `http.server` on 127.0.0.1 stands in for plugins, and nothing needs `keys/`, real DNS or a running service. Must be run from `BackEnd/`: `main.py` mounts `www/` and `help/` by relative path at import time.
 
 ## API overview
 
@@ -170,9 +191,14 @@ A representative (non-exhaustive) list of endpoints:
 - **Channel/prompt config:** `GET/POST/PUT/DELETE /api/channels`, `/api/prompts` (and their `{id}` variants)
 - **Content generation:** `POST /api/llm-invoke/`, `POST /api/persist-content/`, `POST /api/get-history/`
 - **Brainstorming/projects:** `POST /api/brainstorm-idea`, `GET /api/get-project-brainstorming-ideas`, `POST /api/generate-project-items`, `POST /api/save-project`
-- **Voice/story tools:** `POST /api/findYourVoice` (disabled by default), `GET/POST/PUT/DELETE /api/voices`, `GET/PUT /api/projects/{project_id}/voice`, `GET /api/get-story-ideas`
+- **Projects and stars:** `POST /api/projects` (create one), `PUT /api/projects/{project_id}/ideas/{idea_id}/star`, `GET /api/working-items`
+- **Voice/story tools:** `POST /api/findYourVoice`, `GET/POST/PUT/DELETE /api/voices`, `GET/PUT /api/projects/{project_id}/voice`, `GET /api/get-story-ideas`
+- **Choosing the LLM:** `GET/PUT /api/llm-selection`
+- **Plugin UI actions:** `GET /api/plugin-ui/actions`, `POST /api/plugin-ui/actions/{plugin}/{action_id}`
+- **AI assistants** (with `LOCOL_MCP_ENABLED`): `GET/POST /api/assistant-tokens`, `DELETE /api/assistant-tokens/{token_id}`, and the MCP endpoint `/api/mcp`, which takes an assistant token, not a session JWT
+- **OAuth** (with `LOCOL_MCP_OAUTH_ENABLED`): public `/.well-known/oauth-authorization-server`, `/oauth/authorize`, `/oauth/token`, `/oauth/register`, `/oauth/revoke`; and, for Web's consent screen, `GET /api/oauth/requests/{request_id}`, `POST /api/oauth/approve`
 
-Nearly all routes require a bearer JWT (see `Web/` for how tokens are issued).
+Nearly all routes require a bearer JWT (see `Web/` for how tokens are issued). The MCP endpoint and the plugin service API each take their own token instead.
 
 ## Container / production
 
