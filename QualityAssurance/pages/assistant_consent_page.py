@@ -47,6 +47,11 @@ class AssistantConsentPage(StreamlitPage):
     def returns_to(self) -> str:
         return self.main.text("It will return to:").first.inner_text().split(":", 1)[1].strip()
 
+    def signed_in_as(self) -> str:
+        """The account the assistant will get, as the screen names it (CORE-45)."""
+        notice = self.main.info("Signed in as").first
+        return notice.locator("strong").first.inner_text().strip()
+
     def scope_lines(self) -> list[str]:
         items = self.main.root.locator("li")
         return [items.nth(i).inner_text().strip() for i in range(items.count())]

@@ -365,6 +365,15 @@ ASSISTANT_SCOPE_WORDS = {
 }
 
 
+def _response_detail(response) -> str:
+    """The BackEnd's own message from an error response, or "" if there isn't one."""
+    try:
+        detail = response.json().get("detail")
+    except ValueError:
+        return ""
+    return detail if isinstance(detail, str) else ""
+
+
 def consume_authorize_link():
     """Pick up /?authorize=<request_id>: an AI assistant asking to connect (CORE-43).
 
@@ -409,7 +418,11 @@ def render_assistant_consent():
         return True
     if response.status_code != 200:
         st.session_state.pop("_authorize_request", None)
-        st.warning("This sign-in request has expired or was already used. Start again from your assistant.")
+        if response.status_code == 403:
+            # A registered assistant that another Locol account already connected (CORE-45).
+            st.warning(_response_detail(response) or "This assistant can't connect to this account.")
+        else:
+            st.warning("This sign-in request has expired or was already used. Start again from your assistant.")
         return False
 
     info = response.json()
@@ -417,6 +430,9 @@ def render_assistant_consent():
     st.title("🔌 Connect an AI assistant")
     st.markdown(f"**{escape_markdown(client)}** wants to use your Locol Content AI account.")
     st.caption(f"It will return to: {escape_markdown(info.get('redirect_host') or '')}")
+    # Say which account is being handed over: the assistant gets this one and no other.
+    st.info(f"Signed in as **{escape_markdown(st.session_state.get('username') or '')}**. "
+            "The assistant will see and change only this account.")
     st.markdown("It will be able to:\n\n" + bullet_list(
         [ASSISTANT_SCOPE_WORDS[s] for s in info.get("scopes", []) if s in ASSISTANT_SCOPE_WORDS]))
     st.warning("Only allow this if you just started connecting an assistant. Nothing is ever posted for you.")
@@ -444,6 +460,9 @@ def render_assistant_consent():
                 "message": (f"{client} is connected. You can revoke it any time on Connect an AI assistant."
                             if decision else f"You refused {client}. Nothing was shared."),
             }
+        elif result.status_code == 403:
+            st.warning(_response_detail(result) or "This assistant can't connect to this account.")
+            return True
         else:
             st.warning("This sign-in request has expired or was already used. Start again from your assistant.")
         st.rerun()

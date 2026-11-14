@@ -587,6 +587,12 @@ further out — breaks the signature and the request is rejected.
 > It is anchored on a session JWT. BackEnd issues an authorization code only when Web
 > calls `/api/oauth/approve` with the logged-in user's session token, so OAuth adds no
 > way to obtain a credential that doesn't start from a normal Web login.
+>
+> The two credentials are **not interchangeable**. A session JWT is refused at
+> `/api/mcp`, and an assistant token is refused by every REST route. An assistant token,
+> or an OAuth connection, speaks for exactly one user. Each MCP call is pinned to that
+> user, and a registered OAuth client belongs to the first user who approves it
+> (CORE-45, [mcp.md](./mcp.md#one-assistant-one-account)).
 
 **It protects against a stolen token being useful forever.** Twenty-four hours after
 issue, it's fabric.

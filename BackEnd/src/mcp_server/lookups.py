@@ -167,7 +167,7 @@ def draft_versions(project_id: str, idea_id: str, limit: int, fmt: str = "markdo
         SELECT id, llm, prompt_id, fields, query, raw_output, query_datetime
         FROM query_history
         WHERE project_id = ? AND item_id = ? AND raw_output IS NOT NULL AND raw_output != ''
-        ORDER BY query_datetime DESC LIMIT ?
+        ORDER BY query_datetime DESC, rowid DESC LIMIT ?
         """,
         (project_id, idea_id, limit),
     )
@@ -197,7 +197,7 @@ def latest_draft_row(project_id: str, idea_id: str) -> Optional[sqlite3.Row]:
         """
         SELECT * FROM query_history
         WHERE project_id = ? AND item_id = ? AND raw_output IS NOT NULL AND raw_output != ''
-        ORDER BY query_datetime DESC LIMIT 1
+        ORDER BY query_datetime DESC, rowid DESC LIMIT 1
         """,
         (project_id, idea_id),
     )

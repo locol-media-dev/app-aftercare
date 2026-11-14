@@ -42,7 +42,9 @@ class LocolTokenVerifier(TokenVerifier):
 def current_principal() -> Optional[Principal]:
     """The principal for the MCP request being handled, or None outside one."""
     access = get_access_token()
-    if not isinstance(access, LocolAccessToken):
+    # Only our own token type, and only with a user: a call without one is refused rather
+    # than run as "nobody" or some default user (CORE-45, CLAUDE.md §4.2).
+    if not isinstance(access, LocolAccessToken) or not access.user_id:
         return None
     return Principal(user_id=access.user_id, token_id=access.client_id,
                      scopes=frozenset(access.scopes), expires_at=access.expires_at,

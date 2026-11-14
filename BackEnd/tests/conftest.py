@@ -74,6 +74,22 @@ def _clear_key_caches():
 
 
 @pytest.fixture(autouse=True)
+def _no_user_context_between_tests():
+    """Every test starts with no current user and no pin (CORE-45).
+
+    Registration (init_user_database) sets the current user in the calling thread, and
+    every test runs in the same thread, so without this a later test would start as
+    whichever user an earlier one registered.
+    """
+    import db_manager
+    db_manager._pinned_user_id.set(None)
+    db_manager._current_user_id.set(None)
+    yield
+    db_manager._pinned_user_id.set(None)
+    db_manager._current_user_id.set(None)
+
+
+@pytest.fixture(autouse=True)
 def _isolated_plugin_registry(monkeypatch):
     """Every test starts with plugins off and no registry loaded, and leaves none behind.
 

@@ -69,10 +69,35 @@ MCP form of `ensure_user_context`. For each call it:
 1. checks the token's access;
 2. refuses a held account;
 3. applies the limits below;
-4. sets the per-user ContextVar, so the tool opens only that user's database;
+4. pins the call to the token's user, so the tool opens only that user's database;
 5. turns any failure into a generic message with a reference id.
 
 A guard test fails if anything in the catalogue skips the decorator.
+
+### One assistant, one account
+
+An assistant token, or an OAuth connection, speaks for exactly one Locol user: the one
+who created or approved it. Every call is about that user's data, whatever the
+assistant is asked to do. That is enforced in code, not left to the assistant
+(CORE-45):
+
+- **The user is pinned for the whole call.** `@user_tool` runs each handler inside
+  `db_manager.user_context(user, pinned=True)`. While a pin is set, any attempt to make
+  someone else the current user raises `UserContextViolation`, whether through
+  `set_current_user()`, a nested `user_context()`, or a direct ContextVar write noticed
+  when a database is opened. The current user is checked again after the handler
+  returns. A violation fails that one call with the generic error, and logs a
+  "user-binding violation" line. The other user's file is never opened.
+- **No tool can name a user.** A handler with a parameter such as `user_id`, `username`,
+  `email`, `account` or `on_behalf_of` fails to register at start-up
+  (`context.FORBIDDEN_PARAMS`), and a test scans the whole catalogue.
+- **Another user's ids don't exist.** Every id a tool takes is looked up in the token
+  user's own file, so another account's project, idea or voice gets the same "No … with
+  that id." as an id that exists nowhere.
+- **Credentials don't cross.** Session JWTs aren't accepted at `/api/mcp`, and
+  assistant tokens aren't accepted by the REST routes.
+- **The assistant is told.** The server instructions and the Agent Skill say there is no
+  way to read or change another person's account, so the assistant says so if asked.
 
 **Lists show only what the token allows.** A token without Generate access doesn't see
 the generating tools. If it calls one by name anyway, it's refused: "This assistant token
@@ -248,7 +273,18 @@ How it works ([mcp_oauth.py](../BackEnd/src/mcp_oauth.py)):
   once, and are stored only as hashes.
 - **Who approved.** Web asks BackEnd to issue the code with your session token, so
   BackEnd knows who approved from the same proof every route uses. It never sees your
-  password, and Web never sees the code verifier.
+  password, and Web never sees the code verifier. The consent screen names the account
+  ("Signed in as …") the assistant will get.
+- **One connection, one user (CORE-45).** A connection is a family of tokens: the code,
+  then each access and refresh token. Every one belongs to the user who approved it. A
+  family found holding another user's row is revoked as a whole, and the client gets
+  `invalid_grant`.
+- **Registered clients have one owner.** A client registered at `/oauth/register` (one
+  per assistant install) belongs to the first user who approves it. Anyone else sees
+  "This assistant was set up for a different Locol account. Connect it again from your
+  assistant." A client named by a metadata-document URL (claude.ai, for example) is the
+  same URL for every user, so it has no owner. Each user who approves it gets a separate
+  connection, and revoking one doesn't touch the others.
 - **Metadata fetches.** Fetching a client's metadata document is held to strict rules:
   https on port 443 only, public addresses only, no redirects, 5 seconds, 64 KB.
 

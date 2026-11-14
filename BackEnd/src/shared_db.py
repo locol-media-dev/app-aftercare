@@ -202,9 +202,13 @@ def init_shared_schema() -> None:
                 kind TEXT NOT NULL,
                 name TEXT NOT NULL,
                 redirect_uris TEXT NOT NULL,
-                fetched_at REAL NOT NULL
+                fetched_at REAL NOT NULL,
+                owner_user_id TEXT
             )
         """)
+        # CORE-45: a client registered through /oauth/register belongs to the first user
+        # who approves it. Null for metadata-document clients, which every user shares.
+        _add_column_if_missing(conn, "oauth_clients", "owner_user_id", "TEXT")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS oauth_requests (
                 id TEXT PRIMARY KEY,

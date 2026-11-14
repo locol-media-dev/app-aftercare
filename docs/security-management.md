@@ -185,6 +185,18 @@ every `/api/` route carries exactly one of `ensure_user_context` or
 `ensure_plugin_client` (or is deliberately public), and that plugin auth appears nowhere
 outside `/api/plugin/`.
 
+**A third kind of caller: AI assistants (MCP, off by default).** `/api/mcp` takes
+assistant tokens, not session JWTs ([mcp.md](./mcp.md)). A token resolves to one user,
+and every tool call is **pinned** to that user
+([`db_manager.user_context(..., pinned=True)`](../BackEnd/src/db_manager.py)): nothing
+reached from the call can switch to another user's file, and an attempt fails the call.
+This is the MCP counterpart of `ensure_user_context`. It carries one difference. REST
+sets the user once per request and trusts the route. MCP also refuses a change made
+*during* the call, because a tool's inputs come from a model. No tool may take a
+user-selecting parameter, and a guard test scans the catalogue for one. OAuth
+connections and registered OAuth clients are bound to one user too (CORE-45, see
+[mcp.md](./mcp.md#one-assistant-one-account)).
+
 **Account holds** gate access without touching `is_active`
 ([holds.py](../BackEnd/src/holds.py)): a held account cannot log in, and a token minted
 before a hold is refused (`403 account_on_hold`) by the same `ensure_user_context`
@@ -541,6 +553,14 @@ written down rather than forgotten.
 > internal address. The request is a body-less GET whose response must parse as client
 > metadata naming itself, so little can leak. Accepted residual risk. The five OAuth
 > routes are public by necessity and rate-limited per IP.
+>
+> **The MCP pin covers per-user files, not shared-database helpers.** Inside a pinned
+> MCP call, no code can open another user's file (CORE-45). Modules that read the shared
+> database with an explicit `user_id` argument (`holds`, the plugin outbox,
+> `assistant_tokens`) take that argument on trust. No tool passes them anything but the
+> token's user, and no tool accepts a user from its caller. A future tool that computed
+> another user's id and passed it in would not be stopped by the pin. Accepted, and
+> reviewed with each new tool.
 >
 > **The container's root filesystem is writable.** `readOnlyRootFilesystem` is the one
 > item of the standard hardening set left unset on both Deployments. `uv run` resolves the

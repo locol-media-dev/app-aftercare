@@ -16,6 +16,12 @@ It is the MCP form of `Depends(ensure_user_context)` (CLAUDE.md §4.1). For ever
 7. logs one line per call: name, token id, user id, outcome, duration. Never arguments
    or results - they hold survey answers and drafts.
 
+One connection, one user (CORE-45): the call is *pinned* to the token's user
+(db_manager.user_context(..., pinned=True)), so nothing a handler reaches can switch to
+another user's file, and the user is checked again after the handler returns. No
+handler may take a parameter that could name a user (FORBIDDEN_PARAMS): the token is
+the only thing that says whose data a call is about, and registration fails otherwise.
+
 The ContextVar is set inside the call, not in HTTP middleware: the SDK runs handlers in
 tasks of its own, and only the call itself is guaranteed to see what it sets.
 
@@ -57,6 +63,22 @@ HELD = ("account_on_hold: this account can't be used right now. Open the Locol w
 MCP_LIMITED = "Too many requests from this assistant in the last minute. Try again shortly."
 LLM_LIMITED = "Too many AI requests in the last minute. Try again shortly."
 GENERIC = "Something went wrong on the Locol side. Try again in a moment. (ref {ref})"
+
+# Parameter names that could point a call at a user other than the token's (CORE-45).
+# Compared lower-cased. A handler declaring one fails at import, so it can't ship.
+FORBIDDEN_PARAMS = frozenset({
+    "user", "user_id", "userid", "username", "user_name", "email", "account",
+    "account_id", "owner", "owner_id", "tenant", "tenant_id", "as_user", "on_behalf_of",
+})
+
+
+def check_parameters(fn: Callable, name: str) -> None:
+    """Refuse a handler whose signature has a user-selecting parameter."""
+    bad = sorted(p for p in inspect.signature(fn).parameters if p.lower() in FORBIDDEN_PARAMS)
+    if bad:
+        raise ValueError(
+            f"MCP handler {name!r} takes {', '.join(bad)}: a tool acts only for the user its "
+            f"token belongs to and must not take a user argument (CORE-45)")
 
 
 def scope_refusal(scope: str) -> str:
@@ -136,12 +158,22 @@ async def _call_as_user(spec: Spec, fn: Callable, args, kwargs) -> Any:
                 outcome = "limited"
                 raise ToolError(LLM_LIMITED)
 
-        with db_manager.user_context(principal.user_id):
-            await run_in_threadpool(db_manager.ensure_user_defaults_seeded, principal.user_id)
+        with db_manager.user_context(principal.user_id, pinned=True):
             try:
+                await run_in_threadpool(db_manager.ensure_user_defaults_seeded, principal.user_id)
                 if inspect.iscoroutinefunction(fn):
-                    return await fn(*args, **kwargs)
-                return await run_in_threadpool(fn, *args, **kwargs)
+                    result = await fn(*args, **kwargs)
+                else:
+                    result = await run_in_threadpool(fn, *args, **kwargs)
+                if db_manager.get_current_user() != principal.user_id:
+                    raise db_manager.UserContextViolation("the current user changed during the call")
+                return result
+            except db_manager.UserContextViolation:
+                ref = uuid.uuid4().hex[:8]
+                outcome = f"binding:{ref}"
+                logger.error("MCP user-binding violation in %s (ref %s): token=%s user=%s",
+                             spec.name, ref, principal.token_id, principal.user_id)
+                raise ToolError(GENERIC.format(ref=ref)) from None
             except ToolError:
                 outcome = "refused"
                 raise
@@ -185,6 +217,7 @@ def user_tool(*, scope: str, description: str, name: Optional[str] = None,
 
     def decorate(fn: Callable) -> Callable:
         spec_name = name or fn.__name__
+        check_parameters(fn, spec_name)
 
         @functools.wraps(fn)
         async def wrapper(*args, **kwargs):

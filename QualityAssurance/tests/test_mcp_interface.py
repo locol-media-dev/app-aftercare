@@ -50,6 +50,7 @@ def test_initialize_names_the_server_and_its_rules(mcp: McpClient):
                                     "clientInfo": {"name": "locol-qa", "version": "1"}})
     assert result["serverInfo"]["name"] == "locol-content-ai"
     assert "Nothing is ever posted" in result["instructions"]
+    assert "acts on the Locol account this assistant was connected to" in result["instructions"]
 
 
 def test_the_full_catalogue_is_offered(mcp: McpClient):

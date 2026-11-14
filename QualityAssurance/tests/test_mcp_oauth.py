@@ -95,6 +95,7 @@ def test_allow_then_use_refresh_and_revoke(page, client):
     assert consent.client_name() == name
     assert consent.returns_to() == "127.0.0.1"
     assert len(consent.scope_lines()) == 2  # read and write, not generate
+    assert consent.signed_in_as() == config.USERNAME  # the one account it gets (CORE-45)
 
     consent.allow()
     returned = consent.returned_query()

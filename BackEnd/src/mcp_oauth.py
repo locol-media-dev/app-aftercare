@@ -28,6 +28,14 @@ refused here too, no redirects, no proxies, 5 seconds, 64 KB. A name could still
 differently between the check and the fetch (DNS rebinding); that residual risk is
 recorded in docs/security-management.md §11.
 
+One connection, one user (CORE-45). An OAuth connection is a token family: one code,
+then access and refresh tokens sharing a parent_id. Every row in it belongs to the user
+who approved it, and a family found holding another user's row is revoked. A client
+registered through /oauth/register (one per assistant install) also belongs to the first
+user who approves it; anyone else is told it was set up for a different account. A
+metadata-document client (claude.ai, say) is one URL shared by every user, so it has no
+owner - each user who approves it gets a separate connection of their own.
+
 Public routes (no token can exist yet): the metadata documents, /oauth/authorize,
 /oauth/token, /oauth/register and /oauth/revoke. They are outside /api, so the route
 inventory test doesn't see them; tests/test_mcp_oauth.py lists them instead. Each is
@@ -71,6 +79,10 @@ MAX_REDIRECT_URIS = 10
 MAX_CLIENT_NAME = 100
 _VERIFIER = re.compile(r"^[A-Za-z0-9\-._~]{43,128}$")
 LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1", "[::1]")
+
+
+OTHER_ACCOUNT = ("This assistant was set up for a different Locol account. "
+                 "Connect it again from your assistant.")
 
 
 class OAuthProblem(Exception):
@@ -202,10 +214,11 @@ def resolve_client(client_id: str) -> dict:
     """{client_id, name, redirect_uris} for a registered or metadata-document client."""
     now = time.time()
     with shared_db.connection() as conn:
-        row = conn.execute("SELECT kind, name, redirect_uris, fetched_at FROM oauth_clients WHERE client_id = ?",
-                           (client_id,)).fetchone()
+        row = conn.execute("SELECT kind, name, redirect_uris, fetched_at, owner_user_id FROM oauth_clients "
+                           "WHERE client_id = ?", (client_id,)).fetchone()
     if row and (row[0] == "dcr" or now - row[3] < CLIENT_CACHE_TTL):
-        return {"client_id": client_id, "name": row[1], "redirect_uris": json.loads(row[2])}
+        return {"client_id": client_id, "name": row[1], "redirect_uris": json.loads(row[2]),
+                "kind": row[0], "owner_user_id": row[4]}
     if not client_id.startswith("https://"):
         raise OAuthProblem("invalid_client", "Unknown client_id.")
     client = metadata_fetcher(client_id)
@@ -214,7 +227,42 @@ def resolve_client(client_id: str) -> dict:
             "INSERT OR REPLACE INTO oauth_clients (client_id, kind, name, redirect_uris, fetched_at) "
             "VALUES (?, 'cimd', ?, ?, ?)",
             (client_id, client["name"], json.dumps(client["redirect_uris"]), now))
-    return client
+    return dict(client, kind="cimd", owner_user_id=None)
+
+
+# ---- one connection, one user (CORE-45) --------------------------------------------
+
+def _client_owner(conn, client_id: str):
+    """(kind, owner_user_id) for a known client, or (None, None)."""
+    row = conn.execute("SELECT kind, owner_user_id FROM oauth_clients WHERE client_id = ?",
+                       (client_id,)).fetchone()
+    return (row[0], row[1]) if row else (None, None)
+
+
+def _client_allows(conn, client_id: str, user_id: str, claim: bool = False) -> bool:
+    """Whether `user_id` may hold a connection through this client.
+
+    Metadata-document clients are shared: always yes. A registered (dcr) client belongs
+    to one user; with claim=True an unowned one becomes this user's, in the caller's
+    transaction, so two first approvals racing can't both win.
+    """
+    kind, owner = _client_owner(conn, client_id)
+    if kind != "dcr":
+        return True
+    if owner is None and claim:
+        conn.execute("UPDATE oauth_clients SET owner_user_id = ? WHERE client_id = ? AND owner_user_id IS NULL",
+                     (user_id, client_id))
+        owner = _client_owner(conn, client_id)[1]
+    return owner is None or owner == user_id
+
+
+def _family_is_only(conn, family_id: str, user_id: str) -> bool:
+    """True if every code and token already in the family belongs to `user_id`."""
+    users = {row[0] for row in conn.execute(
+        "SELECT DISTINCT user_id FROM assistant_tokens WHERE parent_id = ?", (family_id,))}
+    users |= {row[0] for row in conn.execute(
+        "SELECT DISTINCT user_id FROM oauth_codes WHERE family_id = ?", (family_id,))}
+    return users <= {user_id}
 
 
 # ---- PKCE and tokens -----------------------------------------------------------
@@ -237,6 +285,13 @@ def _parse_scopes(scope: Optional[str]) -> List[str]:
 
 
 def _issue(conn, user_id: str, client: dict, scopes: List[str], family_id: str) -> dict:
+    """Mint an access + refresh pair in `family_id` for `user_id`.
+
+    Callers check _family_is_only first; this asserts it again so no path can mint into
+    a family that holds another user's rows (CORE-45).
+    """
+    if not _family_is_only(conn, family_id, user_id):
+        raise RuntimeError("OAuth token family holds another user's rows")
     access = assistant_tokens.insert(conn, user_id=user_id, name=client["name"], scopes=scopes,
                                      ttl_seconds=ACCESS_TTL, kind="access", source="oauth",
                                      client_id=client["client_id"], parent_id=family_id)
@@ -297,6 +352,11 @@ def exchange_code(code: str, redirect_uri: str, client_id: str, verifier: str) -
                     problem = OAuthProblem("invalid_grant", "The code verifier doesn't match.")
                 elif not _user_can_sign_in(conn, user_id):
                     problem = OAuthProblem("invalid_grant", "This account can't be used right now.")
+                elif not _family_is_only(conn, family_id, user_id):
+                    _revoke_family(conn, family_id)
+                    problem = OAuthProblem("invalid_grant", "The code is invalid.")
+                elif not _client_allows(conn, row_client, user_id):
+                    problem = OAuthProblem("invalid_grant", OTHER_ACCOUNT)
                 else:
                     result = _issue(conn, user_id, {"client_id": row_client, "name": name},
                                     json.loads(scopes), family_id)
@@ -327,6 +387,14 @@ def refresh(refresh_token: str, client_id: str) -> dict:
                 problem = OAuthProblem("invalid_grant", "The refresh token is invalid.")
             elif not _user_can_sign_in(conn, user_id):
                 problem = OAuthProblem("invalid_grant", "This account can't be used right now.")
+            elif not _family_is_only(conn, family_id, user_id):
+                # Another user's row in this connection: nothing in it can be trusted.
+                _revoke_family(conn, family_id)
+                problem = OAuthProblem("invalid_grant", "The refresh token is invalid.")
+            elif not _client_allows(conn, row_client, user_id, claim=True):
+                # claim=True: a connection made before CORE-45 gives its unowned
+                # registered client to the user already holding it.
+                problem = OAuthProblem("invalid_grant", OTHER_ACCOUNT)
             else:
                 conn.execute("UPDATE assistant_tokens SET revoked_at = ? WHERE id = ?", (now, token_id))
                 # One listed connection per family: the access token being replaced is
@@ -402,11 +470,14 @@ def _pending(conn, request_id: str):
         (request_id, time.time())).fetchone()
 
 
-def describe_request(request_id: str) -> dict:
+def describe_request(request_id: str, user_id: str) -> dict:
+    """What the consent screen shows. Refuses a registered client owned by someone else."""
     with shared_db.connection() as conn:
         row = _pending(conn, request_id)
-    if row is None:
-        raise HTTPException(status_code=404, detail="This sign-in request has expired. Start again from your assistant.")
+        if row is None:
+            raise HTTPException(status_code=404, detail="This sign-in request has expired. Start again from your assistant.")
+        if not _client_allows(conn, row[0], user_id):
+            raise HTTPException(status_code=403, detail=OTHER_ACCOUNT)
     client_id, name, redirect_uri, _, scopes, _, expires_at = row
     return {"client_name": name, "redirect_host": urlsplit(redirect_uri).hostname,
             "scopes": json.loads(scopes), "expires_in": int(expires_at - time.time())}
@@ -420,6 +491,10 @@ def approve(request_id: str, user_id: str, allow: bool) -> dict:
         if row is None:
             raise HTTPException(status_code=404, detail="This sign-in request has expired. Start again from your assistant.")
         client_id, name, redirect_uri, challenge, scopes, state, _ = row
+        # Before the request is consumed: another account's client leaves it untouched.
+        # Raising here rolls back, so a first approval's claim and its code go together.
+        if not _client_allows(conn, client_id, user_id, claim=allow):
+            raise HTTPException(status_code=403, detail=OTHER_ACCOUNT)
         conn.execute("UPDATE oauth_requests SET used_at = ? WHERE id = ?", (now, request_id))
         if not allow:
             return {"redirect_url": _with_query(redirect_uri, {"error": "access_denied", "state": state,
@@ -553,7 +628,7 @@ def build_router(limiter, ip_key, ensure_user_context) -> APIRouter:
     async def _describe(request_id: str, user_id: str = Depends(ensure_user_context)):
         """What Web's consent screen shows: who is asking, where it returns, for what."""
         _enabled_or_404()
-        return await run_in_threadpool(describe_request, request_id)
+        return await run_in_threadpool(describe_request, request_id, user_id)
 
     @router.post("/api/oauth/approve")
     async def _approve(body: ApproveRequest, user_id: str = Depends(ensure_user_context)):
