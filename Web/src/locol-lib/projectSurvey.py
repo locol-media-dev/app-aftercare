@@ -1791,6 +1791,9 @@ def delete_idea_from_brainstorm_data(idea_id):
         # Save to database if project is selected
         if hasattr(st.session_state, 'selected_project') and st.session_state.selected_project:
             save_brainstorming_ideas_to_db(st.session_state.selected_project, st.session_state.brainstorming_data['data'])
+            # The sidebar's 💡 list and ⭐ Working on are cached: without this the
+            # deleted idea stayed in both until the next login.
+            invalidate_sidebar_ideas(st.session_state.selected_project)
 
 
 def generate_content_for_selected_ideas(df):

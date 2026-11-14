@@ -144,6 +144,16 @@ Two applications are covered:
 | `FindYourVoicePage` | Stage 1 writing-style profiles | `/findYourVoice` |
 | `ConfigManagerPage` | ⚙️ LLMs, Channels, Prompt Templates | `/configManager` |
 | `ContentEditorPage` | Stage 4 Quill editor, served by BackEnd | `/www/index.html` |
+| `ConnectAssistantPage` | 🔌 Connect an AI assistant: create, list and revoke assistant tokens, download the skill (only with MCP on) | `/assistantTokens` |
+| `AssistantConsentPage` | The OAuth consent screen an assistant's sign-in lands on (only with MCP OAuth on) | `/?authorize=…` |
+
+`IdeaCard` also has `is_starred()` / `toggle_star()`, `Sidebar` has `working_on_items()` /
+`open_working_on()` for **⭐ Working on**, and `CampaignProjectsPage.open_idea_from_sidebar()`
+reaches an idea in a project made elsewhere (for example over MCP).
+
+**Beyond the browser**, [`mcp_client.py`](./mcp_client.py) is a small standard-library
+client for the app's MCP interface (`/api/mcp`). It is used to set up data quickly without
+AI calls, and to check that what an assistant does shows up in the web app.
 
 Every `StreamlitPage` has `help_link()` / `help_links()`, `Sidebar` has `help_link()` and
 `ContentEditorPage` has `help_link`: the ❓ Help links, which open the guide
@@ -162,6 +172,39 @@ After [Setup](#setup):
 `tests/test_smoke.py` is a small read-only suite whose job is to fail when a UI
 change breaks a locator. It writes nothing and calls no LLM. Tests that do
 either should carry the `writes` or `llm` marker.
+
+## MCP tests
+
+These need a deployment with **`LOCOL_MCP_ENABLED`** on. Docker Compose has it on by
+default. Elsewhere, set it on both services. Without it they skip. They need no LLM,
+except the ones marked `llm`.
+
+```bash
+.venv/Scripts/python -m pytest -m "mcp and not llm"
+.venv/Scripts/python -m pytest -m mcp                 # plus one real draft + revision
+.venv/Scripts/python -m pytest -m oauth               # needs MCP OAuth too, see below
+```
+
+**Tokens.** The run creates its own two assistant tokens through the real **🔌 Connect
+an AI assistant** page, once: "QA suite all …" and "QA suite read …". It revokes them at
+the end (`conftest.assistant_tokens`).
+
+**Test data.** Most tests make a fresh campaign over MCP, called `QA MCP <date time>`,
+with two post ideas and no AI call (`conftest.campaign`). Projects can't be deleted, so
+each such test leaves one project behind; its ideas are deleted afterwards. Use an
+account whose data you don't mind.
+
+| File | What it checks |
+|---|---|
+| `test_mcp_interface.py` | The endpoint over HTTP: 401 without a valid token, the full catalogue, read-only scope, a whole campaign without AI (survey answers, ideas, stars, drafts, voices, prompts, resources), the replace and cap guards. `llm`: generate then revise a draft |
+| `test_connect_assistant.py` | The Connect page: a token is shown once and works, scopes match, revoking cuts the assistant off, the skill downloads as a zip |
+| `test_stars.py` | ☆/⭐ on the idea card, ⭐ in the sidebar, **⭐ Working on**, and each agreeing with `get_overview` both ways. A star survives editing the idea and goes when the idea is deleted |
+| `test_mcp_in_web.py` | What an assistant does over MCP shows in the web app (project, ideas, a saved draft on the card, voice, survey answer), and a project made in the web app is visible over MCP. Projects made in both places at once are both kept |
+| `test_mcp_oauth.py` | OAuth sign-in end to end: register, authorize with PKCE, log in, Allow/Deny, exchange the code from the Return link, use the token. Covers refresh rotation, revoking on the Connect page, a replayed code and a reused request |
+
+**OAuth** additionally needs `LOCOL_MCP_OAUTH_ENABLED=true`, and `LOCOL_WEB_URL` set to the
+web app's address as the browser running the tests reaches it (`QA_WEB_URL`). Without
+them the `oauth` tests skip.
 
 ## BackEnd unit tests
 
@@ -201,7 +244,9 @@ Cheapest and most fundamental first, so a failure stops you before the slow part
    under a minute.
 2. **Smoke** — `.venv/Scripts/python -m pytest -m smoke` from here. Read-only,
    no LLM, about a minute.
-3. **Scripts** — `register_user.py`, then `01`, `02`, `03`, `05` with
+3. **MCP, no AI** — `.venv/Scripts/python -m pytest -m "mcp and not llm"` (needs
+   `LOCOL_MCP_ENABLED`). A few minutes; writes a `QA MCP …` project per test.
+4. **Scripts** — `register_user.py`, then `01`, `02`, `03`, `05` with
    `QA_TIMEOUT_MS=60000` (see [Configuration](#configuration)). These write to the
    account and make real LLM calls; budget several minutes.
 

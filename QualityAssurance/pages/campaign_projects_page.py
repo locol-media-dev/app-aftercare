@@ -72,6 +72,19 @@ class CampaignProjectsPage(StreamlitPage):
         self.nav.open_project(name)
         return self
 
+    def open_idea_from_sidebar(self, project_name: str, idea_title: str) -> IdeaCard:
+        """Jump to one idea's card through the sidebar, for a project made elsewhere.
+
+        Refreshes the sidebar's project list first: it is cached for the session, so
+        a project an assistant created over MCP after login isn't in it yet.
+        """
+        self.nav.refresh_projects()
+        self._project_id = self.nav.project_id(project_name)
+        self.nav.toggle_project(project_name)
+        self.nav.open_idea(idea_title)
+        self.wait_until_idle()
+        return self.idea(idea_title)
+
     @property
     def project_id(self) -> str:
         if self._project_id is None:

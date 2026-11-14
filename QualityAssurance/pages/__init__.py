@@ -17,9 +17,11 @@ Typical use:
     projects = CampaignProjectsPage(page)
     projects.use_project("My story").idea("First post").select_for_generation()
 """
+from .assistant_consent_page import AssistantConsentPage
 from .business_survey_page import BusinessSurveyPage
 from .campaign_projects_page import CampaignProjectsPage
 from .config_manager_page import ConfigManagerPage
+from .connect_assistant_page import ConnectAssistantPage
 from .content_editor_page import ContentEditorPage
 from .find_your_voice_page import FindYourVoicePage
 from .home_page import HomePage
@@ -29,9 +31,11 @@ from .sidebar import Sidebar
 from .streamlit_app import StreamlitPage, StreamlitRegion
 
 __all__ = [
+    "AssistantConsentPage",
     "BusinessSurveyPage",
     "CampaignProjectsPage",
     "ConfigManagerPage",
+    "ConnectAssistantPage",
     "ContentEditorPage",
     "FindYourVoicePage",
     "HomePage",

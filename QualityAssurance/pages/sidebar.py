@@ -34,6 +34,13 @@ class Sidebar:
     def go_to_find_your_voice(self) -> None:
         self.region.click_key("nav_find_your_voice")
 
+    def has_connect_assistant(self) -> bool:
+        """🔌 Connect an AI assistant exists only when the deployment has MCP on."""
+        return self.region.button_by_key("nav_connect_assistant").count() > 0
+
+    def go_to_connect_assistant(self) -> None:
+        self.region.click_key("nav_connect_assistant")
+
     # ---- business survey section -----------------------------------------
 
     def business_survey_expanded(self) -> bool:
