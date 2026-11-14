@@ -59,6 +59,20 @@ class Sidebar:
     def go_to_business_survey(self) -> None:
         self.go_to_business_survey_page(0)
 
+    # ---- working on section (CORE-44) -----------------------------------
+
+    def working_on_items(self) -> list[str]:
+        """Entries under ⭐ Working on, as "idea · project". Empty when the section is hidden."""
+        buttons = self.region.root.locator('[class*="st-key-nav_working_"] button:visible')
+        return [buttons.nth(i).inner_text().strip() for i in range(buttons.count())]
+
+    def open_working_on(self, idea_title: str) -> None:
+        """Jump to a starred idea from the ⭐ Working on section."""
+        self.region.root.locator(
+            f'[class*="st-key-nav_working_"] button:visible:has-text("{idea_title}")'
+        ).first.click()
+        self.region.wait_until_idle()
+
     # ---- campaign projects section ---------------------------------------
 
     def new_project(self) -> None:
@@ -112,7 +126,8 @@ class Sidebar:
         self.toggle_project(project_name)
         buttons = self.region.root.locator('[class*="st-key-nav_idea_"] button:visible')
         titles = [buttons.nth(i).inner_text().strip() for i in range(buttons.count())]
-        return [t.lstrip("　").removeprefix("💡 ").strip() for t in titles]
+        # Starred ideas carry ⭐ in place of 💡 (CORE-44).
+        return [t.lstrip("　").removeprefix("💡 ").removeprefix("⭐ ").strip() for t in titles]
 
     def open_idea(self, title: str) -> None:
         """Jump to a specific idea inside its project.

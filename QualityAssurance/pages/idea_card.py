@@ -131,6 +131,14 @@ class IdeaCard:
     def is_selected(self) -> bool:
         return self.main.checkbox(f"select_{self.idea_id}").is_checked()
 
+    def is_starred(self) -> bool:
+        """The ☆/⭐ toggle left of the title reads ⭐ when starred (CORE-44)."""
+        return self.main.button_by_key(f"star_{self.idea_id}").inner_text().strip() == "⭐"
+
+    def toggle_star(self) -> None:
+        """Click ☆/⭐. Saves straight away and reruns the page."""
+        self.main.click_key(f"star_{self.idea_id}")
+
     def open_content_editor(self) -> Locator:
         """The 📝 Content Editor link, which appears only once a draft exists.
 

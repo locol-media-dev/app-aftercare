@@ -260,6 +260,29 @@ async def _set_llm_selection(body: LLMSelectionUpdate, user_id: str = Depends(en
     from llm_selection import set_selection
     return set_selection(body.llm_id)
 
+
+class StarUpdate(BaseModel):
+    starred: bool
+
+
+@app.put("/api/projects/{project_id}/ideas/{idea_id}/star")
+async def _set_idea_star(project_id: str, idea_id: str, body: StarUpdate,
+                         user_id: str = Depends(ensure_user_context)):
+    """Star or unstar a post idea - the user's "working on" marker (CORE-44). Idempotent."""
+    from item_stars import set_star
+    return await run_in_threadpool(set_star, project_id, idea_id, body.starred)
+
+
+@app.get("/api/working-items")
+async def _get_working_items(recent_limit: Optional[int] = Query(None, ge=1, le=100),
+                             user_id: str = Depends(ensure_user_context)):
+    """Starred ideas and the most recently worked-on ones, across projects (CORE-44).
+
+    recent_limit is clamped to 1-20; unset uses LOCOL_RECENT_ITEMS_LIMIT (default 5).
+    """
+    from item_stars import working_items
+    return await run_in_threadpool(working_items, recent_limit)
+
 # =============================================================================
 # Configuration CRUD Endpoints
 # =============================================================================

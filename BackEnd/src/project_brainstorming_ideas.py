@@ -126,7 +126,12 @@ def get_project_brainstorm_ideas(project_id: str) -> List[dict]:
         
         rows = cursor.fetchall()
         ideas = []
-        
+
+        # Stars live in their own table so the replace-all save below can't wipe them
+        # (item_stars.py, CORE-44). Overlaid here, at read time, like generated_content.
+        from item_stars import starred_ids
+        stars = starred_ids(project_id)
+
         for row in rows:
             idea_dict = dict(row)
             # Parse JSON idea data
@@ -152,7 +157,9 @@ def get_project_brainstorm_ideas(project_id: str) -> List[dict]:
                 if history_row and history_row["raw_output"]:
                     # Add the raw_output as generated_content in idea_data
                     idea_dict["idea_data"]["generated_content"] = history_row["raw_output"]
-            
+
+                idea_dict["idea_data"]["starred"] = item_id in stars
+
             ideas.append(idea_dict)
         
         print(f"Retrieved {len(ideas)} brainstorm ideas for project {project_id}")
@@ -203,18 +210,28 @@ def save_project_brainstorm_ideas(project_id: str, brainstorm_ideas: list):
         """, (project_id,))
         
         # Insert new ideas
+        kept_ids = []
         for idea in brainstorm_ideas:
             # Use existing id if present, otherwise generate new one
             idea_id = idea.get('id', str(__import__('uuid').uuid4()))
             if 'id' not in idea:
                 idea['id'] = idea_id
-                
+            # A star is not part of the idea (item_stars.py): never store the read-time
+            # overlay back into idea_data when a client sends it round.
+            idea.pop('starred', None)
+            kept_ids.append(idea_id)
+
             cursor.execute("""
-                INSERT INTO project_brainstorm_ideas 
+                INSERT INTO project_brainstorm_ideas
                 (project_id, id, idea_data, create_datetime)
                 VALUES (?, ?, ?, ?)
             """, (project_id, idea_id, json.dumps(idea), current_datetime))
-        
+
+        # Same transaction: ideas missing from the new list lose their star. This is
+        # how a Web delete, Clear Strategic Response and regenerate all reach the stars.
+        from item_stars import prune_missing
+        prune_missing(cursor, project_id, kept_ids)
+
         conn.commit()
         print(f"Saved {len(brainstorm_ideas)} brainstorm ideas for project {project_id}")
         

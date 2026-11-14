@@ -83,6 +83,7 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
 | `DEBUG` | unset | Truthy values (`true`/`1`/`yes`) enable verbose LLM/agent logging. |
 | `LOCOL_PASSWORD_MIN_LENGTH` | `6` | Shortest password accepted at registration, in characters (after NFKC). Web reads it too, for the form hint. A deliberately low floor; the cloud password-policy plugin enforces more. See `src/password_policy.py`. |
 | `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. A fixed 72-byte limit (bcrypt) applies on top. Invalid values: both fall back to 6/64, with an `[ERROR]`. |
+| `LOCOL_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list returns (sidebar **⭐ Working on**, MCP "Catch me up"), 1–20. See `src/item_stars.py`. |
 | `LOCOL_PLUGINS_ENABLED` | *(unset — off)* | Webhook plugins. Everything below is ignored unless this is truthy. See [docs/plugins.md](../docs/plugins.md). |
 | `LOCOL_PLUGINS_CONFIG_LOCATION` | `./config/plugins` | Directory holding `plugins.yaml`. |
 | `LOCOL_PLUGINS_SECRETS_LOCATION` | `../keys/plugins` | Directory holding each plugin's signing secret / API token files. |

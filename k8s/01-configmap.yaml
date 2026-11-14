@@ -118,6 +118,10 @@ data:
   # LOCOL_PASSWORD_MIN_LENGTH: "6"
   # LOCOL_PASSWORD_MAX_LENGTH: "64"
 
+  # How many recently worked-on post ideas the working list returns (sidebar
+  # "Working on", MCP "Catch me up"), 1-20. BackEnd only. Default shown.
+  # LOCOL_RECENT_ITEMS_LIMIT: "5"
+
   # ---- Plugins (off by default) ------------------------------------------------
   # Operator-configured webhook plugins: see docs/plugins.md and docs/deploy-k8s.md
   # "Enabling plugins". All of these are read by BackEnd only, and 03-deployment.yaml

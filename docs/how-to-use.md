@@ -98,7 +98,11 @@ The sidebar is your real navigation and stays with you everywhere:
 - **🏠 Home** — back to the stage overview.
 - **📝 Business Survey** — expands to the four survey pages, so you can jump straight
   to one.
-- **📁 Campaign Projects** — lists your projects; each expands to show its **💡 ideas**.
+- **⭐ Working on** — every idea you've starred, from all your projects, as
+  "idea · project". Click one to jump to it. It only appears once you've starred
+  something (see [Stage 3b](#post-ideas), "Working with the ideas").
+- **📁 Campaign Projects** — lists your projects; each expands to show its **💡 ideas**
+  (**⭐** for the ones you've starred).
   Two small buttons sit beside the heading: **➕** to add a new project and **🔄** to
   refresh the list.
 - **⚙️ Settings and Tools** — **⚙️ Config Manager** and **🎤 Find your voice**.
@@ -413,6 +417,11 @@ Each idea carries five fields:
 
 Every idea is a card with a **View Details** panel and these controls:
 
+- **☆ / ⭐** — beside the title. Star the ideas you're working on: one click and it's
+  saved. Starred ideas are listed together under **⭐ Working on** in the sidebar, and
+  an AI assistant connected to Locol sees them first when you ask it to catch you up.
+  Click **⭐** again to unstar. Deleting an idea, clearing the project or generating
+  the ideas again removes their stars, since those ideas are gone.
 - **✏️ Edit** — opens **✏️ Edit Idea**, where all five fields are editable, with
   **💾 Save Changes**, **❌ Cancel** and **🗑️ Delete**. You must save or cancel before
   navigating away — the app will stop you with

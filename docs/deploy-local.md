@@ -361,6 +361,7 @@ set any of them:
 | `DEBUG` | *(unset)* | Set `true` for verbose LLM/request logging. |
 | `LOCOL_PASSWORD_MIN_LENGTH` | `6` | Shortest password allowed at registration (characters). Read by BackEnd and Web; set on both if you run them separately. |
 | `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest (characters). Passwords over 72 bytes are refused regardless. Invalid values fall back to 6/64 with an `[ERROR]`. |
+| `LOCOL_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list shows, 1–20. |
 | `LOCOL_PLUGINS_ENABLED` | *(unset — off)* | Webhook plugins ([plugins.md](./plugins.md)). Local runs normally leave it off. To try it, the [echo plugin's README](../examples/plugins/echo/README.md) lists the other variables to set (`LOCOL_PLUGINS_CONFIG_LOCATION`, `LOCOL_PLUGINS_SECRETS_LOCATION`, `LOCOL_WEB_URL`, `LOCOL_PLUGINS_ALLOW_HTTP_HOSTS`). |
 
 See [BackEnd/README.md](../BackEnd/README.md#configuration) for the full reference.

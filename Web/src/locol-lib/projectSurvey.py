@@ -10,7 +10,7 @@ import yaml
 import os
 import pandas as pd
 from uuid_utils import uuid7
-from apiClient import api_get, api_post
+from apiClient import api_get, api_post, api_put
 from apiClient import (
     LOCOL_API_URL,
     LOCOL_WWW_URL,
@@ -592,8 +592,38 @@ def invalidate_sidebar_ideas(project_id, expand=False):
     write to that table has to drop the cached copy or the nav goes stale.
     """
     st.session_state.setdefault("sidebar_nav_ideas_cache", {}).pop(project_id, None)
+    # The ⭐ Working on section lists ideas from every project, so any idea write -
+    # a star, a delete, a regenerate - can change it (CORE-44).
+    st.session_state.pop("sidebar_nav_working_items", None)
     if expand:
         st.session_state.nav_expanded_project = project_id
+
+
+def toggle_idea_star(project_id, idea):
+    """Flip an idea's ⭐ "working on" marker and save it straight away (CORE-44).
+
+    Stars are kept by BackEnd in a table of their own, not in the idea, so this is one
+    PUT and never a resave of the idea list. The local copy is updated so the card
+    shows the new state on the rerun without refetching the ideas.
+    """
+    idea_id = idea.get('id')
+    new_value = not idea.get('starred', False)
+    try:
+        response = api_put(
+            f"{LOCOL_API_URL}/api/projects/{project_id}/ideas/{idea_id}/star",
+            json={"starred": new_value},
+            headers=get_api_headers(),
+            timeout=10,
+        )
+    except requests.exceptions.RequestException:
+        st.error("Couldn't update the star. Check your connection and try again.")
+        return
+    if response.status_code != 200:
+        st.error("Couldn't update the star. Reload the page and try again.")
+        return
+    idea['starred'] = bool(response.json().get("starred"))
+    invalidate_sidebar_ideas(project_id)
+    st.rerun()
 
 
 def save_brainstorming_ideas_to_db(project_id, brainstorm_data):
@@ -1320,13 +1350,27 @@ def display_brainstorm_ideas_table(brainstorm_data):
                                 idea.get('generated_content') and 
                                 str(idea.get('generated_content')).strip() != "")
         
-        # Create header with title on left, buttons in middle, checkbox on right
+        # Create header with star and title on left, buttons in middle, checkbox on right
         # Adjust columns based on whether Content Editor button should be shown
         if has_generated_content:
-            col1, col2, col3, col4 = st.columns([0.5, 0.15, 0.15, 0.2])
+            star_col, col1, col2, col3, col4 = st.columns([0.06, 0.44, 0.15, 0.15, 0.2])
         else:
-            col1, col2, col3 = st.columns([0.6, 0.2, 0.2])
-        
+            star_col, col1, col2, col3 = st.columns([0.06, 0.54, 0.2, 0.2])
+
+        with star_col:
+            is_starred = bool(idea.get('starred'))
+            if st.button(
+                "⭐" if is_starred else "☆",
+                key=f"star_{idea_id}",
+                help="Remove from your working list" if is_starred
+                     else "Star this idea to keep it in your working list",
+            ):
+                # Toggling reruns the page, which would throw away an open edit.
+                if st.session_state.get("manual_edit_idea_id") is not None:
+                    st.warning("⚠️ Please save or cancel your idea edits before navigating.")
+                else:
+                    toggle_idea_star(st.session_state.get('selected_project', ''), idea)
+
         with col1:
             st.markdown(f"**{title}**")
         

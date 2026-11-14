@@ -949,6 +949,52 @@ def _idea_edit_in_progress():
     return st.session_state.get("manual_edit_idea_id") is not None
 
 
+def _fetch_sidebar_working_items():
+    """Fetch the starred ideas for the sidebar's Working on section (CORE-44)."""
+    try:
+        response = api_get(f"{LOCOL_API_URL}/api/working-items", headers=get_api_headers(), timeout=10)
+        if response.status_code == 200:
+            return response.json().get("starred", [])
+    except requests.exceptions.RequestException:
+        pass
+    # A side panel: if it can't load, leave it out rather than put an error in the sidebar.
+    return []
+
+
+def render_working_on_nav(pg, project_survey_page):
+    """Global sidebar: every starred idea, across projects, above Campaign Projects.
+
+    Hidden when nothing is starred. Cached like the project list and dropped whenever a
+    star changes (projectSurvey.toggle_idea_star).
+    """
+    if "sidebar_nav_working_items" not in st.session_state:
+        st.session_state.sidebar_nav_working_items = _fetch_sidebar_working_items()
+    starred = st.session_state.sidebar_nav_working_items
+    if not starred:
+        return
+
+    with st.sidebar:
+        st.markdown("**⭐ Working on**")
+        on_project_page = (pg.url_path == project_survey_page.url_path)
+        for item in starred:
+            pid = item.get("project_id")
+            idea_id = item.get("idea_id")
+            label = f"{item.get('title', 'Untitled idea')} · {item.get('project_name', '')}"
+            if st.button(escape_markdown(label), key=f"nav_working_{pid}_{idea_id}", use_container_width=True):
+                if _idea_edit_in_progress():
+                    st.warning("⚠️ Please save or cancel your idea edits before navigating.")
+                else:
+                    already_here = on_project_page and st.session_state.get("selected_project") == pid
+                    if st.session_state.get("selected_project") != pid:
+                        select_project(pid, item.get("project_name", pid))
+                    st.session_state.navigate_to_idea = idea_id
+                    st.session_state.current_page = "campaign_insights"
+                    if already_here:
+                        st.rerun()
+                    else:
+                        st.switch_page("locol-lib/projectSurvey.py")
+
+
 def render_campaign_projects_nav(pg, project_survey_page):
     """Global sidebar: expandable list of Campaign Projects and their ideas.
 
@@ -1028,7 +1074,9 @@ def render_campaign_projects_nav(pg, project_survey_page):
                     # row), right-aligned: spacer:button ratio of 1:3 gives 4.5/6 = 0.9 * 5/6.
                     idea_spacer_col, idea_button_col = st.columns([1, 3])
                     with idea_button_col:
-                        if st.button(f"　💡 {idea_title}", key=f"nav_idea_{idea_id}", use_container_width=True):
+                        # ⭐ marks the ideas the user starred as "working on" (CORE-44).
+                        idea_icon = "⭐" if idea.get("starred") else "💡"
+                        if st.button(f"　{idea_icon} {idea_title}", key=f"nav_idea_{idea_id}", use_container_width=True):
                             if _idea_edit_in_progress():
                                 st.warning("⚠️ Please save or cancel your idea edits before navigating.")
                             else:
@@ -1093,6 +1141,7 @@ if st.session_state.authenticated:
     })
     render_home_nav(pg, home)
     render_business_survey_nav(pg, business_survey)
+    render_working_on_nav(pg, project_survey)
     render_campaign_projects_nav(pg, project_survey)
     render_settings_and_tools_nav(pg, config_manager, find_your_voice)
 else:
