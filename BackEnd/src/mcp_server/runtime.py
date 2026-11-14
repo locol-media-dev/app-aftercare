@@ -40,7 +40,9 @@ logger = logging.getLogger("locol.mcp")
 MCP_PATH = "/api/mcp"
 
 # Modules whose @user_tool handlers make up the catalogue. Imported at start, in order.
-HANDLER_MODULES: List[str] = []
+HANDLER_MODULES: List[str] = [
+    "mcp_server.read_tools",       # CORE-36
+]
 
 INSTRUCTIONS = """\
 Locol Content AI helps a business owner tell their own story on the channels they

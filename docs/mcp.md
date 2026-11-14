@@ -82,6 +82,29 @@ keeps a web page from driving a local install's endpoint.
 outcome and duration. Arguments and results aren't logged, because they hold survey
 answers and drafts.
 
+## 3. Tools
+
+### Reading (Read access; no AI credit)
+
+| Tool | What it returns |
+|---|---|
+| `get_overview` | **Start here.** Starred ideas, recently worked-on ideas, survey status, story ideas, each project's idea/draft counts, the AI model in use (name only), and a next-step hint |
+| `get_business_survey` | Your answers as `{question_id: value}` |
+| `list_story_ideas` | Your story ideas |
+| `list_projects` / `get_project` | Campaign projects; one project's question set, survey answers and voice |
+| `list_post_ideas` | A project's ideas in series order. Idea 1 introduces the series. Each shows whether it's starred and has a draft |
+| `get_draft` | The latest draft of an idea, as Markdown (default), HTML or text |
+| `get_draft_history` | Earlier versions, newest first, labelled generated, revised or saved by hand |
+| `list_voices` / `list_channels` | Saved voices; channels with their content types, guidance and max length |
+
+Resources, for clients that browse them: `locol://business-survey`, `locol://channels`,
+`locol://voices`, `locol://projects/{project_id}` and
+`locol://projects/{project_id}/ideas/{idea_id}/draft` (Markdown).
+
+Never returned: the prompts sent to the AI (they contain your whole survey), template
+text, LLM keys, URLs or model names. Drafts are capped at 50,000 characters and lists at
+200 entries, with a `truncated` flag.
+
 ## What this doesn't do
 
 - It never posts, schedules or sends content anywhere.

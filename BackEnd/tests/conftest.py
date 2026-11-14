@@ -261,3 +261,23 @@ def user_db(registered_user):
     db_manager.set_current_user(user_id)
     yield user_id
     db_manager.clear_current_user()
+
+
+@pytest.fixture
+def mcp(monkeypatch, registered_user, jwt_keys):
+    """The real MCP catalogue over HTTP, as one user with every scope (mcp_helpers.py)."""
+    import assistant_tokens
+    import main
+    from fastapi.testclient import TestClient
+    from mcp_helpers import McpClient
+
+    monkeypatch.setenv("LOCOL_MCP_ENABLED", "true")
+    monkeypatch.setenv("LOCOL_API_URL", "http://testserver")
+    main.limiter.reset()
+    user_id = registered_user()
+    token = assistant_tokens.create(user_id, "test", ["read", "write", "generate"], 30)["token"]
+    with TestClient(main.app) as http:
+        client = McpClient(http, user_id, token)
+        client.registered_user = registered_user
+        yield client
+    main.limiter.reset()
