@@ -43,6 +43,7 @@ MCP_PATH = "/api/mcp"
 HANDLER_MODULES: List[str] = [
     "mcp_server.read_tools",       # CORE-36
     "mcp_server.voice_tools",      # CORE-41
+    "mcp_server.survey_tools",     # CORE-37
 ]
 
 INSTRUCTIONS = """\

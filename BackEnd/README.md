@@ -83,6 +83,7 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
 | `DEBUG` | unset | Truthy values (`true`/`1`/`yes`) enable verbose LLM/agent logging. |
 | `LOCOL_PASSWORD_MIN_LENGTH` | `6` | Shortest password accepted at registration, in characters (after NFKC). Web reads it too, for the form hint. A deliberately low floor; the cloud password-policy plugin enforces more. See `src/password_policy.py`. |
 | `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. A fixed 72-byte limit (bcrypt) applies on top. Invalid values: both fall back to 6/64, with an `[ERROR]`. |
+| `LOCOL_QUESTION_SETS_LOCATION` | `../Web/question-sets` (from `BackEnd/`) | Where BackEnd reads the survey question sets, for the MCP survey tools. The default is the directory Web reads, which is also where k8s mounts the question-sets ConfigMap, so it rarely needs setting. See `src/question_sets.py`. |
 | `LOCOL_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list returns (sidebar **⭐ Working on**, MCP "Catch me up"), 1–20. See `src/item_stars.py`. |
 | `LOCOL_MCP_ENABLED` | *(unset — off)* | The MCP interface for AI assistants: `/api/mcp` and the assistant token routes, and Web's **🔌 Connect an AI assistant** page. Read by Web too. Compose turns it on. See [docs/mcp.md](../docs/mcp.md). |
 | `LOCOL_MCP_MAX_TOKENS_PER_USER` | `10` | Live assistant tokens one user may hold. See `src/assistant_tokens.py`. |

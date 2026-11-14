@@ -132,6 +132,10 @@ data:
   # Ceiling on all MCP calls per assistant token, slowapi "<count>/<period>" form. LLM
   # tools also count against LOCOL_LLM_RATE_LIMIT / _BATCH_ like their REST routes.
   # LOCOL_MCP_RATE_LIMIT: "120/minute"
+  # Where BackEnd reads the question sets for the MCP survey tools. The image default
+  # is /app/Web/question-sets, which is where the question-sets ConfigMap is mounted
+  # below, so leave this unset unless you move that mount.
+  # LOCOL_QUESTION_SETS_LOCATION: "/app/Web/question-sets"
 
   # ---- Plugins (off by default) ------------------------------------------------
   # Operator-configured webhook plugins: see docs/plugins.md and docs/deploy-k8s.md

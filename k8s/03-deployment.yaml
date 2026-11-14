@@ -183,6 +183,12 @@ spec:
               name: locol-ai-config
               key: LOCOL_MCP_RATE_LIMIT
               optional: true
+        - name: LOCOL_QUESTION_SETS_LOCATION
+          valueFrom:
+            configMapKeyRef:
+              name: locol-ai-config
+              key: LOCOL_QUESTION_SETS_LOCATION
+              optional: true
         # Comma-separated origins allowed to call the API from a browser. Optional,
         # and the key ships commented out in 01-configmap.yaml: unset resolves to an
         # empty allowlist, which is what this deployment wants - the Content Editor

@@ -101,6 +101,17 @@ Resources, for clients that browse them: `locol://business-survey`, `locol://cha
 `locol://voices`, `locol://projects/{project_id}` and
 `locol://projects/{project_id}/ideas/{idea_id}/draft` (Markdown).
 
+### Business survey and story ideas
+
+| Tool | Access | What it does |
+|---|---|---|
+| `get_business_survey_questions` | Read | The 4 pages of questions, with types, options, which are required, and your current answers |
+| `save_business_survey_answers` | Edit | Saves some answers and **merges** them into what's there. One wrong answer and nothing is saved; the problems are listed. Returns what's still unanswered |
+| `generate_story_ideas` | Generate (one AI call) | 3–5 story ideas from your **saved** survey. It replaces your current story ideas, so it refuses until called with `confirm_replace: true`. The survey must be complete. A failed or unreadable reply leaves your old ideas in place |
+
+The questions come from the same YAML files the web app uses
+(`LOCOL_QUESTION_SETS_LOCATION`, by default Web's own `question-sets/`).
+
 ### Voices
 
 | Tool | Access | What it does |
