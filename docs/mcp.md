@@ -11,6 +11,22 @@ finished draft for you to copy to your channel.
 The MCP interface is off unless `LOCOL_MCP_ENABLED` is set. Docker Compose turns it on;
 in Kubernetes the operator does ([deploy-k8s.md](./deploy-k8s.md)).
 
+## What you can ask for
+
+| Skill | Say something like… | Access |
+|---|---|---|
+| **Catch me up** | "Where am I with my content?" · "What was I working on?" | Read |
+| **Find my voice** | "Here are three posts I wrote. Make me a voice." | Generate, Edit |
+| **Tell my business story** | "Help me fill in my business survey." | Edit |
+| **Find story ideas** | "What stories could I tell?" | Generate |
+| **Start a campaign** | "Turn the apprenticeship story into a campaign." | Edit |
+| **Plan the series** | "Break this into posts for my channels." · "Add a post about the oven fire." | Generate, Edit |
+| **Draft the posts** | "Draft the first three posts in my voice." | Generate |
+| **Polish a draft** | "Make post 2 shorter and less salesy." · "Save this version." | Generate, Edit |
+| **Check it fits the channel** | "Is this OK for my newsletter?" | Read |
+| **Keep track of what I'm working on** | "Star the oven-fire post." · "Unstar the intro." | Edit |
+| **From survey to first draft** | "Get me from nothing to a first post." | All three |
+
 ## 1. Connecting an assistant
 
 1. In the web app, open **⚙️ Settings and Tools → 🔌 Connect an AI assistant**.
@@ -185,6 +201,28 @@ The same text is packaged as an **Agent Skill** in
 `BackEnd/src/mcp_server/workflows/*.md`. After editing those, run
 `uv run --project BackEnd python scripts/build_agent_skill.py`. A test fails if the
 committed skill is stale.
+
+## 5. Trying it end to end
+
+A manual check against a Compose install (`LOCOL_MCP_ENABLED` is on there by default):
+
+1. In the web app, create a token with all three kinds of access on **🔌 Connect an AI
+   assistant**. Add it to Claude Code with the command the page shows, or to another
+   assistant with the JSON snippet.
+2. Ask "catch me up". It should list nothing, and suggest starting with the business
+   survey.
+3. Go through the skills in the table above, in order. After each one, reload the web
+   app and check the result is where the web app would have put it:
+   - survey answers on **📝 Business Survey**;
+   - projects under **📁 Campaign Projects**;
+   - ideas on the project page, with ⭐ for starred ones and in **⭐ Working on**;
+   - drafts on the idea cards and in the Content Editor's **History**;
+   - voices in **🎤 Find your voice**.
+4. Star an idea in the web app, then ask "what was I working on?". The assistant should
+   lead with it.
+5. Create a second token with Read access only. The assistant should see only the
+   reading tools. Asking it to draft should get the "doesn't have Generate access" reply.
+6. Revoke the first token. The assistant's next request should fail to authenticate.
 
 ## What this doesn't do
 

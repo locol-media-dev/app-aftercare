@@ -553,6 +553,18 @@ with three tabs:
 reachable at any time — create, edit and delete the voice profiles your projects write in.
 You can analyse pasted samples there as well as writing voices by hand.
 
+**🔌 Connect an AI assistant** appears when your installation has it switched on. It
+lets an assistant such as Claude do all of the above with you in conversation: catch you
+up on what you've starred and worked on lately, interview you for your surveys, plan a
+series, and draft and polish posts.
+- **Tokens.** Create a token there, name it, and choose what it may do: Read, Edit, and
+  Generate, which uses AI credit. It's shown once. Revoke it at any time.
+- **The skill.** The page also offers a skill you can download, which teaches the
+  assistant the steps.
+- **Nothing is posted** by an assistant either.
+
+The details are in the MCP guide (`docs/mcp.md`).
+
 ---
 
 <a id="quick-reference"></a>

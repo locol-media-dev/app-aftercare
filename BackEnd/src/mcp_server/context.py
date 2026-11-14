@@ -202,7 +202,7 @@ def user_tool(*, scope: str, description: str, name: Optional[str] = None,
                 openWorldHint=False,
             )
         spec = Spec(name=spec_name, kind=kind, scope=scope, fn=wrapper,
-                    description=description.strip(), title=title, uri=uri,
+                    description=" ".join(description.split()), title=title, uri=uri,
                     mime_type=mime_type, annotations=annotations,
                     llm_limit=llm_limit, story=story)
         if spec_name in REGISTRY:
