@@ -17,10 +17,18 @@ Adding an event needs an entry here and an emit call at the lifecycle point. Not
 in the registry, delivery client, hook runner or outbox changes.
 
 Payloads carry ids, username and email: the minimum the first plugins need. An event
-that carries user content must justify that in its own story. So far one does:
-ui.action.submitted (CORE-21), whose content is what the user typed into the declaring
-plugin's own form. It goes to that plugin alone (declarer_only). Survey answers and
-drafts never travel. Every string here is untrusted data for the plugin (CLAUDE.md §4.6).
+that carries user content must justify that in its own story. So far two do:
+- ui.action.submitted (CORE-21), whose content is what the user typed into the
+  declaring plugin's own form. It goes to that plugin alone (declarer_only).
+- llm.generate (CORE-53), a *provider call*, not an event. Core asks an LLM-provider
+  plugin to write text, so it carries the prompt, and that holds survey answers and
+  drafts. That is the call's purpose. It goes only to the provider the user's chosen
+  LLM belongs to, only synchronously, and is never stored in the outbox or logged.
+Otherwise survey answers and drafts never travel. Every string here is untrusted data
+for the plugin (CLAUDE.md §4.6).
+
+Provider calls (`provider_call=True`) can't be subscribed to. They go to plugins that
+declare `llm_provider` in plugins.yaml (plugins/llm_provider.py).
 """
 
 import uuid
@@ -108,6 +116,27 @@ class UiActionSubmitted(BaseModel):
                                                "value). Verbatim and untrusted: render it inert.")
 
 
+class LlmStatusRequested(BaseModel):
+    """Provider call: can this provider write for this user right now, and with which models?"""
+    user_id: str
+    username: str
+
+
+class LlmGenerateRequested(BaseModel):
+    """Provider call: write text for this user.
+
+    Carries the full prompt, including survey answers and drafts, because writing
+    them is the point (see the module doc). Sync only, never stored or logged.
+    """
+    user_id: str
+    username: str
+    request_id: str = Field(description="UUID, one per generation. Not retried by core.")
+    model: str = Field(description="One of the model ids the provider listed in its llm.status answer.")
+    system: str = Field(description="The system prompt: role, output format, and the voice if one is chosen.")
+    prompt: str = Field(description="The user prompt. Untrusted: it holds the user's own survey answers and drafts.")
+    max_output_chars: int = Field(description="Core discards an answer whose text is longer than this.")
+
+
 # ---- catalogue --------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -123,6 +152,9 @@ class EventSpec:
     # When True, the event is delivered only to one named plugin, the caller of
     # outbox.enqueue(..., recipient=), e.g. the plugin that declared a UI action.
     declarer_only: bool = False
+    # A request core makes of an llm_provider plugin (CORE-53), not a lifecycle event.
+    # It can't be subscribed to, and is sent only by plugins/llm_provider.py.
+    provider_call: bool = False
 
 
 CATALOGUE: dict[str, EventSpec] = {
@@ -136,6 +168,8 @@ CATALOGUE: dict[str, EventSpec] = {
                   owner_only_field="hold"),
         EventSpec("user.deleted", 1, frozenset({ASYNC}), UserDeleted),
         EventSpec("ui.action.submitted", 1, frozenset({ASYNC}), UiActionSubmitted, declarer_only=True),
+        EventSpec("llm.status", 1, frozenset({SYNC}), LlmStatusRequested, provider_call=True),
+        EventSpec("llm.generate", 1, frozenset({SYNC}), LlmGenerateRequested, provider_call=True),
     )
 }
 

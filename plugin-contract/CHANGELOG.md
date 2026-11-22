@@ -3,6 +3,40 @@
 Versions follow semver: minor releases only add, major releases change or remove.
 Each entry names the core release it shipped in.
 
+## 1.3.0
+
+Additions only. Plugins built for 1.0, 1.1 or 1.2 keep working.
+
+- **LLM providers** (`plugins.yaml`: `llm_provider` on a plugin entry): a plugin can
+  write text for users in place of an LLM API that core calls with a key. Which
+  service sits behind it is up to the plugin: a command-line tool signed in to the
+  owner's subscription, a local model server, anything else. The shape is published
+  as `schemas/plugins-yaml-llm-provider.schema.json`:
+  - `timeout_seconds`: the `llm.generate` deadline, at most `LOCOL_LLM_REQUEST_TIMEOUT`
+    less 10 (170 by default);
+  - `default_when_ready`: users who haven't chosen an LLM get this provider while it
+    answers ready and accepts them.
+
+  A provider-only plugin may leave `subscriptions` out.
+- **Provider calls.** Two new envelope types that core *sends to* a provider. They
+  aren't events: they can't be subscribed to, they're sync only, and they're never
+  stored in the outbox. They're signed and verified exactly like deliveries.
+  - **`llm.status` v1**, 3 s timeout:
+    - `data` is `{user_id, username}`;
+    - the answer is `{ready, accepts_user, models: [{id, label}], message?}`
+      (`schemas/llm-status-answer.schema.json`);
+    - core caches it for 30 s per user.
+  - **`llm.generate` v1**:
+    - `data` is `{user_id, username, request_id, model, system, prompt,
+      max_output_chars}`;
+    - the answer is `{text}` or `{error: {code, message?}}`, with the codes
+      `not_ready`, `not_allowed`, `usage_limit`, `timeout` and `failed`
+      (`schemas/llm-generate-answer.schema.json`);
+    - answers may be up to 512 KB;
+    - **it carries user content**: the prompt holds the user's survey answers and
+      drafts. Don't log or keep it.
+- **Answer fixtures** in `fixtures/llm/accepted/` and `fixtures/llm/rejected/`.
+
 ## 1.2.0
 
 Additions only. Plugins built for 1.0 or 1.1 keep working.

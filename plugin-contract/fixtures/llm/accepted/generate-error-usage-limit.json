@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "usage_limit",
+    "message": "The usage limit resets at 18:00."
+  }
+}

@@ -27,10 +27,12 @@ from pydantic import BaseModel, Field
 from plugins.contract import PLUGIN_CONTRACT_VERSION, TEST_ONLY_SIGNING_SECRET
 from plugins import ui_actions
 from plugins.events import (
-    CATALOGUE, HoldLifted, HoldLinkReissued, HoldRef, RegistrationRequested, UiActionSubmitted,
-    UserDeleted, UserRegistered,
+    CATALOGUE, HoldLifted, HoldLinkReissued, HoldRef, LlmGenerateRequested, LlmStatusRequested,
+    RegistrationRequested, UiActionSubmitted, UserDeleted, UserRegistered,
 )
 from plugins.hooks import MAX_HOLDS_PER_PLUGIN, MAX_MESSAGES_PER_PLUGIN, MAX_REDEEM_TTL_HOURS
+from plugins.llm_provider import ERROR_CODES, MAX_MODELS, MAX_OUTPUT_CHARS, MODEL_LABEL_LIMIT
+from plugins.registry import DEFAULT_LLM_TIMEOUT_SECONDS
 from plugins.signing import sign
 
 SERVICE_API_PREFIX = "/api/plugin/v1"
@@ -128,6 +130,50 @@ class UiActions(BaseModel):
     ui_actions: list[UiAction] = Field(min_length=1, max_length=ui_actions.MAX_ACTIONS_PER_PLUGIN)
 
 
+# LLM-provider plugins (CORE-53, contract 1.3). llm_provider.py parses answers leniently
+# by hand. These are the published shapes.
+
+class LlmProviderConfig(BaseModel):
+    """plugins.yaml: `llm_provider` on a plugin entry. A provider-only plugin needs no subscriptions."""
+    model_config = {"json_schema_extra": {"examples": [
+        {"llm_provider": {"timeout_seconds": 170, "default_when_ready": True}}]}}
+
+    timeout_seconds: float = Field(DEFAULT_LLM_TIMEOUT_SECONDS, gt=0,
+                                   description="The llm.generate deadline. At most LOCOL_LLM_REQUEST_TIMEOUT "
+                                               "less 10 seconds (170 by default).")
+    default_when_ready: bool = Field(False, description="true: a user who hasn't chosen an LLM gets this "
+                                                        "provider's first model while it answers ready and "
+                                                        "accepts them. The first such provider wins.")
+
+
+class LlmModel(BaseModel):
+    id: str = Field(pattern=r"^[A-Za-z0-9._:-]{1,64}$", description="Sent back as `model` in llm.generate.")
+    label: str = Field(max_length=MODEL_LABEL_LIMIT, description="Shown in Config Manager. Plain text.")
+
+
+class LlmStatusAnswer(BaseModel):
+    """The answer to llm.status (HTTP 2xx, JSON). Unknown keys are ignored. Core caches it for 30 s."""
+    ready: bool = Field(description="The provider can write right now (installed, signed in, ...).")
+    accepts_user: bool = Field(description="The provider will write for this user. false: it's not offered to them.")
+    models: list[LlmModel] = Field(default_factory=list, max_length=MAX_MODELS,
+                                   description="What the user may choose. The first is the automatic default.")
+    message: str = Field("", description="Plain text, one line, max 300 chars: what the person should do next "
+                                         "when not ready. Shown in Config Manager.")
+
+
+class LlmGenerateError(BaseModel):
+    code: Literal[ERROR_CODES] = Field(description="not_ready, not_allowed and usage_limit show `message` to "
+                                                   "the person; timeout and failed show core's own generic text.")
+    message: str = Field("", description="Plain text, one line, max 300 chars.")
+
+
+class LlmGenerateAnswer(BaseModel):
+    """The answer to llm.generate (HTTP 2xx, JSON): `text`, or `error`. Never both."""
+    text: Optional[str] = Field(None, max_length=MAX_OUTPUT_CHARS,
+                                description="The generated text, in whatever format the system prompt asked for.")
+    error: Optional[LlmGenerateError] = None
+
+
 # ---- schemas ----------------------------------------------------------------
 
 def _dump(obj) -> str:
@@ -154,6 +200,9 @@ def _schemas() -> dict:
         "schemas/envelope.schema.json": Envelope.model_json_schema(),
         "schemas/decision-response.schema.json": DecisionResponse.model_json_schema(),
         "schemas/plugins-yaml-ui-actions.schema.json": UiActions.model_json_schema(),
+        "schemas/plugins-yaml-llm-provider.schema.json": LlmProviderConfig.model_json_schema(),
+        "schemas/llm-status-answer.schema.json": LlmStatusAnswer.model_json_schema(),
+        "schemas/llm-generate-answer.schema.json": LlmGenerateAnswer.model_json_schema(),
     }
     for spec in CATALOGUE.values():
         files[f"schemas/events/{spec.name}.v{spec.version}.schema.json"] = _payload_schema(spec)
@@ -275,6 +324,15 @@ def _fixture_payloads() -> dict:
             email="user@example.com", screen="business-survey-page-3",
             values={"kind": "a", "body": "An example message, exactly as typed."},
         ).model_dump(mode="json"),
+        "llm.status": LlmStatusRequested(user_id="0192f000-0000-7000-8000-000000000001",
+                                         username="example-user").model_dump(mode="json"),
+        "llm.generate": LlmGenerateRequested(
+            user_id="0192f000-0000-7000-8000-000000000001", username="example-user",
+            request_id="0192f000-0000-7000-8000-0000000000bb", model="example-model",
+            system="You are a professional digital marketing expert. Generate output in HTML.",
+            prompt="Business Survey: {...}\n\nWrite a post introducing the series.",
+            max_output_chars=MAX_OUTPUT_CHARS,
+        ).model_dump(mode="json"),
     }
 
 
@@ -324,6 +382,27 @@ def _fixtures() -> dict:
         files[f"fixtures/decisions/accepted/{name}.json"] = _dump(body)
     for name, body in rejected.items():
         files[f"fixtures/decisions/rejected/{name}.json"] = _dump(body)
+
+    llm_accepted = {
+        "status-ready": {"ready": True, "accepts_user": True,
+                         "models": [{"id": "example-model", "label": "Example model"}]},
+        "status-not-ready": {"ready": False, "accepts_user": True, "models": [],
+                             "message": "Sign in to the provider, then reload this page."},
+        "status-not-for-this-user": {"ready": True, "accepts_user": False, "models": []},
+        "generate-text": {"text": "<p>Here is the post.</p>"},
+        "generate-error-usage-limit": {"error": {"code": "usage_limit",
+                                                 "message": "The usage limit resets at 18:00."}},
+    }
+    llm_rejected = {
+        "status-missing-ready": {"accepts_user": True, "models": []},
+        "status-not-an-object": ["ready"],
+        "generate-empty-text": {"text": "   "},
+        "generate-unknown-error-code": {"error": {"code": "maybe"}},
+    }
+    for name, body in llm_accepted.items():
+        files[f"fixtures/llm/accepted/{name}.json"] = _dump(body)
+    for name, body in llm_rejected.items():
+        files[f"fixtures/llm/rejected/{name}.json"] = _dump(body)
     return files
 
 

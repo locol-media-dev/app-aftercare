@@ -6,6 +6,7 @@ from rag_run import invoke
 from models import LLMQuery, DropDownItem
 from datetime import datetime
 from db_manager import get_db_connection
+from plugins.llm_provider import ProviderUnavailable
 import logging
 import os
 
@@ -130,6 +131,13 @@ async def process_generate_project_items(request: GenerateItemsRequest, on_progr
                     )
                     idea_dict['timestamp'] = rag_result.timestamp if hasattr(rag_result, 'timestamp') else None
                     
+                except ProviderUnavailable as e:
+                    # An LLM-provider plugin said why it couldn't write (CORE-53). Its
+                    # detail is text llm_provider chose or cleaned, so it's safe to show,
+                    # and "sign in again" helps more than "try again".
+                    logger.warning("Provider could not draft idea %s", selected_idea.id)
+                    idea_dict['generated_content'] = None
+                    idea_dict['generation_error'] = e.detail
                 except Exception as e:
                     logger.error("Error generating content for idea %s: %s", selected_idea.id, e,
                                  exc_info=DEBUG)

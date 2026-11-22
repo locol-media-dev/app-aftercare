@@ -59,3 +59,25 @@ def test_duplicate_async_delivery_is_ignored(client, capsys):
     send(client, "user.registered.valid.json")
     send(client, "user.registered.valid.json")
     assert "duplicate, ignored" in capsys.readouterr().out
+
+
+def test_llm_status_answers_ready_with_a_model(client):
+    response, _ = send(client, "llm.status.valid.json")
+    assert response.status_code == 200
+    answer = response.json()
+    assert answer["ready"] is True and answer["accepts_user"] is True
+    assert answer["models"][0]["id"] == "echo"
+
+
+def test_llm_status_can_say_not_ready(client, monkeypatch):
+    monkeypatch.setenv("ECHO_LLM_READY", "false")
+    response, _ = send(client, "llm.status.valid.json")
+    assert response.json()["ready"] is False and response.json()["message"]
+
+
+def test_llm_generate_echoes_without_logging_the_prompt(client, capsys):
+    response, fixture = send(client, "llm.generate.valid.json")
+    prompt = json.loads(fixture["body"])["data"]["prompt"]
+    text = response.json()["text"]
+    assert text.startswith("<p>") and "series"[::-1] in text
+    assert prompt not in capsys.readouterr().out

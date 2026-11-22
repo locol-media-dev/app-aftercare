@@ -1,0 +1,28 @@
+{
+  "description": "plugins.yaml: `llm_provider` on a plugin entry. A provider-only plugin needs no subscriptions.",
+  "examples": [
+    {
+      "llm_provider": {
+        "default_when_ready": true,
+        "timeout_seconds": 170
+      }
+    }
+  ],
+  "properties": {
+    "default_when_ready": {
+      "default": false,
+      "description": "true: a user who hasn't chosen an LLM gets this provider's first model while it answers ready and accepts them. The first such provider wins.",
+      "title": "Default When Ready",
+      "type": "boolean"
+    },
+    "timeout_seconds": {
+      "default": 120,
+      "description": "The llm.generate deadline. At most LOCOL_LLM_REQUEST_TIMEOUT less 10 seconds (170 by default).",
+      "exclusiveMinimum": 0,
+      "title": "Timeout Seconds",
+      "type": "number"
+    }
+  },
+  "title": "LlmProviderConfig",
+  "type": "object"
+}

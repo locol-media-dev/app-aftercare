@@ -1,0 +1,19 @@
+{
+  "description": "Provider call: can this provider write for this user right now, and with which models?",
+  "properties": {
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    },
+    "username": {
+      "title": "Username",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "username"
+  ],
+  "title": "llm.status v1 payload",
+  "type": "object"
+}

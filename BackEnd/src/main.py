@@ -252,7 +252,16 @@ async def _get_channels(user_id: str = Depends(ensure_user_context)):
 
 @app.get("/api/get-llms/")
 async def _get_llms(user_id: str = Depends(ensure_user_context)):
-    return get_llms()
+    # The Content Editor's LLM dropdown. Provider-plugin LLMs the user can use right
+    # now are listed after their own rows (CORE-53), so a re-prompt can pick one, and
+    # the dropdown can start on one when it is the LLM in use.
+    from starlette.concurrency import run_in_threadpool
+    from plugins.llm_provider import provided_llms
+    rows = get_llms()
+    for provider in await run_in_threadpool(provided_llms, user_id):
+        if provider.get("usable"):
+            rows += [{"id": m["id"], "name": m["label"], "model": m["model"]} for m in provider["models"]]
+    return rows
 
 
 class LLMSelectionUpdate(BaseModel):
@@ -261,16 +270,33 @@ class LLMSelectionUpdate(BaseModel):
 
 @app.get("/api/llm-selection")
 async def _get_llm_selection(user_id: str = Depends(ensure_user_context)):
-    """Which LLM row the pipeline uses for this user (CORE-23). Never returns a key."""
+    """Which LLM the pipeline uses for this user (CORE-23, CORE-53). Never returns a key."""
+    from starlette.concurrency import run_in_threadpool
     from llm_selection import get_selection
-    return get_selection()
+    # May ask a provider plugin for its status (a blocking call of up to 3 s), so it
+    # runs off the event loop. The user ContextVar is copied into the worker.
+    return await run_in_threadpool(get_selection)
 
 
 @app.put("/api/llm-selection")
 async def _set_llm_selection(body: LLMSelectionUpdate, user_id: str = Depends(ensure_user_context)):
-    """Choose the LLM row the pipeline uses. Only the user's own rows can be chosen."""
+    """Choose the LLM the pipeline uses: one of the user's own rows, or an LLM a provider
+    plugin offers them (CORE-53)."""
+    from starlette.concurrency import run_in_threadpool
     from llm_selection import set_selection
-    return set_selection(body.llm_id)
+    return await run_in_threadpool(set_selection, body.llm_id)
+
+
+@app.get("/api/llm-providers")
+async def _get_llm_providers(user_id: str = Depends(ensure_user_context)):
+    """LLMs offered to this user by provider plugins, with each provider's status (CORE-53).
+
+    Empty when plugins are off or no plugin declares llm_provider. Nothing here names
+    a specific plugin: it's whatever the operator declared in plugins.yaml.
+    """
+    from starlette.concurrency import run_in_threadpool
+    from plugins.llm_provider import provided_llms
+    return {"providers": await run_in_threadpool(provided_llms, user_id)}
 
 
 class StarUpdate(BaseModel):

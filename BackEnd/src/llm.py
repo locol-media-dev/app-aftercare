@@ -307,6 +307,16 @@ class LLM:
         if system_prompt is None:
             system_prompt = DEFAULT_SYSTEM_PROMPT
 
+        if self.llm_selected.get("APIstyle") == "plugin":
+            # An LLM-provider plugin (CORE-53): text comes from an out-of-process
+            # service the operator declared, not from a provider API called with a key.
+            # There are no tools to hand it; no caller passes any.
+            from db_manager import get_current_user
+            from plugins.llm_provider import PluginLLMAgent
+            self.llm_agent = PluginLLMAgent(self.llm_selected, system_prompt, get_current_user())
+            logger.info(f"LLM provider plugin agent created for {self.llm_selected.get('id')}")
+            return
+
         model = self._build_model()
 
         if tools is None:
@@ -405,10 +415,15 @@ class LLM:
         print(f"[LLM] Sending message ({len(str(messages))} chars):\n{str(messages)[:500]}{'...' if len(str(messages)) > 500 else ''}")
         logger.info(f"Sending message to LLM ({len(str(messages))} chars)")
 
-        result = await retry_with_exponential_backoff(
-            self.llm_agent.run,
-            messages
-        )
+        if self.llm_selected.get("APIstyle") == "plugin":
+            # Never retried: a provider's usage limit resets in hours, and a retry
+            # would spend the user's allowance twice (plugins/llm_provider.py).
+            result = await self.llm_agent.run(messages)
+        else:
+            result = await retry_with_exponential_backoff(
+                self.llm_agent.run,
+                messages
+            )
 
         print(f"[LLM] Raw output: {repr(result.output)[:500]}")
         logger.info(f"LLM output received ({len(str(result.output or ''))} chars)")
@@ -420,6 +435,17 @@ class LLM:
 
 
 def get_llm(llm):
+    # An LLM offered by a provider plugin (CORE-53) has no row in the user's table.
+    # It's resolved from the plugin registry, and a provider that isn't declared any
+    # more gets the same 404 as a deleted row.
+    from plugins import llm_provider
+    if llm_provider.is_provider_id(llm):
+        from db_manager import get_current_user
+        row = llm_provider.describe(llm, get_current_user())
+        if row is None:
+            raise HTTPException(status_code=404, detail=f"No LLM configured with id '{llm}'")
+        return row
+
     conn = get_db_connection()
     cur = conn.cursor()
     

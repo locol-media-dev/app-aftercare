@@ -1,0 +1,60 @@
+{
+  "$defs": {
+    "LlmModel": {
+      "properties": {
+        "id": {
+          "description": "Sent back as `model` in llm.generate.",
+          "pattern": "^[A-Za-z0-9._:-]{1,64}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "description": "Shown in Config Manager. Plain text.",
+          "maxLength": 60,
+          "title": "Label",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "title": "LlmModel",
+      "type": "object"
+    }
+  },
+  "description": "The answer to llm.status (HTTP 2xx, JSON). Unknown keys are ignored. Core caches it for 30 s.",
+  "properties": {
+    "accepts_user": {
+      "description": "The provider will write for this user. false: it's not offered to them.",
+      "title": "Accepts User",
+      "type": "boolean"
+    },
+    "message": {
+      "default": "",
+      "description": "Plain text, one line, max 300 chars: what the person should do next when not ready. Shown in Config Manager.",
+      "title": "Message",
+      "type": "string"
+    },
+    "models": {
+      "description": "What the user may choose. The first is the automatic default.",
+      "items": {
+        "$ref": "#/$defs/LlmModel"
+      },
+      "maxItems": 20,
+      "title": "Models",
+      "type": "array"
+    },
+    "ready": {
+      "description": "The provider can write right now (installed, signed in, ...).",
+      "title": "Ready",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "ready",
+    "accepts_user"
+  ],
+  "title": "LlmStatusAnswer",
+  "type": "object"
+}

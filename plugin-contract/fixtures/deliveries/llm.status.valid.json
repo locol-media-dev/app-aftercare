@@ -1,0 +1,18 @@
+{
+  "body": "{\"event\":\"llm.status\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000007\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"user_id\":\"0192f000-0000-7000-8000-000000000001\",\"username\":\"example-user\"}}",
+  "description": "A valid llm.status delivery",
+  "expect": {
+    "contract_compatible": true,
+    "signature_valid": true
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Locol-Contract-Version": "1.3.0",
+    "X-Locol-Delivery": "00000000-0000-4000-8000-000000000007",
+    "X-Locol-Event": "llm.status",
+    "X-Locol-Signature": "v1=74ee6c7fd6cf3968a148dbd2c112561f35a2834da157ae638dd997cbec06af9c",
+    "X-Locol-Timestamp": "1791590400"
+  },
+  "signing_secret": "locol-plugin-contract-test-only-secret-never-deploy",
+  "verify_at": 1791590430
+}

@@ -13,7 +13,10 @@ It:
 - logs every event, with a password, if one was sent, redacted;
 - answers `user.registration.requested` with allow, reject or a hold, depending on
   `ECHO_MODE`;
-- **prints redeem links**, so you can walk email verification with no email sender.
+- **prints redeem links**, so you can walk email verification with no email sender;
+- is a **toy LLM provider** (contract 1.3): `llm.status` answers ready with one model,
+  and `llm.generate` echoes the end of the prompt back reversed, so you can see a
+  provider in Config Manager and drive generation with no model at all.
 
 It imports nothing from core. A plugin must not: it is a separate program that talks
 to core only through the documented JSON over HTTP.
@@ -34,6 +37,7 @@ ECHO_SIGNING_SECRET_FILE=./echo.signing ECHO_MODE=hold \
 | `ECHO_HOLD_MESSAGE` | *(a hint)* | Shown to the person on sign-up and login |
 | `ECHO_REDEEMABLE` | `true` | Ask core to mint a redeem link for the hold |
 | `ECHO_REJECT_MESSAGE` | *(a sentence)* | The reason shown in `reject` mode |
+| `ECHO_LLM_READY` | `true` | `false`: answer `llm.status` as not ready, with a message |
 
 ## Point a local core at it
 
@@ -71,7 +75,12 @@ plugins:
         confirmation: "Sent — check the echo log."
         fields:
           - { name: note, type: text, label: "Note", required: true, max_length: 200 }
+    llm_provider:                                         # optional: the toy provider (contract 1.3)
+      timeout_seconds: 30
+      default_when_ready: true
 ```
+
+Set `contract: "^1.3"` when you declare `llm_provider`.
 
 Then register in the Web app:
 
@@ -80,6 +89,10 @@ Then register in the Web app:
   echo log prints the redeem link; open it and log in.
 - Logged in, a **📝 Echo** button sits beside ❓ Help. Sending its note prints a
   `ui.action.submitted` delivery in the echo log.
+- With `llm_provider` declared, **Config Manager → 🤖 LLMs** shows *Echo (reverses your
+  prompt) (in use, provided automatically)* under **Provided by plugins**. Generated
+  drafts are the end of the prompt, reversed. `ECHO_LLM_READY=false` shows the fallback
+  to Locol AI Default and the provider's message.
 
 ## Test it
 

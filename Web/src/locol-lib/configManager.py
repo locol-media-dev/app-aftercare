@@ -6,6 +6,7 @@ from datetime import datetime
 from apiClient import api_get, api_post, api_put, api_delete
 from apiClient import LOCOL_API_URL, get_api_headers as get_auth_headers
 from helpLinks import title_with_help
+from plainText import escape_markdown
 
 # =============================================================================
 # API Functions for LLMs
@@ -231,9 +232,60 @@ def set_llm_selection(llm_id):
     except Exception as e:
         return None, f"Error choosing LLM: {str(e)}"
 
+def fetch_llm_providers():
+    """LLMs offered by provider plugins (CORE-53): a list, empty when there are none."""
+    try:
+        response = api_get(f"{LOCOL_API_URL}/api/llm-providers", headers=get_auth_headers(), timeout=15)
+        return response.json().get("providers", []) if response.status_code == 200 else []
+    except Exception:
+        return []
+
 # =============================================================================
 # UI Components
 # =============================================================================
+
+def render_provided_llms(providers, in_use_id, auto_selected):
+    """LLMs offered by provider plugins, under their own heading.
+
+    They aren't rows the user can edit or delete: the operator declared the provider
+    in plugins.yaml, and the provider decides what it offers. A provider's message is
+    plugin text, so it's escaped and shown as plain text.
+    """
+    # A provider offered to other accounts only (one person's subscription) isn't
+    # mentioned to this one at all.
+    providers = [p for p in providers or [] if not (p.get("reachable") and not p.get("accepts_user"))]
+    if not providers:
+        return
+    st.markdown("#### Provided by plugins")
+    for provider in providers:
+        message = escape_markdown(provider.get("message") or "")
+        if not provider.get("models"):
+            st.info(f"🔌 {message or 'This AI provider is not ready yet.'}")
+            continue
+        if message and not provider.get("usable"):
+            st.info(f"🔌 {message}")
+        for model in provider["models"]:
+            in_use = model["id"] == in_use_id
+            label = escape_markdown(model.get("label") or model.get("model") or model["id"])
+            cols = st.columns([4, 1])
+            with cols[0]:
+                suffix = ""
+                if in_use:
+                    suffix = " **(in use, provided automatically)**" if auto_selected else " **(in use)**"
+                st.markdown(f"🔌 {label}{suffix}")
+            with cols[1]:
+                if st.button("✅ Use for generation", key=f"provided_llm_use_{model['id']}",
+                             disabled=in_use or not provider.get("usable"),
+                             help="Story ideas, post ideas, drafts, content snippets and voice "
+                                  "analysis use this LLM. It needs no API key here."):
+                    chosen, error_msg = set_llm_selection(model["id"])
+                    if chosen:
+                        st.session_state["llm_selection_notice"] = (
+                            f"{chosen.get('name') or model['id']} is now used for generation.")
+                        st.rerun()
+                    else:
+                        st.error(error_msg)
+    st.markdown("#### Your LLMs")
 
 def render_llms_tab():
     """Render the LLMs management tab"""
@@ -257,8 +309,15 @@ def render_llms_tab():
     if selection.get("chosen_was_deleted"):
         st.warning("The LLM you chose for generation was deleted, so Locol AI Default is "
                    "in use again.")
-    elif selection and not selection.get("has_key") and not selection.get("is_local_server"):
+    elif selection.get("provider_message"):
+        # A provider that would be the automatic default isn't usable (CORE-53).
+        st.warning(f"{escape_markdown(selection['provider_message'])} Until then, "
+                   f"{escape_markdown(selection.get('name') or 'Locol AI Default')} is in use.")
+    elif selection and not selection.get("provided_by") and not selection.get("has_key") \
+            and not selection.get("is_local_server"):
         st.warning("This LLM has no API key yet. Generation will fail until you add one.")
+
+    render_provided_llms(fetch_llm_providers(), in_use_id, selection.get("auto_selected"))
 
     # Add new LLM form
     with st.expander("➕ Add New LLM", expanded=False):

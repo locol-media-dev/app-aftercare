@@ -17,7 +17,7 @@ no dependency: `^1.2`, `~1.2.3`, `1.2.3` (exact), and comparator lists such as
 
 import re
 
-PLUGIN_CONTRACT_VERSION = "1.2.0"
+PLUGIN_CONTRACT_VERSION = "1.3.0"
 
 # The signing secret published with the conformance fixtures in plugin-contract/.
 # It is public by design, so a deployment configured with it is not secured at all;

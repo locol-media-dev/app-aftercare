@@ -18,6 +18,12 @@ use. Changing it needs a rollout, like every other ConfigMap value.
         subscriptions:
           - { event: user.registration.requested, mode: sync, timeout_seconds: 2, on_failure: deny }
         ui_actions: [...]                        # optional: buttons beside Help (ui_actions.py)
+        llm_provider:                            # optional: the plugin writes text (CORE-53)
+          timeout_seconds: 170                   #   generation deadline (llm_timeout_ceiling())
+          default_when_ready: true               #   may become users' default LLM when ready
+
+A plugin needs subscriptions, llm_provider, or both. A provider-only plugin has no
+subscriptions: core calls it (llm.status, llm.generate); it doesn't listen to events.
 
 A config with *any* problem does not crash BackEnd. Each problem is logged as one
 [ERROR] line, login keeps working, and registration answers "temporarily
@@ -55,9 +61,26 @@ _NAME = re.compile(r"^[a-z0-9-]{1,63}$")
 _HOLD = re.compile(r"^[a-z0-9_]{1,64}$")
 _PLUGIN_KEYS = {"name", "url", "contract", "signing_secret_file", "api_token_file",
                 "owns_holds", "sensitive_fields", "subscriptions", "may_delete_held_accounts",
-                "ui_actions"}
+                "ui_actions", "llm_provider"}
 _SUBSCRIPTION_KEYS = {"event", "mode", "timeout_seconds", "on_failure"}
+_LLM_PROVIDER_KEYS = {"timeout_seconds", "default_when_ready"}
 _ON_FAILURE = ("allow", "deny")
+DEFAULT_LLM_TIMEOUT_SECONDS = 120
+
+
+def llm_timeout_ceiling() -> int:
+    """The longest an llm.generate call may take: LOCOL_LLM_REQUEST_TIMEOUT less 10 s.
+
+    Web gives up on a generation request after LOCOL_LLM_REQUEST_TIMEOUT (default 180).
+    The provider must give up first, so the person sees the provider's own error rather
+    than Web's timeout. BackEnd and Web share one container in every deployment, so
+    both read the same value.
+    """
+    try:
+        request_timeout = int(os.environ.get("LOCOL_LLM_REQUEST_TIMEOUT", "180"))
+    except ValueError:
+        request_timeout = 180
+    return max(10, request_timeout - 10)
 
 
 class Secret:
@@ -86,6 +109,15 @@ class Subscription:
 
 
 @dataclass(frozen=True)
+class LlmProvider:
+    """The llm_provider block of a plugin entry (CORE-53)."""
+    timeout_seconds: float
+    # Operator opt-in: when the provider says it is ready and accepts a user, that user
+    # gets it as their default LLM unless they chose one themselves.
+    default_when_ready: bool = False
+
+
+@dataclass(frozen=True)
 class Plugin:
     name: str
     url: str
@@ -99,6 +131,8 @@ class Plugin:
     may_delete_held_accounts: bool = False
     # Buttons beside Help that this plugin declared (CORE-20), valid ones only.
     ui_actions: tuple = ()
+    # Set when the plugin writes text for users (CORE-53).
+    llm_provider: Optional[LlmProvider] = None
 
 
 class Subscriber(NamedTuple):
@@ -168,7 +202,33 @@ def _string_list(value, label: str, key: str, pattern: re.Pattern, errors: list)
     return frozenset(v for v in value if pattern.match(v))
 
 
-def _parse_subscriptions(raw, label: str, errors: list) -> tuple:
+def _parse_llm_provider(raw, label: str, errors: list) -> Optional[LlmProvider]:
+    if raw is None:
+        return None
+    where = f"{label}: llm_provider"
+    if not isinstance(raw, dict):
+        errors.append(f"{where} must be a mapping")
+        return None
+    unknown = set(raw) - _LLM_PROVIDER_KEYS
+    if unknown:
+        errors.append(f"{where} has unknown keys {sorted(unknown)}")
+        return None
+    ceiling = llm_timeout_ceiling()
+    timeout = raw.get("timeout_seconds", min(DEFAULT_LLM_TIMEOUT_SECONDS, ceiling))
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= ceiling:
+        errors.append(f"{where}: timeout_seconds must be a number above 0 and at most {ceiling} "
+                      f"(LOCOL_LLM_REQUEST_TIMEOUT less 10)")
+        return None
+    default_when_ready = raw.get("default_when_ready", False)
+    if not isinstance(default_when_ready, bool):
+        errors.append(f"{where}: default_when_ready must be true or false")
+        return None
+    return LlmProvider(float(timeout), default_when_ready)
+
+
+def _parse_subscriptions(raw, label: str, errors: list, optional: bool = False) -> tuple:
+    if optional and (raw is None or raw == []):
+        return ()
     if not isinstance(raw, list) or not raw:
         errors.append(f"{label}: subscriptions must be a non-empty list")
         return ()
@@ -185,6 +245,10 @@ def _parse_subscriptions(raw, label: str, errors: list) -> tuple:
         spec = CATALOGUE.get(event)
         if spec is None:
             errors.append(f"{where}: unknown event {event!r}")
+            continue
+        if spec.provider_call:
+            errors.append(f"{where}: {event} is a call core makes to an llm_provider plugin; "
+                          f"declare llm_provider instead of subscribing to it")
             continue
         if mode not in MODES:
             errors.append(f"{where}: mode must be one of {list(MODES)}")
@@ -260,7 +324,10 @@ def _parse_plugin(raw, index: int, settings: EgressSettings, errors: list, warni
 
     owns_holds = _string_list(raw.get("owns_holds"), label, "owns_holds", _HOLD, errors)
     sensitive = _string_list(raw.get("sensitive_fields"), label, "sensitive_fields", _HOLD, errors)
-    subscriptions = _parse_subscriptions(raw.get("subscriptions"), label, errors)
+    llm_provider = _parse_llm_provider(raw.get("llm_provider"), label, errors)
+    # A provider-only plugin listens to no events, so subscriptions may be left out.
+    subscriptions = _parse_subscriptions(raw.get("subscriptions"), label, errors,
+                                         optional=raw.get("llm_provider") is not None)
 
     if sensitive:
         # Sensitive fields travel only on sync calls, which are never stored. A plugin
@@ -294,7 +361,7 @@ def _parse_plugin(raw, index: int, settings: EgressSettings, errors: list, warni
         name=name, url=url.strip(), contract=range_spec, signing_secret=signing_secret,
         api_token=api_token, subscriptions=subscriptions, owns_holds=owns_holds,
         sensitive_fields=sensitive, may_delete_held_accounts=may_delete is True,
-        ui_actions=actions,
+        ui_actions=actions, llm_provider=llm_provider,
     )
 
 
@@ -364,7 +431,12 @@ def _log(state: RegistryState) -> None:
         holds = ", ".join(sorted(p.owns_holds)) or "none"
         sensitive = f"; receives {', '.join(sorted(p.sensitive_fields))}" if p.sensitive_fields else ""
         deletes = "; may delete never-admitted accounts" if p.may_delete_held_accounts else ""
-        print(f"[PLUGINS] {p.name}: {subs}; owns holds: {holds}{sensitive}{deletes}")
+        provider = ""
+        if p.llm_provider:
+            provider = (f"; llm provider ({p.llm_provider.timeout_seconds:g}s"
+                        + (", default when ready)" if p.llm_provider.default_when_ready else ")"))
+        print(f"[PLUGINS] {p.name}: {subs or 'no subscriptions'}; owns holds: {holds}"
+              f"{sensitive}{deletes}{provider}")
         for action in p.ui_actions:
             print(f"[PLUGINS] {p.name}: ui action {action.id} ({action.label!r})")
     for warning in state.warnings:
@@ -429,6 +501,11 @@ def get_subscribers(event: str, mode: str) -> list[Subscriber]:
 
 def get_plugin(name: str) -> Optional[Plugin]:
     return next((p for p in state().plugins if p.name == name), None)
+
+
+def get_llm_providers() -> list[Plugin]:
+    """Plugins that declared llm_provider, in plugins.yaml order. Empty when plugins are off."""
+    return [p for p in state().plugins if p.llm_provider]
 
 
 def get_ui_actions() -> list:

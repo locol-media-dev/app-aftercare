@@ -1,0 +1,61 @@
+{
+  "$defs": {
+    "LlmGenerateError": {
+      "properties": {
+        "code": {
+          "description": "not_ready, not_allowed and usage_limit show `message` to the person; timeout and failed show core's own generic text.",
+          "enum": [
+            "not_ready",
+            "not_allowed",
+            "usage_limit",
+            "timeout",
+            "failed"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "default": "",
+          "description": "Plain text, one line, max 300 chars.",
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code"
+      ],
+      "title": "LlmGenerateError",
+      "type": "object"
+    }
+  },
+  "description": "The answer to llm.generate (HTTP 2xx, JSON): `text`, or `error`. Never both.",
+  "properties": {
+    "error": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LlmGenerateError"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "text": {
+      "anyOf": [
+        {
+          "maxLength": 100000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The generated text, in whatever format the system prompt asked for.",
+      "title": "Text"
+    }
+  },
+  "title": "LlmGenerateAnswer",
+  "type": "object"
+}

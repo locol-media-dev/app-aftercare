@@ -1,0 +1,49 @@
+{
+  "description": "Provider call: write text for this user.\n\nCarries the full prompt, including survey answers and drafts, because writing\nthem is the point (see the module doc). Sync only, never stored or logged.",
+  "properties": {
+    "max_output_chars": {
+      "description": "Core discards an answer whose text is longer than this.",
+      "title": "Max Output Chars",
+      "type": "integer"
+    },
+    "model": {
+      "description": "One of the model ids the provider listed in its llm.status answer.",
+      "title": "Model",
+      "type": "string"
+    },
+    "prompt": {
+      "description": "The user prompt. Untrusted: it holds the user's own survey answers and drafts.",
+      "title": "Prompt",
+      "type": "string"
+    },
+    "request_id": {
+      "description": "UUID, one per generation. Not retried by core.",
+      "title": "Request Id",
+      "type": "string"
+    },
+    "system": {
+      "description": "The system prompt: role, output format, and the voice if one is chosen.",
+      "title": "System",
+      "type": "string"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    },
+    "username": {
+      "title": "Username",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "username",
+    "request_id",
+    "model",
+    "system",
+    "prompt",
+    "max_output_chars"
+  ],
+  "title": "llm.generate v1 payload",
+  "type": "object"
+}

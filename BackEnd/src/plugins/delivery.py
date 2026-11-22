@@ -74,9 +74,15 @@ def _log(plugin: str, event: str, delivery_id: str, outcome: str, elapsed_ms: in
 
 
 def deliver(plugin: Plugin, event: str, delivery_id: str, body: bytes,
-            timeout_seconds: float) -> DeliveryResult:
-    """POST a serialized envelope to `plugin`. Never raises; the result says what happened."""
-    timeout = max(0.1, min(float(timeout_seconds), MAX_TIMEOUT_SECONDS))
+            timeout_seconds: float, *, max_timeout: float = MAX_TIMEOUT_SECONDS,
+            max_bytes: int = MAX_RESPONSE_BYTES) -> DeliveryResult:
+    """POST a serialized envelope to `plugin`. Never raises; the result says what happened.
+
+    `max_timeout` and `max_bytes` stay at 10 s and 64 KB for every event. Only an
+    llm.generate provider call (plugins/llm_provider.py) passes larger ones, because
+    writing a draft takes longer and returns more than a decision.
+    """
+    timeout = max(0.1, min(float(timeout_seconds), float(max_timeout)))
     timestamp = int(time.time())
     headers = {
         "Content-Type": "application/json",
@@ -111,12 +117,12 @@ def deliver(plugin: Plugin, event: str, delivery_id: str, body: bytes,
                 return fail("http_error", status)
 
             declared = response.headers.get("content-length")
-            if declared and declared.isdigit() and int(declared) > MAX_RESPONSE_BYTES:
+            if declared and declared.isdigit() and int(declared) > max_bytes:
                 return fail("response_too_large", status)
             chunks, size = [], 0
             for chunk in response.iter_bytes():
                 size += len(chunk)
-                if size > MAX_RESPONSE_BYTES:
+                if size > max_bytes:
                     return fail("response_too_large", status)
                 if time.monotonic() > deadline:
                     return fail("timeout", status)

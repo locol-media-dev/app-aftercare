@@ -520,6 +520,7 @@ not copy them — a second copy only drifts out of date. Read them there:
 | Stored credentials and spend | [llm-keys.md §14](./llm-keys.md#14-what-this-protects-against--and-what-it-doesnt) |
 | The browser editor | [content-editor-flow.md §Findings](./content-editor-flow.md#findings) |
 | Plugins: emails (and opted-in passwords) leave core, same-namespace http is not confidential, DNS checked at startup only, redeem tokens in access logs, single-replica outbox | [plugins.md §14](./plugins.md#14-what-this-protects-against--and-what-it-doesnt) |
+| LLM-provider plugins: the prompt (survey answers, drafts) goes to the provider of the user's chosen LLM, which then sends it to whatever service it wraps. That's new egress, decided by the operator in plugins.yaml. Status is cached in memory | [plugins.md §15](./plugins.md#15-llm-providers) |
 
 ### Gaps with no other home
 

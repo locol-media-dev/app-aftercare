@@ -7,7 +7,11 @@ A minimal webhook receiver that does everything a real plugin must, and nothing 
 - verifies every delivery's signature, timestamp and contract version (verify.py);
 - deduplicates async deliveries on delivery_id (they are at least once);
 - logs each event, with the password (if it was opted in) redacted;
-- answers sync decisions with a configurable allow / reject / hold.
+- answers sync decisions with a configurable allow / reject / hold;
+- acts as a toy LLM provider (contract 1.3): answers llm.status as ready with one
+  model, and llm.generate by echoing the end of the prompt back, reversed. It's the
+  quickest way to see a provider in Config Manager and drive generation with no
+  model at all. Declare it with `llm_provider:` in plugins.yaml.
 
 It prints any redeem link it receives, which makes it the quickest way to walk the
 email-verification flow by hand without an email sender: register, copy the link from
@@ -24,8 +28,10 @@ Configuration (environment):
     ECHO_HOLD_MESSAGE         message shown to the account owner
     ECHO_REDEEMABLE           true: ask core for a redeem link          (default true)
     ECHO_REJECT_MESSAGE       reason returned in reject mode
+    ECHO_LLM_READY            false: answer llm.status as not ready      (default true)
 """
 
+import html
 import json
 import os
 from collections import OrderedDict
@@ -76,6 +82,20 @@ def _decision() -> dict:
     return {"decision": "allow"}
 
 
+def _llm_status() -> dict:
+    if not _flag("ECHO_LLM_READY", "true"):
+        return {"ready": False, "accepts_user": True, "models": [],
+                "message": "The echo provider is switched off (ECHO_LLM_READY=false)."}
+    return {"ready": True, "accepts_user": True,
+            "models": [{"id": "echo", "label": "Echo (reverses your prompt)"}]}
+
+
+def _llm_generate(data: dict) -> dict:
+    """Never log the prompt: in a real provider it holds the user's survey answers."""
+    tail = (data.get("prompt") or "")[-200:]
+    return {"text": f"<p>{html.escape(tail[::-1])}</p>"}
+
+
 @app.post("/hook")
 async def hook(request: Request):
     body = await request.body()  # raw bytes: the signature covers exactly these
@@ -88,6 +108,14 @@ async def hook(request: Request):
     data = dict(envelope.get("data") or {})
     if "password" in data:
         data["password"] = "<redacted>"  # never log a sensitive field
+
+    # Provider calls (contract 1.3): core asks, the plugin answers. Not events.
+    if event == "llm.status":
+        print(f"[echo] llm.status {delivery_id} user={data.get('username')}")
+        return _llm_status()
+    if event == "llm.generate":
+        print(f"[echo] llm.generate {delivery_id} user={data.get('username')} model={data.get('model')}")
+        return _llm_generate(data)
 
     if event in SYNC_EVENTS:
         answer = _decision()

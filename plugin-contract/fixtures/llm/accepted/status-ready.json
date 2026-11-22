@@ -1,0 +1,10 @@
+{
+  "accepts_user": true,
+  "models": [
+    {
+      "id": "example-model",
+      "label": "Example model"
+    }
+  ],
+  "ready": true
+}

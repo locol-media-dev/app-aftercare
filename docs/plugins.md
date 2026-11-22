@@ -10,7 +10,9 @@ smallest working plugin is [`examples/plugins/echo/`](../examples/plugins/echo/)
 
 > **Plugins are off unless `LOCOL_PLUGINS_ENABLED=true`.** The Compose (personal)
 > install ships without it and behaves exactly as if this document did not exist.
-> Today only the cloud deployment uses plugins.
+> The cloud deployment uses plugins for sign-up policy. A personal install can add
+> open-source plugins through a Compose override ([§16](#16-running-plugins-on-compose)).
+> The first is an LLM provider ([§15](#15-llm-providers)).
 
 ---
 
@@ -30,6 +32,8 @@ smallest working plugin is [`examples/plugins/echo/`](../examples/plugins/echo/)
 12. [Operating plugins](#12-operating-plugins)
 13. [Where the code lives](#13-where-the-code-lives)
 14. [What this protects against — and what it doesn't](#14-what-this-protects-against--and-what-it-doesnt)
+15. [LLM providers](#15-llm-providers)
+16. [Running plugins on Compose](#16-running-plugins-on-compose)
 
 ---
 
@@ -435,7 +439,7 @@ For local development against the echo plugin, use your machine's LAN address pl
 
 ## 11. Versioning and the licence boundary
 
-**One contract version** (`PLUGIN_CONTRACT_VERSION`, now `1.2.0`) covers the events, the
+**One contract version** (`PLUGIN_CONTRACT_VERSION`, now `1.3.0`) covers the events, the
 envelope and signing, decisions, redeem-link fields and the service API.
 
 - A **minor** version only adds things.
@@ -504,6 +508,7 @@ part of every release ([release.md](./release.md)).
 | Service API | [plugins/service_api.py](../BackEnd/src/plugins/service_api.py) |
 | Contract version, range check | [plugins/contract.py](../BackEnd/src/plugins/contract.py) |
 | Published spec generator | [plugins/contract_spec.py](../BackEnd/src/plugins/contract_spec.py) |
+| LLM providers: status, generation, automatic default | [plugins/llm_provider.py](../BackEnd/src/plugins/llm_provider.py), [llm_selection.py](../BackEnd/src/llm_selection.py), [llm.py](../BackEnd/src/llm.py), [Web configManager.py](../Web/src/locol-lib/configManager.py) |
 | UI actions: declaring, validating, submitting | [plugins/ui_actions.py](../BackEnd/src/plugins/ui_actions.py), [plugins/ui_submissions.py](../BackEnd/src/plugins/ui_submissions.py), [Web pluginActions.py](../Web/src/locol-lib/pluginActions.py) |
 | Holds | [holds.py](../BackEnd/src/holds.py) |
 | Shared tables | [shared_db.py](../BackEnd/src/shared_db.py) |
@@ -529,7 +534,8 @@ part of every release ([release.md](./release.md)).
   ([accounts.py](../BackEnd/src/accounts.py)). The checks and the deletion share one
   transaction.
 - **A plugin reading user content.** The service API touches shared account tables
-  only.
+  only. The exception is deliberate: an LLM provider receives the prompts it is asked
+  to write from (§15), and only for users whose chosen LLM it is.
 - **Plugin text injecting markup.** It's cleaned in core and escaped in Web.
 - **Enumeration through holds.** Hold messages appear only after a correct password,
   and every redeem failure gets one message.
@@ -552,3 +558,119 @@ part of every release ([release.md](./release.md)).
   (`application-architecture.md` §11).
 - **A plugin that never verifies signatures** can be fed forged events by anything that
   can reach it. Verification is the plugin's job.
+
+## 15. LLM providers
+
+Contract 1.3. A plugin can **write text** for users, instead of an LLM API that core
+calls with a key. What sits behind it is the plugin's business: a vendor's
+command-line tool signed in to the owner's subscription, a local model, anything. Core
+knows only the contract. The first one is the open-source Claude Code plugin
+(`content-ai-plugins-open-source/claude-code`). The [echo plugin](../examples/plugins/echo/)
+has a toy provider for trying it out.
+
+### Declaring one
+
+```yaml
+plugins:
+  - name: example-provider
+    url: http://example-provider:8080/hook
+    contract: "^1.3"
+    signing_secret_file: example-provider.signing
+    llm_provider:
+      timeout_seconds: 170       # the llm.generate deadline
+      default_when_ready: true   # may become users' default LLM
+```
+
+| Key | Rules |
+|---|---|
+| `llm_provider.timeout_seconds` | above 0, at most `LOCOL_LLM_REQUEST_TIMEOUT` less 10 (170 by default); default 120. Web gives up at `LOCOL_LLM_REQUEST_TIMEOUT`, so the provider has to give up first |
+| `llm_provider.default_when_ready` | `true`: a user who hasn't chosen an LLM gets this provider while it answers ready and accepts them. Default `false` |
+| `subscriptions` | may be left out: a provider-only plugin listens to no events |
+
+Mistakes block registration, like any config error (§3).
+
+### The two calls
+
+Core *sends* these. They're not events: they can't be subscribed to, they're sync
+only, and they're never stored in the outbox or logged. Each is the usual envelope,
+signed and verified exactly like a delivery (§4, §5).
+
+| Call | `data` | Answer (HTTP 2xx, JSON) |
+|---|---|---|
+| `llm.status` v1, 3 s | `user_id`, `username` | `{ready, accepts_user, models: [{id, label}], message?}`. Cached for 30 s per user |
+| `llm.generate` v1, `timeout_seconds` | `user_id`, `username`, `request_id`, `model`, `system`, `prompt`, `max_output_chars` | `{text}` or `{error: {code, message?}}`. Up to 512 KB |
+
+- **`accepts_user`** is how a provider stays one person's. A subscription belongs to
+  one owner, so a provider can turn other accounts away. They're simply not offered it.
+- **Error codes:**
+  - `not_ready`, `not_allowed` and `usage_limit` show the provider's `message` (cleaned
+    to one line) to the person. That's where "sign in again" goes;
+  - `timeout` and `failed` show core's own generic text, because a provider might put
+    a tool's raw error there.
+- **Nothing is retried.** A usage limit resets in hours, and a retry would spend the
+  allowance twice.
+- **`llm.generate` carries user content.** The prompt holds survey answers and drafts.
+  Writing from them is the call's purpose, it goes only to the provider of the user's
+  chosen LLM, and core neither stores nor logs it. A provider must do the same.
+
+Schemas: `schemas/events/llm.*.v1.schema.json`, `schemas/llm-*-answer.schema.json` and
+`schemas/plugins-yaml-llm-provider.schema.json`. Fixtures: `fixtures/llm/`.
+
+### How users see it
+
+- **Config Manager → 🤖 LLMs** gets a **Provided by plugins** section, which lists each
+  model the provider offers that user, with **✅ Use for generation**. These aren't
+  rows in the user's `llms` table: there's nothing to seed, edit or delete. A model's
+  id is `plugin:<plugin>/<model>`, and that's what `user_settings.pipeline_llm_id` and
+  `query_history.llm` hold when it's used.
+- **The LLM in use** is resolved in this order (`llm_selection.py`):
+  1. the user's own choice;
+  2. the first `default_when_ready` provider that's ready and accepts them, using its
+     first model;
+  3. `default`.
+
+  The automatic default isn't stored, so it follows readiness both ways. When it can't
+  apply, Config Manager shows the provider's message and which LLM is in use instead.
+- **A chosen provider LLM stays chosen while the provider isn't ready.** Generation then
+  says why, rather than quietly switching models. If the provider is no longer
+  declared, the choice counts as deleted (CORE-23's message).
+- **The Content Editor's LLM dropdown** lists usable provider models after the user's
+  own rows.
+
+## 16. Running plugins on Compose
+
+A personal install runs plugins through a **Compose override** that the plugin ships.
+Core's `docker-compose.yml` stays as it is. The override adds the plugin's service and,
+on core's service:
+
+```yaml
+services:
+  locol-ai:
+    environment:
+      LOCOL_PLUGINS_ENABLED: "true"
+      LOCOL_PLUGINS_CONFIG_LOCATION: /plugins-config
+      LOCOL_PLUGINS_SECRETS_LOCATION: /plugins-secrets
+      LOCOL_PLUGINS_ALLOW_HTTP_HOSTS: example-provider   # the plugin's service name
+    volumes:
+      - ./plugins/example-provider/compose/plugins-config:/plugins-config:ro
+      - ./data/plugins-secrets:/plugins-secrets:ro
+```
+
+To pick it up without typing `-f`, add it to `COMPOSE_FILE` in `.env`:
+`COMPOSE_FILE=docker-compose.yml:plugins/example-provider/compose/docker-compose.example.yml`.
+On Windows, use `;` as the separator, or set `COMPOSE_PATH_SEPARATOR=:`.
+
+- **Plain http needs naming.** Compose has no namespace, so nothing counts as
+  same-namespace (§10). `LOCOL_PLUGINS_ALLOW_HTTP_HOSTS` must name the plugin's service.
+  Loopback is still refused.
+- **The plugin's service shouldn't publish a port.** Core reaches it over the Compose
+  network.
+- **`LOCOL_WEB_URL` is required** while plugins are on. Core's compose file already
+  sets it.
+- **A broken `plugins.yaml` blocks registration** (§3). Login keeps working, and fixing
+  the file then `docker compose up -d` recovers.
+- **One file.** Core reads exactly one `plugins.yaml`. To run two plugins, merge their
+  entries into one file, and point `LOCOL_PLUGINS_CONFIG_LOCATION` at it.
+- **Removing the override** (taking it out of `COMPOSE_FILE`) returns core to exactly
+  how it was. A provider LLM someone had chosen then counts as deleted, and `default`
+  is used.
