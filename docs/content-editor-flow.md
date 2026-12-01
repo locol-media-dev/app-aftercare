@@ -39,16 +39,16 @@ open — the ones that have since been fixed have been removed from it.
 The editor is reached from a **📝 Content Editor** link button on a campaign
 idea card in the Streamlit app. The button is rendered only when the idea has
 non-empty `generated_content`
-([`Web/src/locol-lib/projectSurvey.py:1211-1213`](../Web/src/locol-lib/projectSurvey.py#L1211-L1213)) —
+([`Web/src/aftercare-lib/projectSurvey.py:1211-1213`](../Web/src/aftercare-lib/projectSurvey.py#L1211-L1213)) —
 which is why the Stage 4 card on the Web landing page is labelled
 *"🔒 Opens from inside a Campaign Project once you've generated content for an
 idea."*
 
 The URL is built at
-[`projectSurvey.py:1291`](../Web/src/locol-lib/projectSurvey.py#L1291):
+[`projectSurvey.py:1291`](../Web/src/aftercare-lib/projectSurvey.py#L1291):
 
 ```python
-content_editor_url = f"{LOCOL_WWW_URL}/www/index.html?project_id={project_id}&item_id={idea_id}#jwt={jwt_token}"
+content_editor_url = f"{AFTERCARE_WWW_URL}/www/index.html?project_id={project_id}&item_id={idea_id}#jwt={jwt_token}"
 ```
 
 Three things ride on that URL, and they are the entire contract:
@@ -59,8 +59,8 @@ Three things ride on that URL, and they are the entire contract:
 | `item_id` | The **brainstorm idea id**, which is also the `items` row id. |
 | `jwt` | Session token minted by `Web` at login — an RS256-signed JWT sealed in an ECDH-ES+A256KW JWE, so its contents are opaque to this page ([jwt.md](./jwt.md)). In the **fragment**, not the query string — browsers never transmit a fragment, so it stays out of access logs and `Referer` headers. The editor strips it from the URL as soon as it reads it. |
 
-`LOCOL_WWW_URL` comes from
-[`Web/src/locol-lib/apiClient.py:5`](../Web/src/locol-lib/apiClient.py#L5)
+`AFTERCARE_WWW_URL` comes from
+[`Web/src/aftercare-lib/apiClient.py:5`](../Web/src/aftercare-lib/apiClient.py#L5)
 (default `http://localhost:8000`). The editor itself needs no environment
 variables at all.
 
@@ -325,7 +325,7 @@ holding onto:
 - It is why `save_content()` bothers to write plain text into `raw_output` at
   all. If it wrote an empty string, manual edits would be invisible to Web and
   the card would keep showing the original LLM draft.
-- It is why [`htmlSanitize.py:117-123`](../Web/src/locol-lib/htmlSanitize.py#L117-L123)
+- It is why [`htmlSanitize.py:117-123`](../Web/src/aftercare-lib/htmlSanitize.py#L117-L123)
   must handle both shapes: **HTML** when the row came from `llm-invoke`, **plain
   text** when it came from `persist-content`.
 
@@ -373,7 +373,7 @@ third-party runtime assets (Quill) the page used to pull from CDNs.
 ([`main.py:152`](../BackEnd/src/main.py#L152)).
 
 The top bar ends with a static **❓ Help** link to `/www/help/index.html#content-editor`,
-the user guide served from `BackEnd/help/`. It opens in the separate `locol-help` window,
+the user guide served from `BackEnd/help/`. It opens in the separate `aftercare-help` window,
 so the editor tab, its unsaved text and its token are left alone. It is plain HTML with
 no script and no protocol change.
 
@@ -471,8 +471,8 @@ brainstorm-idea record behind them, so they never appear in the Web UI.
 
 ### 5. Rate limiting is per-replica
 
-The LLM endpoint limits (`LOCOL_LLM_RATE_LIMIT=20/minute`,
-`LOCOL_LLM_BATCH_RATE_LIMIT=5/minute`, keyed by authenticated user via
+The LLM endpoint limits (`AFTERCARE_LLM_RATE_LIMIT=20/minute`,
+`AFTERCARE_LLM_BATCH_RATE_LIMIT=5/minute`, keyed by authenticated user via
 [`_user_rate_limit_key()`](../BackEnd/src/main.py#L123-L130)) use slowapi's
 **in-memory** storage. That is right for the single replica in
 `k8s/03-deployment.yaml`, but the counters live in the process — with two

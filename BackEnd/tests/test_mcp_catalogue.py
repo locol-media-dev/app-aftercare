@@ -45,11 +45,11 @@ PROMPTS = {"catch_me_up", "find_my_voice", "tell_my_business_story", "find_story
            "start_a_campaign", "plan_the_series", "draft_the_posts", "polish_a_draft",
            "survey_to_first_draft"}
 RESOURCES = {
-    "business_survey": "locol://business-survey",
-    "channels": "locol://channels",
-    "voices": "locol://voices",
-    "project": "locol://projects/{project_id}",
-    "draft": "locol://projects/{project_id}/ideas/{idea_id}/draft",
+    "business_survey": "aftercare://business-survey",
+    "channels": "aftercare://channels",
+    "voices": "aftercare://voices",
+    "project": "aftercare://projects/{project_id}",
+    "draft": "aftercare://projects/{project_id}/ideas/{idea_id}/draft",
 }
 # Words no tool may use to describe itself: nothing is posted, and configuration stays
 # in Config Manager (CORE-32 decisions).
@@ -86,7 +86,7 @@ def test_prompts_and_resources_match(catalogue):
 
 def test_every_handler_wears_user_tool_and_has_a_story(catalogue):
     for spec in catalogue.values():
-        assert getattr(spec.fn, "__locol_user_tool__", False), spec.name
+        assert getattr(spec.fn, "__aftercare_user_tool__", False), spec.name
         assert spec.scope in context.SCOPES and spec.story, spec.name
 
 

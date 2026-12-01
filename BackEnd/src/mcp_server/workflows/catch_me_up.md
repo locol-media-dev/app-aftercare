@@ -5,7 +5,7 @@ description: See what you're working on, what you did last, and what to do next.
 needs: [read]
 order: 1
 ---
-Catch the user up on their Locol Content AI work.
+Catch the user up on their App Aftercare work.
 
 1. Call `get_overview`.
 2. Lead with the ideas they starred (`starred`): what they are working on. Then the

@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0" />
-  <title>Locol Content AI</title>
+  <title>App Aftercare</title>
 
   <!-- Quill is vendored under includes/vendor/ rather than loaded from a CDN: this
        page holds a session token, so a compromised CDN response would run with full
@@ -95,7 +95,7 @@
     }
 
     /* Help sits at the far end of the top bar and reads as a link, not an action. */
-    .locol-help-link {
+    .aftercare-help-link {
       margin-left: auto;
       margin-right: 8px;
       padding: 4px 12px;
@@ -106,8 +106,8 @@
       text-decoration: none;
       white-space: nowrap;
     }
-    .locol-help-link:hover,
-    .locol-help-link:focus-visible {
+    .aftercare-help-link:hover,
+    .aftercare-help-link:focus-visible {
       border-color: #ff4500;
       color: #ff4500;
     }
@@ -130,11 +130,11 @@
     <button id="submit_prompt" class="locol-fancy-button">Submit Prompt</button>
     <button id="save_content" class="locol-fancy-button">Save Content</button>
     <!-- The user guide (BackEnd/help, served at /www/help/), opened in the window Web's
-         Help buttons share (Web/src/locol-lib/helpLinks.py), never in this tab: leaving
+         Help buttons share (Web/src/aftercare-lib/helpLinks.py), never in this tab: leaving
          it would lose unsaved text and the #jwt= token. No rel="noopener" so that
          window is found again by name; the help page's CSP allows no scripts. -->
-    <a id="help_link" class="locol-help-link" href="/www/help/index.html#content-editor"
-       target="locol-help" rel="help" aria-label="Help (opens in a separate window)"
+    <a id="help_link" class="aftercare-help-link" href="/www/help/index.html#content-editor"
+       target="aftercare-help" rel="help" aria-label="Help (opens in a separate window)"
        title="Help (opens in a separate window)">❓ Help</a>
   </div>
 

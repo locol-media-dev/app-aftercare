@@ -6,14 +6,14 @@
 # What produces what:
 #   push to main            -> :edge and :main-<short-sha>
 #   release published       -> :X.Y.Z, :X.Y, :X (1.0.0+ only), :latest (non-prerelease),
-#                              plus locol-content-ai-<version>.{zip,tar.gz} as release assets
+#                              plus app-aftercare-<version>.{zip,tar.gz} as release assets
 #   workflow_dispatch       -> same as the ref it is run from, and no release assets
 #
 # The image name is ${{ github.repository }} rather than a hardcoded
-# locol-media/locol-content-ai on purpose: GITHUB_TOKEN can only write to packages
+# locol-media/app-aftercare on purpose: GITHUB_TOKEN can only write to packages
 # owned by the repo the workflow runs in, so a hardcoded path 403s when this runs
 # from the locol-media-dev fork and would need a long-lived PAT instead. It resolves
-# to ghcr.io/locol-media/locol-content-ai upstream, and lets the fork smoke-test the
+# to ghcr.io/locol-media/app-aftercare upstream, and lets the fork smoke-test the
 # workflow against its own package. To stop the fork publishing at all, see the
 # `push:` line on the build step.
 name: Publish container image
@@ -79,7 +79,7 @@ jobs:
           # this repository in the GitHub UI. The licence label matches /LICENSE and
           # /COPYRIGHT.
           labels: |
-            org.opencontainers.image.title=Locol Content AI
+            org.opencontainers.image.title=App Aftercare
             org.opencontainers.image.description=AI content authoring app - FastAPI backend, Streamlit web UI and Content Editor in one container.
             org.opencontainers.image.licenses=GPL-3.0-or-later
 
@@ -89,7 +89,7 @@ jobs:
         with:
           context: .
           platforms: linux/amd64
-          # Change to `github.repository == 'locol-media/locol-content-ai'` if the
+          # Change to `github.repository == 'locol-media/app-aftercare'` if the
           # fork should build for validation but never publish.
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -156,7 +156,7 @@ jobs:
               ;;
           esac
 
-          NAME="locol-content-ai-$VERSION"
+          NAME="app-aftercare-$VERSION"
           echo "NAME=$NAME" >> "$GITHUB_ENV"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
@@ -174,7 +174,7 @@ jobs:
           cp deploy/compose/data/keys/.gitkeep "$NAME/data/keys/"
           cp deploy/compose/data/db/.gitkeep "$NAME/data/db/"
 
-          # Pin the image. The repo copy carries ${LOCOL_IMAGE_TAG:-latest} so a clone
+          # Pin the image. The repo copy carries ${AFTERCARE_IMAGE_TAG:-latest} so a clone
           # tracks the newest release, but a download of 0.2.0 that silently runs
           # whatever :latest becomes next month is not a release artifact.
           sed -i "s|^\( *image: \).*$|\1$IMAGE:$VERSION|" "$NAME/docker-compose.yml"

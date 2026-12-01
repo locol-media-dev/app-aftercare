@@ -12,16 +12,16 @@ REAL_CONFIG = Path(__file__).resolve().parents[1] / "config"
 
 @pytest.fixture
 def config_dir(tmp_path, monkeypatch):
-    """A throwaway LOCOL_CONFIG_LOCATION with a one-record default seed per kind."""
+    """A throwaway AFTERCARE_CONFIG_LOCATION with a one-record default seed per kind."""
     root = tmp_path / "config"
     for kind in config_manager.SEED_KINDS:
         (root / "default" / kind).mkdir(parents=True)
     (root / "default" / "llms" / "llm.yaml").write_text(
-        'id: "default"\nname: "Locol AI Default"\nAPIstyle: "openai"\n', encoding="utf-8")
+        'id: "default"\nname: "App Aftercare Default"\nAPIstyle: "openai"\n', encoding="utf-8")
     (root / "default" / "channels" / "c.yaml").write_text(
         'id: "reddit"\nname: Reddit\ntags: [Reddit]\n', encoding="utf-8")
-    monkeypatch.setenv("LOCOL_CONFIG_LOCATION", str(root))
-    monkeypatch.delenv("LOCOL_CONFIG_PROFILE", raising=False)
+    monkeypatch.setenv("AFTERCARE_CONFIG_LOCATION", str(root))
+    monkeypatch.delenv("AFTERCARE_CONFIG_PROFILE", raising=False)
     return root
 
 
@@ -36,20 +36,20 @@ def test_profile_adds_records_and_wins_on_id(config_dir, monkeypatch):
     (config_dir / "personal" / "channels" / "c.yaml").write_text(
         'id: "reddit"\nname: Reddit (personal)\n---\nid: "blog"\nname: Blog\n',
         encoding="utf-8")
-    monkeypatch.setenv("LOCOL_CONFIG_PROFILE", "personal")
+    monkeypatch.setenv("AFTERCARE_CONFIG_PROFILE", "personal")
     records = load_seed_records("channels")
     assert [r["id"] for r in records] == ["reddit", "blog"]
     assert records[0]["name"] == "Reddit (personal)"
 
 
 def test_missing_profile_kind_uses_default_alone(config_dir, monkeypatch):
-    monkeypatch.setenv("LOCOL_CONFIG_PROFILE", "personal")      # no config/personal at all
+    monkeypatch.setenv("AFTERCARE_CONFIG_PROFILE", "personal")      # no config/personal at all
     assert [r["id"] for r in load_seed_records("llms")] == ["default"]
 
 
 @pytest.mark.parametrize("bad", ["../x", "a/b", "Personal", "default", "x" * 33, "a b"])
 def test_invalid_profile_names_are_ignored(config_dir, monkeypatch, capsys, bad):
-    monkeypatch.setenv("LOCOL_CONFIG_PROFILE", bad)
+    monkeypatch.setenv("AFTERCARE_CONFIG_PROFILE", bad)
     assert get_config_profile() is None
     assert len(get_seed_dirs("channels")) == 1
     assert "not a valid profile name" in capsys.readouterr().out
@@ -59,7 +59,7 @@ def test_overriding_the_default_llm_warns(config_dir, monkeypatch, capsys):
     (config_dir / "personal" / "llms").mkdir(parents=True)
     (config_dir / "personal" / "llms" / "x.yaml").write_text(
         'id: "default"\nname: "Mine"\nAPIstyle: "openai"\n', encoding="utf-8")
-    monkeypatch.setenv("LOCOL_CONFIG_PROFILE", "personal")
+    monkeypatch.setenv("AFTERCARE_CONFIG_PROFILE", "personal")
     load_seed_records("llms")
     assert "Bifrost marker row" in capsys.readouterr().out
 
@@ -69,7 +69,7 @@ def test_new_user_is_seeded_from_the_merged_profile(config_dir, monkeypatch, reg
     (config_dir / "personal" / "llms" / "x.yaml").write_text(
         'id: "extra"\nname: "Extra (example)"\nAPIstyle: "claude"\nAPIkey: ""\n',
         encoding="utf-8")
-    monkeypatch.setenv("LOCOL_CONFIG_PROFILE", "personal")
+    monkeypatch.setenv("AFTERCARE_CONFIG_PROFILE", "personal")
     import db_manager
     db_manager.set_current_user(registered_user())
     try:
@@ -94,8 +94,8 @@ def test_empty_seed_never_wipes_a_table(user_db, tmp_path):
 @pytest.fixture
 def personal_profile(monkeypatch):
     """The real BackEnd/config with the personal profile on, as Compose runs it."""
-    monkeypatch.setenv("LOCOL_CONFIG_LOCATION", str(REAL_CONFIG))
-    monkeypatch.setenv("LOCOL_CONFIG_PROFILE", "personal")
+    monkeypatch.setenv("AFTERCARE_CONFIG_LOCATION", str(REAL_CONFIG))
+    monkeypatch.setenv("AFTERCARE_CONFIG_PROFILE", "personal")
 
 
 EXAMPLE_IDS = {"openai-example", "claude-example", "gemini-example",
@@ -105,7 +105,7 @@ EXAMPLE_IDS = {"openai-example", "claude-example", "gemini-example",
 def test_personal_profile_adds_five_example_rows(personal_profile):
     records = {r["id"]: r for r in load_seed_records("llms")}
     assert set(records) == {"default"} | EXAMPLE_IDS
-    assert records["default"]["name"] == "Locol AI Default"       # unchanged
+    assert records["default"]["name"] == "App Aftercare Default"       # unchanged
     for llm_id in EXAMPLE_IDS:
         assert records[llm_id]["name"].endswith("(example)")
         assert records[llm_id]["APIkey"] == ""
@@ -113,8 +113,8 @@ def test_personal_profile_adds_five_example_rows(personal_profile):
 
 
 def test_cloud_seed_is_only_the_default_row(monkeypatch):
-    monkeypatch.setenv("LOCOL_CONFIG_LOCATION", str(REAL_CONFIG))
-    monkeypatch.delenv("LOCOL_CONFIG_PROFILE", raising=False)
+    monkeypatch.setenv("AFTERCARE_CONFIG_LOCATION", str(REAL_CONFIG))
+    monkeypatch.delenv("AFTERCARE_CONFIG_PROFILE", raising=False)
     assert [r["id"] for r in load_seed_records("llms")] == ["default"]
 
 

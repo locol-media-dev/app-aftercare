@@ -38,7 +38,7 @@ from urllib.parse import quote
 import requests
 import streamlit as st
 
-from apiClient import LOCOL_API_URL, api_delete, api_get, api_post, api_put, get_api_headers
+from apiClient import AFTERCARE_API_URL, api_delete, api_get, api_post, api_put, get_api_headers
 from helpLinks import title_with_help
 from htmlSanitize import sanitize_generated_html
 from myAppsClient import app_badge, fetch_apps, invalidate_sidebar_apps, open_app
@@ -71,10 +71,10 @@ FINDING_KEY = "my_apps_finding_explanations"
 def _get(path, quiet=False):
     """The JSON BackEnd answered, or None (with a message shown unless quiet)."""
     try:
-        response = api_get(f"{LOCOL_API_URL}{path}", headers=get_api_headers(), timeout=TIMEOUT)
+        response = api_get(f"{AFTERCARE_API_URL}{path}", headers=get_api_headers(), timeout=TIMEOUT)
     except requests.exceptions.RequestException:
         if not quiet:
-            st.error("Couldn't reach Locol. Try again in a moment.")
+            st.error("Couldn't reach App Aftercare. Try again in a moment.")
         return None
     if response.status_code == 404:
         return None
@@ -117,9 +117,9 @@ def _send(method, path, body=None, timeout=TIMEOUT):
         kwargs = {"headers": get_api_headers(), "timeout": timeout}
         if body is not None:
             kwargs["json"] = body
-        response = call(f"{LOCOL_API_URL}{path}", **kwargs)
+        response = call(f"{AFTERCARE_API_URL}{path}", **kwargs)
     except requests.exceptions.RequestException:
-        return False, ["Couldn't reach Locol. Try again in a moment."]
+        return False, ["Couldn't reach App Aftercare. Try again in a moment."]
     if response.status_code == 429:
         return False, ["You've started a lot of checks this hour. Try again later."]
     if response.status_code >= 400:

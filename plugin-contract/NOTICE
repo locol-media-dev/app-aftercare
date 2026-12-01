@@ -1,7 +1,7 @@
-Locol Content AI plugin contract
+App Aftercare plugin contract
 Copyright (C) 2026 Locol Media
 
 This directory (plugin-contract/) is licensed under the Apache License,
-Version 2.0 (see LICENSE in this directory). The rest of the Locol Content AI
+Version 2.0 (see LICENSE in this directory). The rest of the App Aftercare
 repository is licensed under the GNU General Public License v3.0 (see the
 repository's root LICENSE and COPYRIGHT); this directory is the exception.

@@ -1,7 +1,7 @@
 """HMAC signatures on outbound deliveries, so a plugin can prove a call came from core.
 
-    X-Locol-Timestamp: <unix seconds>
-    X-Locol-Signature: v1=<hex HMAC-SHA256(signing_secret, timestamp + "." + raw_body)>
+    X-Aftercare-Timestamp: <unix seconds>
+    X-Aftercare-Signature: v1=<hex HMAC-SHA256(signing_secret, timestamp + "." + raw_body)>
 
 The timestamp is inside the MAC so a captured delivery cannot be replayed later with a
 fresh header. verify() is the reference check that docs/plugins.md and
@@ -19,7 +19,7 @@ MAX_SKEW_SECONDS = 300
 
 
 def sign(secret: bytes, timestamp: int, body: bytes) -> str:
-    """The X-Locol-Signature header value for this body at this timestamp."""
+    """The X-Aftercare-Signature header value for this body at this timestamp."""
     mac = hmac.new(secret, str(timestamp).encode() + b"." + body, hashlib.sha256)
     return f"{SCHEME}={mac.hexdigest()}"
 

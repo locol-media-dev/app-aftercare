@@ -15,7 +15,7 @@
     Note the halves are held crosswise: each service has one private key and
     one public key, so neither can both mint and read a token on its own. See
     BackEnd/src/jwt_auth.py and Web/src/jwt_utils.py; both find this directory
-    via the LOCOL_JWT_KEYS_LOCATION env var.
+    via the AFTERCARE_JWT_KEYS_LOCATION env var.
 
     Uses only .NET cryptography, so it runs on stock Windows PowerShell 5.1
     with no OpenSSL or Python toolchain installed.

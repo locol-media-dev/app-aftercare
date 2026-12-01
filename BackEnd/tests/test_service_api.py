@@ -47,7 +47,7 @@ def test_missing_or_wrong_token_is_401(env, token):
     response = call("GET", "/users/anyone", token=token)
     assert response.status_code == 401
     assert response.headers["WWW-Authenticate"] == "Bearer"
-    assert response.headers["X-Locol-Contract-Version"] == PLUGIN_CONTRACT_VERSION
+    assert response.headers["X-Aftercare-Contract-Version"] == PLUGIN_CONTRACT_VERSION
 
 
 def test_every_route_is_401_when_plugins_are_disabled(shared_db_path):
@@ -74,7 +74,7 @@ def test_list_held_users_pages_oldest_first(env):
 
     first = call("GET", "/holds/example_hold/users", params={"limit": 2})
     assert first.status_code == 200
-    assert first.headers["X-Locol-Contract-Version"] == PLUGIN_CONTRACT_VERSION
+    assert first.headers["X-Aftercare-Contract-Version"] == PLUGIN_CONTRACT_VERSION
     body = first.json()
     assert [u["user_id"] for u in body["users"]] == ids[:2]
     assert set(body["users"][0]) == {"user_id", "username", "email", "created_at", "held_since"}

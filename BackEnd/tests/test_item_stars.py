@@ -144,9 +144,9 @@ def test_recent_limit_and_clamp(user_db, monkeypatch):
     assert len(item_stars.working_items(recent_limit=2)["recent"]) == 2
     assert item_stars.clamp_recent_limit(0) == 1
     assert item_stars.clamp_recent_limit(500) == item_stars.MAX_RECENT_LIMIT
-    monkeypatch.setenv("LOCOL_RECENT_ITEMS_LIMIT", "3")
+    monkeypatch.setenv("AFTERCARE_RECENT_ITEMS_LIMIT", "3")
     assert len(item_stars.working_items()["recent"]) == 3
-    monkeypatch.setenv("LOCOL_RECENT_ITEMS_LIMIT", "nonsense")
+    monkeypatch.setenv("AFTERCARE_RECENT_ITEMS_LIMIT", "nonsense")
     assert item_stars.recent_limit_default() == item_stars.DEFAULT_RECENT_LIMIT
 
 

@@ -38,7 +38,7 @@ def plugin_entry(**overrides):
 def env(shared_db_path, db_encryption_key, bifrost_off, plugins_config, monkeypatch):
     # Accounts are registered with plugins off (no hooks, no outbox), then held by hand.
     def register(username="alice", hold=True, login_first=False):
-        monkeypatch.delenv("LOCOL_PLUGINS_ENABLED", raising=False)
+        monkeypatch.delenv("AFTERCARE_PLUGINS_ENABLED", raising=False)
         response = user_management.register_user(RegisterUserRequest(
             username=username, email=f"{username}@example.com", password=PASSWORD))
         assert response.success
@@ -46,7 +46,7 @@ def env(shared_db_path, db_encryption_key, bifrost_off, plugins_config, monkeypa
             assert user_management.login_user(LoginUserRequest(username=username, password=PASSWORD)).authenticated
         if hold:
             holds.place_hold(response.user_id, "example_hold", "verifier", "Verify.")
-        monkeypatch.setenv("LOCOL_PLUGINS_ENABLED", "true")
+        monkeypatch.setenv("AFTERCARE_PLUGINS_ENABLED", "true")
         return response.user_id
 
     plugins_config([plugin_entry()])

@@ -142,7 +142,7 @@ class LlmProviderConfig(BaseModel):
         {"llm_provider": {"timeout_seconds": 170, "default_when_ready": True}}]}}
 
     timeout_seconds: float = Field(DEFAULT_LLM_TIMEOUT_SECONDS, gt=0,
-                                   description="The llm.generate deadline. At most LOCOL_LLM_REQUEST_TIMEOUT "
+                                   description="The llm.generate deadline. At most AFTERCARE_LLM_REQUEST_TIMEOUT "
                                                "less 10 seconds (170 by default).")
     default_when_ready: bool = Field(False, description="true: a user who hasn't chosen an LLM gets this "
                                                         "provider's first model while it answers ready and "
@@ -307,7 +307,7 @@ def _openapi(full: dict) -> str:
     return _dump({
         "openapi": full.get("openapi", "3.1.0"),
         "info": {
-            "title": "Locol Content AI plugin service API",
+            "title": "App Aftercare plugin service API",
             "version": PLUGIN_CONTRACT_VERSION,
             "description": (
                 "Plugins call core back with `Authorization: Bearer <api token>`. Every "
@@ -349,11 +349,11 @@ def _delivery(description: str, event: str, data: dict, *, delivery_id: str,
         "verify_at": FIXTURE_TIME + 30,
         "headers": {
             "Content-Type": "application/json",
-            "X-Locol-Event": event,
-            "X-Locol-Delivery": delivery_id,
-            "X-Locol-Timestamp": str(timestamp),
-            "X-Locol-Signature": signature,
-            "X-Locol-Contract-Version": contract_version,
+            "X-Aftercare-Event": event,
+            "X-Aftercare-Delivery": delivery_id,
+            "X-Aftercare-Timestamp": str(timestamp),
+            "X-Aftercare-Signature": signature,
+            "X-Aftercare-Contract-Version": contract_version,
         },
         "body": body,
         "expect": {
@@ -450,7 +450,7 @@ def _fixtures() -> dict:
         "Correctly signed, but from a core whose contract major version this plugin does "
         "not support: the signature verifies, the version check should fail.",
         event, data, delivery_id="00000000-0000-4000-8000-000000000103",
-        expect_contract_compatible=False, contract_version="2.0.0")
+        expect_contract_compatible=False, contract_version="3.0.0")
 
     accepted = {
         "allow": {"decision": "allow"},

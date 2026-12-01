@@ -4,7 +4,7 @@ Kept apart from ui_actions.py, which the registry imports: this module needs the
 outbox, and the outbox imports the registry.
 
 Core keeps no copy of a submission beyond the outbox row. That row is encrypted, and
-purged after LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS once delivered or dead. The plugin
+purged after AFTERCARE_PLUGINS_OUTBOX_RETENTION_DAYS once delivered or dead. The plugin
 decides what to keep. Core shouldn't accumulate data whose purpose only the plugin
 knows.
 """

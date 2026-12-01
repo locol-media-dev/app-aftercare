@@ -9,7 +9,7 @@
 # Envelopes are never printed: they hold emails and redeem links. The work is done by
 # plugin_outbox.py next to this script (standard library only), so in a k8s pod you can
 # also run it directly:
-#   kubectl -n locol-ai exec deploy/locol-ai -- python3 /app/scripts/plugin_outbox.py list
+#   kubectl -n aftercare exec deploy/aftercare -- python3 /app/scripts/plugin_outbox.py list
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

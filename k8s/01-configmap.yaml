@@ -1,13 +1,13 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: locol-ai-config
-  namespace: locol-ai
+  name: aftercare-config
+  namespace: aftercare
 data:
   # Public base URL of your deployment (the Ingress host, https).
   # Used by the Web app to reach the API and to build Content Editor links.
-  LOCOL_API_URL: "https://<YOUR_HOST>"
-  LOCOL_WWW_URL: "https://<YOUR_HOST>"
+  AFTERCARE_API_URL: "https://<YOUR_HOST>"
+  AFTERCARE_WWW_URL: "https://<YOUR_HOST>"
 
   # Ports the three processes inside the pod listen on. The image carries these same
   # values as defaults, so these keys only need setting to move a service off one.
@@ -15,45 +15,45 @@ data:
   # containerPort in 03-deployment.yaml - the Service and Ingress reference those by
   # name, so they need no edit. Same class of cross-file invariant as the timeout
   # note below.
-  LOCOL_BACKEND_PORT: "8000"
-  LOCOL_WEB_PORT: "8501"
-  LOCOL_SQLITE_WEB_PORT: "8080"
+  AFTERCARE_BACKEND_PORT: "8000"
+  AFTERCARE_WEB_PORT: "8501"
+  AFTERCARE_SQLITE_WEB_PORT: "8080"
 
   # Seed config (channels/LLMs/prompt templates) is baked into the image at
   # /app/BackEnd/config and is read-only at runtime, so no extra volume is
   # needed. (To override it without rebuilding, mount a ConfigMap or PVC at a
   # path of your choice and point this variable there instead — see
   # docs/deploy-k8s.md.)
-  LOCOL_CONFIG_LOCATION: "/app/BackEnd/config"
+  AFTERCARE_CONFIG_LOCATION: "/app/BackEnd/config"
 
-  # Edition seed overlay (CORE-24): records in <LOCOL_CONFIG_LOCATION>/<profile>/
+  # Edition seed overlay (CORE-24): records in <AFTERCARE_CONFIG_LOCATION>/<profile>/
   # are added to config/default/. Leave it unset here: the cloud seeds exactly
-  # config/default/, i.e. the single Bifrost-backed "Locol AI Default" LLM row.
+  # config/default/, i.e. the single Bifrost-backed "App Aftercare Default" LLM row.
   # Docker Compose sets "personal" to add example LLM rows.
-  # LOCOL_CONFIG_PROFILE: ""
+  # AFTERCARE_CONFIG_PROFILE: ""
 
   # Mount points for the JWT key pairs and DB-encryption-key secrets (see
   # 03-deployment.yaml). /keys holds four files - a signing pair and an encryption
   # pair - not two; see docs/jwt.md.
-  LOCOL_JWT_KEYS_LOCATION: "/keys"
-  LOCOL_DB_ENCRYPTION_KEY_LOCATION: "/db-key"
+  AFTERCARE_JWT_KEYS_LOCATION: "/keys"
+  AFTERCARE_DB_ENCRYPTION_KEY_LOCATION: "/db-key"
 
   # Seconds the Web app waits on a request that triggers an LLM call
   # (brainstorming, content generation, voice analysis). Must stay below the
   # ingress proxy-read-timeout in 05-ingress.yaml - if nginx gives up first the
   # user sees an opaque 504 instead of the app's own timeout message, so raising
   # this means raising that too.
-  LOCOL_LLM_REQUEST_TIMEOUT: "180"
+  AFTERCARE_LLM_REQUEST_TIMEOUT: "180"
 
   # Whether to route users through the Bifrost LLM gateway. When on, registration
   # provisions a Bifrost customer and virtual key for the new user and points their
-  # default LLM at LOCOL_BIFROST_URL instead of straight at the provider. Set this
+  # default LLM at AFTERCARE_BIFROST_URL instead of straight at the provider. Set this
   # to "false" to keep using the provider key seeded from llm.yaml - no other key
   # needs changing. Note that turning it off only stops new provisioning: users
   # already provisioned keep routing through the gateway.
   #
-  # Local runs set neither this nor LOCOL_BIFROST_URL, which resolves to off.
-  LOCOL_BIFROST_ENABLED: "true"
+  # Local runs set neither this nor AFTERCARE_BIFROST_URL, which resolves to off.
+  AFTERCARE_BIFROST_ENABLED: "true"
 
   # Address of the Bifrost LLM gateway (see bifrost/k8s/). The short Service name
   # is enough: Bifrost runs in this same namespace. Required whenever the flag
@@ -63,7 +63,7 @@ data:
   # Bifrost itself must have a provider entry whose key references a value from
   # bifrost-secrets, or every provisioned user's LLM will fail on first use. The
   # Secret alone is not enough; see the Bifrost section of docs/deploy-k8s.md.
-  LOCOL_BIFROST_URL: "http://bifrost:8080"
+  AFTERCARE_BIFROST_URL: "http://bifrost:8080"
 
   # What a provisioned LLM is pointed at, in Bifrost's "<provider>/<model>" form.
   # This string is both what goes on the wire and what each user's virtual key is
@@ -75,75 +75,75 @@ data:
   # The BackEnd has no built-in default: unset this and provisioning is skipped.
   # Changing this only affects users who register afterwards: an existing user keeps
   # the model on their row, and their key stays scoped to it.
-  LOCOL_BIFROST_DEFAULT_MODEL: "deepseek/deepseek-v4-flash"
+  AFTERCARE_BIFROST_DEFAULT_MODEL: "deepseek/deepseek-v4-flash"
 
   # Spend cap put on each virtual key at creation. The limit is in dollars; the
   # reset duration is one of 30s / 5m / 1h / 1d / 1w / 1M / 1Q. Clearing the limit
   # (or setting it to 0) creates uncapped keys. Changing these only affects users
   # who register afterwards - existing keys keep the budget they were created with,
   # which has to be changed in Bifrost.
-  LOCOL_BIFROST_BUDGET_MAX_LIMIT: "5"
-  LOCOL_BIFROST_BUDGET_RESET_DURATION: "1M"
+  AFTERCARE_BIFROST_BUDGET_MAX_LIMIT: "5"
+  AFTERCARE_BIFROST_BUDGET_RESET_DURATION: "1M"
 
   # Seconds to wait on each call to Bifrost's governance API during registration.
   # There are up to four, so this bounds how long a signup can hang if Bifrost is
   # unreachable. Default shown; uncomment to change.
-  # LOCOL_BIFROST_TIMEOUT: "5"
+  # AFTERCARE_BIFROST_TIMEOUT: "5"
 
   # Per-user ceilings on the API endpoints that reach an LLM provider, in
   # slowapi's "<count>/<period>" form. Defaults shown; uncomment to change.
   # The batch limit covers /api/generate-project-items, which makes one LLM call
   # per selected idea (capped at 25 per request by GenerateItemsRequest).
-  # LOCOL_LLM_RATE_LIMIT: "20/minute"
-  # LOCOL_LLM_BATCH_RATE_LIMIT: "5/minute"
+  # AFTERCARE_LLM_RATE_LIMIT: "20/minute"
+  # AFTERCARE_LLM_BATCH_RATE_LIMIT: "5/minute"
 
   # Comma-separated origins allowed to call the API from a browser. Empty (the
   # default) means none, which is correct for this deployment: the ingress puts
   # the Content Editor at /www on the same host as /api, and the Web app calls
   # the API server-side where CORS does not apply. Only set this if you serve
-  # the editor from a different origin than the API - i.e. if LOCOL_WWW_URL and
-  # LOCOL_API_URL point at different hosts.
+  # the editor from a different origin than the API - i.e. if AFTERCARE_WWW_URL and
+  # AFTERCARE_API_URL point at different hosts.
   #
   # 03-deployment.yaml reads this key as optional, so leaving it commented out is
   # fine; uncommenting it here is enough to take effect on the next rollout. Note
   # that widening it is a real security decision - docs/security-management.md
   # section 7 explains what an empty allowlist is currently holding up.
-  # LOCOL_CORS_ALLOW_ORIGINS: ""
+  # AFTERCARE_CORS_ALLOW_ORIGINS: ""
 
   # Password length rule at registration, in characters (BackEnd enforces it, the Web
   # form's hint shows it). Defaults shown. A fixed 72-byte limit (bcrypt) applies on
   # top. Invalid values fall back to 6/64 with an [ERROR] in the log. The hosted
   # deployment sets 12/64 to match the password-policy plugin, so the hint agrees -
   # without the plugin, 6 is a low floor for strangers signing up; raise it.
-  # LOCOL_PASSWORD_MIN_LENGTH: "6"
-  # LOCOL_PASSWORD_MAX_LENGTH: "64"
+  # AFTERCARE_PASSWORD_MIN_LENGTH: "6"
+  # AFTERCARE_PASSWORD_MAX_LENGTH: "64"
 
   # How many recently worked-on post ideas the working list returns (sidebar
   # "Working on", MCP "Catch me up"), 1-20. BackEnd only. Default shown.
-  # LOCOL_RECENT_ITEMS_LIMIT: "5"
+  # AFTERCARE_RECENT_ITEMS_LIMIT: "5"
 
   # ---- MCP interface for AI assistants (off by default) -----------------------
   # Serves /api/mcp and the Connect an AI assistant page (docs/mcp.md). Read by
   # BackEnd and Web, which share the container. 03-deployment.yaml reads every key
   # here as optional.
-  # LOCOL_MCP_ENABLED: "true"
+  # AFTERCARE_MCP_ENABLED: "true"
   # Live assistant tokens one user may hold. Default shown.
-  # LOCOL_MCP_MAX_TOKENS_PER_USER: "10"
+  # AFTERCARE_MCP_MAX_TOKENS_PER_USER: "10"
   # OAuth sign-in, for assistants that connect only that way (claude.ai custom
-  # connectors). Needs LOCOL_MCP_ENABLED and LOCOL_WEB_URL (set in the plugins section
+  # connectors). Needs AFTERCARE_MCP_ENABLED and AFTERCARE_WEB_URL (set in the plugins section
   # below; it must match the ingress host), and the /oauth and /.well-known ingress
   # paths in 05-ingress.yaml.
-  # LOCOL_MCP_OAUTH_ENABLED: "true"
+  # AFTERCARE_MCP_OAUTH_ENABLED: "true"
   # Ceiling on all MCP calls per assistant token, slowapi "<count>/<period>" form. LLM
-  # tools also count against LOCOL_LLM_RATE_LIMIT / _BATCH_ like their REST routes.
-  # LOCOL_MCP_RATE_LIMIT: "120/minute"
+  # tools also count against AFTERCARE_LLM_RATE_LIMIT / _BATCH_ like their REST routes.
+  # AFTERCARE_MCP_RATE_LIMIT: "120/minute"
   # Ideas one generate_drafts call may draft. They run one after another, each up to
-  # LOCOL_LLM_REQUEST_TIMEOUT: raise only together with the ingress proxy-read-timeout.
-  # LOCOL_MCP_MAX_DRAFTS_PER_CALL: "3"
+  # AFTERCARE_LLM_REQUEST_TIMEOUT: raise only together with the ingress proxy-read-timeout.
+  # AFTERCARE_MCP_MAX_DRAFTS_PER_CALL: "3"
   # Where BackEnd reads the question sets for the MCP survey tools. The image default
   # is /app/Web/question-sets, which is where the question-sets ConfigMap is mounted
   # below, so leave this unset unless you move that mount.
-  # LOCOL_QUESTION_SETS_LOCATION: "/app/Web/question-sets"
+  # AFTERCARE_QUESTION_SETS_LOCATION: "/app/Web/question-sets"
 
   # ---- Plugins (off by default) ------------------------------------------------
   # Operator-configured webhook plugins: see docs/plugins.md and docs/deploy-k8s.md
@@ -151,24 +151,24 @@ data:
   # reads them as optional. Enabling plugins also needs the plugin ConfigMap and
   # Secret volumes uncommented there.
   #
-  # LOCOL_PLUGINS_ENABLED: "true"
+  # AFTERCARE_PLUGINS_ENABLED: "true"
   # Where plugins.yaml and the plugin secret files are mounted (03-deployment.yaml).
-  # LOCOL_PLUGINS_CONFIG_LOCATION: "/plugins-config"
-  # LOCOL_PLUGINS_SECRETS_LOCATION: "/plugins-secrets"
+  # AFTERCARE_PLUGINS_CONFIG_LOCATION: "/plugins-config"
+  # AFTERCARE_PLUGINS_SECRETS_LOCATION: "/plugins-secrets"
   # Web's public address, used in redeem links and the OAuth consent screen. Required
   # when plugins are enabled (registration is refused until it is set) or when
-  # LOCOL_MCP_OAUTH_ENABLED is on. Must match the ingress host.
-  # LOCOL_WEB_URL: "https://<YOUR_HOST>"
+  # AFTERCARE_MCP_OAUTH_ENABLED is on. Must match the ingress host.
+  # AFTERCARE_WEB_URL: "https://<YOUR_HOST>"
   # Overall budget for synchronous plugin calls during registration. Must stay
   # below Web's 10s register timeout together with core's own work (max 9).
-  # LOCOL_PLUGINS_SYNC_BUDGET_SECONDS: "5"
+  # AFTERCARE_PLUGINS_SYNC_BUDGET_SECONDS: "5"
   # Async delivery attempts before a row is dead, and how long finished rows
   # (which hold emails) are kept.
-  # LOCOL_PLUGINS_MAX_ATTEMPTS: "8"
-  # LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS: "30"
+  # AFTERCARE_PLUGINS_MAX_ATTEMPTS: "8"
+  # AFTERCARE_PLUGINS_OUTBOX_RETENTION_DAYS: "30"
   # Plain http is allowed to Services in this namespace without a flag. Other hosts
   # need https, or listing here (comma-separated) - e.g. a plugin in another namespace.
-  # LOCOL_PLUGINS_ALLOW_HTTP_HOSTS: ""
+  # AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS: ""
   # Only if your cluster domain or core's Service name differ from the defaults.
-  # LOCOL_CLUSTER_DOMAIN: "cluster.local"
-  # LOCOL_SELF_SERVICE_NAME: "locol-ai-service"
+  # AFTERCARE_CLUSTER_DOMAIN: "cluster.local"
+  # AFTERCARE_SELF_SERVICE_NAME: "aftercare-service"

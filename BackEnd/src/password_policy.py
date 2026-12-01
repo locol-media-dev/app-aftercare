@@ -2,8 +2,8 @@
 
 Two operator settings, read once per process:
 
-    LOCOL_PASSWORD_MIN_LENGTH   default 6     characters
-    LOCOL_PASSWORD_MAX_LENGTH   default 64    characters
+    AFTERCARE_PASSWORD_MIN_LENGTH   default 6     characters
+    AFTERCARE_PASSWORD_MAX_LENGTH   default 64    characters
 
 "Characters" are Unicode code points after NFKC normalisation, which is how people
 count: an accented letter typed as one key is one character, however it was encoded.
@@ -18,7 +18,7 @@ the character limit but not the byte limit, so it gets its own message.
 
 Invalid settings never stop the service and never switch the check off: both values
 fall back to the defaults, with one [ERROR] line. Web parses the same two variables
-for its form hint (Web/src/locol-lib/apiClient.py), with the same rules, so the hint
+for its form hint (Web/src/aftercare-lib/apiClient.py), with the same rules, so the hint
 and the check agree. BackEnd and Web share a container, so one declaration reaches
 both (CLAUDE.md §4.10).
 
@@ -52,8 +52,8 @@ class PasswordLimits(NamedTuple):
 @lru_cache(maxsize=1)
 def limits() -> PasswordLimits:
     """The configured limits, or the defaults if the settings are missing or invalid."""
-    raw_min = os.environ.get("LOCOL_PASSWORD_MIN_LENGTH", "").strip()
-    raw_max = os.environ.get("LOCOL_PASSWORD_MAX_LENGTH", "").strip()
+    raw_min = os.environ.get("AFTERCARE_PASSWORD_MIN_LENGTH", "").strip()
+    raw_max = os.environ.get("AFTERCARE_PASSWORD_MAX_LENGTH", "").strip()
     try:
         min_length = int(raw_min) if raw_min else DEFAULT_MIN_LENGTH
         max_length = int(raw_max) if raw_max else DEFAULT_MAX_LENGTH
@@ -62,7 +62,7 @@ def limits() -> PasswordLimits:
     except ValueError:
         print(
             f"[ERROR] Password length settings are invalid "
-            f"(LOCOL_PASSWORD_MIN_LENGTH={raw_min!r}, LOCOL_PASSWORD_MAX_LENGTH={raw_max!r}); "
+            f"(AFTERCARE_PASSWORD_MIN_LENGTH={raw_min!r}, AFTERCARE_PASSWORD_MAX_LENGTH={raw_max!r}); "
             f"they must be whole numbers with 1 <= min <= max <= {LIMIT_CEILING}. "
             f"Using {DEFAULT_MIN_LENGTH}-{DEFAULT_MAX_LENGTH}."
         )

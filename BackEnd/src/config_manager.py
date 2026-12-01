@@ -8,8 +8,8 @@ from models import LLMConfig, LLMConfigUpdate, ChannelConfig, ChannelConfigUpdat
 import re
 
 def get_config_location():
-    """The directory holding default/ and any edition profile (LOCOL_CONFIG_LOCATION)."""
-    return os.environ.get('LOCOL_CONFIG_LOCATION', './config')
+    """The directory holding default/ and any edition profile (AFTERCARE_CONFIG_LOCATION)."""
+    return os.environ.get('AFTERCARE_CONFIG_LOCATION', './config')
 
 def get_config_root():
     """
@@ -36,7 +36,7 @@ def get_prompt_templates_path():
 # Edition profiles (CORE-24)
 # =============================================================================
 #
-# One image serves both editions, and the seed is baked into it. LOCOL_CONFIG_PROFILE
+# One image serves both editions, and the seed is baked into it. AFTERCARE_CONFIG_PROFILE
 # names an overlay directory next to default/ (e.g. config/personal/) whose records are
 # added to the default seed, a record with the same id replacing the default one. The
 # cloud leaves it unset and seeds exactly config/default/; Compose sets "personal" to
@@ -48,13 +48,13 @@ _reported_bad_profiles = set()
 
 def get_config_profile():
     """The configured profile name, or None. An invalid name is logged once and ignored."""
-    raw = (os.environ.get('LOCOL_CONFIG_PROFILE') or '').strip()
+    raw = (os.environ.get('AFTERCARE_CONFIG_PROFILE') or '').strip()
     if not raw:
         return None
     if not _PROFILE_NAME.match(raw) or raw == "default":
         if raw not in _reported_bad_profiles:
             _reported_bad_profiles.add(raw)
-            print(f"[ERROR] LOCOL_CONFIG_PROFILE={raw!r} is not a valid profile name "
+            print(f"[ERROR] AFTERCARE_CONFIG_PROFILE={raw!r} is not a valid profile name "
                   f"(lowercase letters, digits and '-', at most 32); using config/default only")
         return None
     return raw

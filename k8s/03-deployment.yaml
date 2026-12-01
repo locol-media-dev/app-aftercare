@@ -1,10 +1,10 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: locol-ai
-  namespace: locol-ai
+  name: aftercare
+  namespace: aftercare
   labels:
-    app: locol-ai
+    app: aftercare
 spec:
   replicas: 1
   # Recreate (not the default RollingUpdate): the single replica mounts a
@@ -14,11 +14,11 @@ spec:
     type: Recreate
   selector:
     matchLabels:
-      app: locol-ai
+      app: aftercare
   template:
     metadata:
       labels:
-        app: locol-ai
+        app: aftercare
     spec:
       # The image ends with `USER app` and runs as UID 1000; runAsNonRoot makes the
       # kubelet refuse to start the pod if a future image regresses to root.
@@ -44,15 +44,15 @@ spec:
       # imagePullSecrets:
       # - name: registry-credentials
       containers:
-      - name: locol-ai
+      - name: aftercare
         # Published by .github/workflows/publish-container.yml on each GitHub Release
         # (see docs/release.md). Prefer pinning to an immutable version tag in
         # production - :latest and :edge both move under you. Alternatives:
-        #   ghcr.io/locol-media/locol-content-ai:0.2.0                   (pinned)
-        #   ghcr.io/locol-media/locol-content-ai:edge                    (tracks main)
-        #   <acct>.dkr.ecr.<region>.amazonaws.com/locol-ai:latest        (ECR)
-        #   registry.digitalocean.com/<your-registry>/locol-ai:latest    (DOCR)
-        image: ghcr.io/locol-media/locol-content-ai:latest
+        #   ghcr.io/locol-media/app-aftercare:0.2.0                   (pinned)
+        #   ghcr.io/locol-media/app-aftercare:edge                    (tracks main)
+        #   <acct>.dkr.ecr.<region>.amazonaws.com/aftercare:latest        (ECR)
+        #   registry.digitalocean.com/<your-registry>/aftercare:latest    (DOCR)
+        image: ghcr.io/locol-media/app-aftercare:latest
         imagePullPolicy: Always
         # readOnlyRootFilesystem is deliberately absent: `uv run` resolves the
         # virtualenv at start-up, Streamlit writes under $HOME and supervisord writes
@@ -87,127 +87,127 @@ spec:
         # Ports the supervised processes bind. Optional, like the Bifrost keys below:
         # the image's own ENV carries the same defaults, so a cluster on an older
         # ConfigMap keeps starting.
-        - name: LOCOL_BACKEND_PORT
+        - name: AFTERCARE_BACKEND_PORT
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_BACKEND_PORT
+              name: aftercare-config
+              key: AFTERCARE_BACKEND_PORT
               optional: true
-        - name: LOCOL_WEB_PORT
+        - name: AFTERCARE_WEB_PORT
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_WEB_PORT
+              name: aftercare-config
+              key: AFTERCARE_WEB_PORT
               optional: true
-        - name: LOCOL_SQLITE_WEB_PORT
+        - name: AFTERCARE_SQLITE_WEB_PORT
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_SQLITE_WEB_PORT
+              name: aftercare-config
+              key: AFTERCARE_SQLITE_WEB_PORT
               optional: true
-        - name: LOCOL_API_URL
+        - name: AFTERCARE_API_URL
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_API_URL
-        - name: LOCOL_WWW_URL
+              name: aftercare-config
+              key: AFTERCARE_API_URL
+        - name: AFTERCARE_WWW_URL
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_WWW_URL
-        - name: LOCOL_CONFIG_LOCATION
+              name: aftercare-config
+              key: AFTERCARE_WWW_URL
+        - name: AFTERCARE_CONFIG_LOCATION
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_CONFIG_LOCATION
-        - name: LOCOL_CONFIG_PROFILE
+              name: aftercare-config
+              key: AFTERCARE_CONFIG_LOCATION
+        - name: AFTERCARE_CONFIG_PROFILE
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_CONFIG_PROFILE
+              name: aftercare-config
+              key: AFTERCARE_CONFIG_PROFILE
               optional: true
-        - name: LOCOL_JWT_KEYS_LOCATION
+        - name: AFTERCARE_JWT_KEYS_LOCATION
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_JWT_KEYS_LOCATION
-        - name: LOCOL_DB_ENCRYPTION_KEY_LOCATION
+              name: aftercare-config
+              key: AFTERCARE_JWT_KEYS_LOCATION
+        - name: AFTERCARE_DB_ENCRYPTION_KEY_LOCATION
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_DB_ENCRYPTION_KEY_LOCATION
-        - name: LOCOL_LLM_REQUEST_TIMEOUT
+              name: aftercare-config
+              key: AFTERCARE_DB_ENCRYPTION_KEY_LOCATION
+        - name: AFTERCARE_LLM_REQUEST_TIMEOUT
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_LLM_REQUEST_TIMEOUT
+              name: aftercare-config
+              key: AFTERCARE_LLM_REQUEST_TIMEOUT
         # Password length rule. Read by BackEnd (enforces) and Web (form hint), which
         # share this container. Optional: unset means the image defaults, 8 and 64.
-        - name: LOCOL_PASSWORD_MIN_LENGTH
+        - name: AFTERCARE_PASSWORD_MIN_LENGTH
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_PASSWORD_MIN_LENGTH
+              name: aftercare-config
+              key: AFTERCARE_PASSWORD_MIN_LENGTH
               optional: true
-        - name: LOCOL_PASSWORD_MAX_LENGTH
+        - name: AFTERCARE_PASSWORD_MAX_LENGTH
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_PASSWORD_MAX_LENGTH
+              name: aftercare-config
+              key: AFTERCARE_PASSWORD_MAX_LENGTH
               optional: true
         # Size of the "recent" half of the working list (CORE-44). Optional: unset
         # means the image default, 5.
-        - name: LOCOL_RECENT_ITEMS_LIMIT
+        - name: AFTERCARE_RECENT_ITEMS_LIMIT
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_RECENT_ITEMS_LIMIT
+              name: aftercare-config
+              key: AFTERCARE_RECENT_ITEMS_LIMIT
               optional: true
         # MCP interface (docs/mcp.md). Read by BackEnd and Web, which share this
         # container. Optional: unset means off.
-        - name: LOCOL_MCP_ENABLED
+        - name: AFTERCARE_MCP_ENABLED
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_MCP_ENABLED
+              name: aftercare-config
+              key: AFTERCARE_MCP_ENABLED
               optional: true
-        - name: LOCOL_MCP_MAX_TOKENS_PER_USER
+        - name: AFTERCARE_MCP_MAX_TOKENS_PER_USER
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_MCP_MAX_TOKENS_PER_USER
+              name: aftercare-config
+              key: AFTERCARE_MCP_MAX_TOKENS_PER_USER
               optional: true
-        - name: LOCOL_MCP_OAUTH_ENABLED
+        - name: AFTERCARE_MCP_OAUTH_ENABLED
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_MCP_OAUTH_ENABLED
+              name: aftercare-config
+              key: AFTERCARE_MCP_OAUTH_ENABLED
               optional: true
         # Web's public address: redeem links (plugins) and the OAuth consent screen
-        # (LOCOL_MCP_OAUTH_ENABLED). Optional; required by whichever of those is on.
-        - name: LOCOL_WEB_URL
+        # (AFTERCARE_MCP_OAUTH_ENABLED). Optional; required by whichever of those is on.
+        - name: AFTERCARE_WEB_URL
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_WEB_URL
+              name: aftercare-config
+              key: AFTERCARE_WEB_URL
               optional: true
-        - name: LOCOL_MCP_RATE_LIMIT
+        - name: AFTERCARE_MCP_RATE_LIMIT
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_MCP_RATE_LIMIT
+              name: aftercare-config
+              key: AFTERCARE_MCP_RATE_LIMIT
               optional: true
-        - name: LOCOL_MCP_MAX_DRAFTS_PER_CALL
+        - name: AFTERCARE_MCP_MAX_DRAFTS_PER_CALL
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_MCP_MAX_DRAFTS_PER_CALL
+              name: aftercare-config
+              key: AFTERCARE_MCP_MAX_DRAFTS_PER_CALL
               optional: true
-        - name: LOCOL_QUESTION_SETS_LOCATION
+        - name: AFTERCARE_QUESTION_SETS_LOCATION
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_QUESTION_SETS_LOCATION
+              name: aftercare-config
+              key: AFTERCARE_QUESTION_SETS_LOCATION
               optional: true
         # Comma-separated origins allowed to call the API from a browser. Optional,
         # and the key ships commented out in 01-configmap.yaml: unset resolves to an
@@ -216,117 +216,117 @@ spec:
         # server-side where CORS never applies. This entry is what carries the value
         # into the process, so uncommenting the ConfigMap key is enough to widen the
         # allowlist - but don't delete this and expect that key to still do anything.
-        - name: LOCOL_CORS_ALLOW_ORIGINS
+        - name: AFTERCARE_CORS_ALLOW_ORIGINS
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_CORS_ALLOW_ORIGINS
+              name: aftercare-config
+              key: AFTERCARE_CORS_ALLOW_ORIGINS
               optional: true
         # All optional so a cluster still running an older ConfigMap keeps starting;
-        # the BackEnd carries its own defaults for each. With LOCOL_BIFROST_ENABLED
+        # the BackEnd carries its own defaults for each. With AFTERCARE_BIFROST_ENABLED
         # set to "false" the URL can be cleared or removed without breaking startup.
-        - name: LOCOL_BIFROST_ENABLED
+        - name: AFTERCARE_BIFROST_ENABLED
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_BIFROST_ENABLED
+              name: aftercare-config
+              key: AFTERCARE_BIFROST_ENABLED
               optional: true
-        - name: LOCOL_BIFROST_URL
+        - name: AFTERCARE_BIFROST_URL
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_BIFROST_URL
+              name: aftercare-config
+              key: AFTERCARE_BIFROST_URL
               optional: true
-        - name: LOCOL_BIFROST_DEFAULT_MODEL
+        - name: AFTERCARE_BIFROST_DEFAULT_MODEL
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_BIFROST_DEFAULT_MODEL
+              name: aftercare-config
+              key: AFTERCARE_BIFROST_DEFAULT_MODEL
               optional: true
-        - name: LOCOL_BIFROST_BUDGET_MAX_LIMIT
+        - name: AFTERCARE_BIFROST_BUDGET_MAX_LIMIT
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_BIFROST_BUDGET_MAX_LIMIT
+              name: aftercare-config
+              key: AFTERCARE_BIFROST_BUDGET_MAX_LIMIT
               optional: true
-        - name: LOCOL_BIFROST_BUDGET_RESET_DURATION
+        - name: AFTERCARE_BIFROST_BUDGET_RESET_DURATION
           valueFrom:
             configMapKeyRef:
-              name: locol-ai-config
-              key: LOCOL_BIFROST_BUDGET_RESET_DURATION
+              name: aftercare-config
+              key: AFTERCARE_BIFROST_BUDGET_RESET_DURATION
               optional: true
         - name: DEBUG
           value: "false"
         # Only needed if you put Bifrost's governance API behind auth; optional so
         # the pod still starts when the key isn't in the secret.
-        - name: LOCOL_BIFROST_ADMIN_TOKEN
+        - name: AFTERCARE_BIFROST_ADMIN_TOKEN
           valueFrom:
             secretKeyRef:
-              name: locol-ai-secrets
-              key: LOCOL_BIFROST_ADMIN_TOKEN
+              name: aftercare-secrets
+              key: AFTERCARE_BIFROST_ADMIN_TOKEN
               optional: true
         # Core's own namespace, from the downward API. The plugin egress rules allow
         # plain http only to Services in this namespace (docs/plugins.md). Harmless
         # with plugins off; never hardcoded, so the manifests work in any namespace.
-        - name: LOCOL_POD_NAMESPACE
+        - name: AFTERCARE_POD_NAMESPACE
           valueFrom:
             fieldRef:
               fieldPath: metadata.namespace
         # ---- Plugins (off by default; see docs/deploy-k8s.md "Enabling plugins") ----
         # Uncomment with the matching keys in 01-configmap.yaml and the volumes below.
-        # - name: LOCOL_PLUGINS_ENABLED
+        # - name: AFTERCARE_PLUGINS_ENABLED
         #   valueFrom:
         #     configMapKeyRef:
-        #       name: locol-ai-config
-        #       key: LOCOL_PLUGINS_ENABLED
+        #       name: aftercare-config
+        #       key: AFTERCARE_PLUGINS_ENABLED
         #       optional: true
-        # - name: LOCOL_PLUGINS_CONFIG_LOCATION
+        # - name: AFTERCARE_PLUGINS_CONFIG_LOCATION
         #   valueFrom:
         #     configMapKeyRef:
-        #       name: locol-ai-config
-        #       key: LOCOL_PLUGINS_CONFIG_LOCATION
+        #       name: aftercare-config
+        #       key: AFTERCARE_PLUGINS_CONFIG_LOCATION
         #       optional: true
-        # - name: LOCOL_PLUGINS_SECRETS_LOCATION
+        # - name: AFTERCARE_PLUGINS_SECRETS_LOCATION
         #   valueFrom:
         #     configMapKeyRef:
-        #       name: locol-ai-config
-        #       key: LOCOL_PLUGINS_SECRETS_LOCATION
+        #       name: aftercare-config
+        #       key: AFTERCARE_PLUGINS_SECRETS_LOCATION
         #       optional: true
-        # - name: LOCOL_PLUGINS_SYNC_BUDGET_SECONDS
+        # - name: AFTERCARE_PLUGINS_SYNC_BUDGET_SECONDS
         #   valueFrom:
         #     configMapKeyRef:
-        #       name: locol-ai-config
-        #       key: LOCOL_PLUGINS_SYNC_BUDGET_SECONDS
+        #       name: aftercare-config
+        #       key: AFTERCARE_PLUGINS_SYNC_BUDGET_SECONDS
         #       optional: true
-        # - name: LOCOL_PLUGINS_MAX_ATTEMPTS
+        # - name: AFTERCARE_PLUGINS_MAX_ATTEMPTS
         #   valueFrom:
         #     configMapKeyRef:
-        #       name: locol-ai-config
-        #       key: LOCOL_PLUGINS_MAX_ATTEMPTS
+        #       name: aftercare-config
+        #       key: AFTERCARE_PLUGINS_MAX_ATTEMPTS
         #       optional: true
-        # - name: LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS
+        # - name: AFTERCARE_PLUGINS_OUTBOX_RETENTION_DAYS
         #   valueFrom:
         #     configMapKeyRef:
-        #       name: locol-ai-config
-        #       key: LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS
+        #       name: aftercare-config
+        #       key: AFTERCARE_PLUGINS_OUTBOX_RETENTION_DAYS
         #       optional: true
-        # - name: LOCOL_PLUGINS_ALLOW_HTTP_HOSTS
+        # - name: AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS
         #   valueFrom:
         #     configMapKeyRef:
-        #       name: locol-ai-config
-        #       key: LOCOL_PLUGINS_ALLOW_HTTP_HOSTS
+        #       name: aftercare-config
+        #       key: AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS
         #       optional: true
-        # - name: LOCOL_CLUSTER_DOMAIN
+        # - name: AFTERCARE_CLUSTER_DOMAIN
         #   valueFrom:
         #     configMapKeyRef:
-        #       name: locol-ai-config
-        #       key: LOCOL_CLUSTER_DOMAIN
+        #       name: aftercare-config
+        #       key: AFTERCARE_CLUSTER_DOMAIN
         #       optional: true
-        # - name: LOCOL_SELF_SERVICE_NAME
+        # - name: AFTERCARE_SELF_SERVICE_NAME
         #   valueFrom:
         #     configMapKeyRef:
-        #       name: locol-ai-config
-        #       key: LOCOL_SELF_SERVICE_NAME
+        #       name: aftercare-config
+        #       key: AFTERCARE_SELF_SERVICE_NAME
         #       optional: true
         volumeMounts:
         - name: db-storage
@@ -356,7 +356,7 @@ spec:
       volumes:
       - name: db-storage
         persistentVolumeClaim:
-          claimName: locol-ai-storage
+          claimName: aftercare-storage
       # Created imperatively from Web/question-sets/ rather than shipped as a
       # manifest here - that directory stays the single source of truth. The mount
       # replaces the whole directory, so the ConfigMap must carry every file in it.
@@ -374,10 +374,10 @@ spec:
       # then 500s on every authenticated request. See docs/deploy-k8s.md section 4.
       - name: jwt-keys
         secret:
-          secretName: locol-ai-jwt-keys
+          secretName: aftercare-jwt-keys
       - name: db-key
         secret:
-          secretName: locol-ai-db-key
+          secretName: aftercare-db-key
       # ---- Plugins ----
       # Deliberately NOT optional once uncommented, like question-sets-config: with
       # plugins enabled, a missing ConfigMap or Secret should hold the pod with a clear
@@ -386,7 +386,7 @@ spec:
       # committed here (docs/deploy-k8s.md "Enabling plugins").
       # - name: plugins-config
       #   configMap:
-      #     name: locol-ai-plugins-config
+      #     name: aftercare-plugins-config
       # - name: plugins-secrets
       #   secret:
-      #     secretName: locol-ai-plugin-secrets
+      #     secretName: aftercare-plugin-secrets

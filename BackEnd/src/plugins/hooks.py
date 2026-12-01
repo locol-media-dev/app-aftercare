@@ -30,7 +30,7 @@ logged.
 
 Concurrency: registration already runs in a threadpool thread (main.py), so the calls
 fan out on a small per-call thread pool rather than making the endpoint async. The
-whole hook is bounded by LOCOL_PLUGINS_SYNC_BUDGET_SECONDS (default 5), which together
+whole hook is bounded by AFTERCARE_PLUGINS_SYNC_BUDGET_SECONDS (default 5), which together
 with core's own registration work must stay under Web's 10s register timeout
 (application-architecture.md §8). A plugin still running when the budget ends counts
 as a failure, and its thread is left to finish its own (shorter or equal) timeout in
@@ -90,7 +90,7 @@ class _Answer:
 
 def budget_seconds() -> float:
     try:
-        value = float(os.environ.get("LOCOL_PLUGINS_SYNC_BUDGET_SECONDS", DEFAULT_BUDGET_SECONDS))
+        value = float(os.environ.get("AFTERCARE_PLUGINS_SYNC_BUDGET_SECONDS", DEFAULT_BUDGET_SECONDS))
     except ValueError:
         return DEFAULT_BUDGET_SECONDS
     return value if 0 < value <= MAX_BUDGET_SECONDS else DEFAULT_BUDGET_SECONDS

@@ -15,7 +15,7 @@ from pages.business_survey_page import PAGE_TITLES
 
 pytestmark = pytest.mark.smoke
 
-HELP_WINDOW = "locol-help"
+HELP_WINDOW = "aftercare-help"
 
 
 def _anchor(link) -> str:
@@ -33,7 +33,7 @@ def _open_help(app_page, link):
 
 def test_help_page_is_served_and_lands_on_a_section(page):
     page.goto(f"{config.API_URL}/www/help/index.html#settings")
-    expect(page).to_have_title("Locol Content AI — Help")
+    expect(page).to_have_title("App Aftercare — Help")
     assert page.evaluate("document.querySelector(':target')?.id") == "settings"
 
 

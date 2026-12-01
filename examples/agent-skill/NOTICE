@@ -1,9 +1,9 @@
-Locol Content AI Agent Skill
+App Aftercare Agent Skill
 Copyright (C) 2026 Locol Media
 
 This directory (examples/agent-skill/) is licensed under the Apache License,
 Version 2.0 (see LICENSE in this directory), like plugin-contract/ and
-examples/plugins/. The rest of the Locol Content AI repository is licensed under
+examples/plugins/. The rest of the App Aftercare repository is licensed under
 the GNU General Public License v3.0; this directory is an exception. It contains
 guidance text and tool names only, no application code. SKILL.md and reference.md
 are generated from BackEnd/src/mcp_server/workflows/ by scripts/build_agent_skill.py.

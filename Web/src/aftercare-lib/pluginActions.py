@@ -20,7 +20,7 @@ No plugins (the Compose edition), or none declaring actions: no pills, no change
 
 import streamlit as st
 
-from apiClient import LOCOL_API_URL, api_get, api_post
+from apiClient import AFTERCARE_API_URL, api_get, api_post
 from plainText import escape_markdown as plain
 
 CACHE_KEY = "plugin_actions_cache"
@@ -60,7 +60,7 @@ def load_actions() -> list:
         return cached[1]
     actions = []
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/plugin-ui/actions", timeout=5)
+        response = api_get(f"{AFTERCARE_API_URL}/api/plugin-ui/actions", timeout=5)
         if response.status_code == 200:
             actions = response.json().get("actions", [])
     except Exception as e:
@@ -92,7 +92,7 @@ def _check(action: dict, values: dict) -> list:
 
 def _send(action: dict, topic: str, values: dict):
     """Post the values. Returns (confirmation text, None) or (None, [problems])."""
-    url = f"{LOCOL_API_URL}/api/plugin-ui/actions/{action['plugin']}/{action['id']}"
+    url = f"{AFTERCARE_API_URL}/api/plugin-ui/actions/{action['plugin']}/{action['id']}"
     try:
         response = api_post(url, json={"screen": topic, "values": values}, timeout=SEND_TIMEOUT_SECONDS)
     except Exception:

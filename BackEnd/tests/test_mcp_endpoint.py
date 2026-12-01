@@ -64,8 +64,8 @@ def test_handlers(monkeypatch):
 
 @pytest.fixture
 def mcp_env(monkeypatch, registered_user, jwt_keys, test_handlers):
-    monkeypatch.setenv("LOCOL_MCP_ENABLED", "true")
-    monkeypatch.setenv("LOCOL_API_URL", "http://testserver")
+    monkeypatch.setenv("AFTERCARE_MCP_ENABLED", "true")
+    monkeypatch.setenv("AFTERCARE_API_URL", "http://testserver")
     with TestClient(main.app) as client:
         client.registered_user = registered_user
         yield client
@@ -113,7 +113,7 @@ def test_no_token_is_401(mcp_env):
     assert response.headers["www-authenticate"].startswith("Bearer")
 
 
-@pytest.mark.parametrize("token", ["garbage", "lca_" + "x" * 43])
+@pytest.mark.parametrize("token", ["garbage", "aca_" + "x" * 43])
 def test_bad_token_is_401(mcp_env, token):
     assert rpc(mcp_env, token, "tools/list").status_code == 401
 
@@ -154,7 +154,7 @@ def test_initialize_names_the_server_and_its_rules(mcp_env):
         "clientInfo": {"name": "pytest", "version": "0"},
     })
     result = response.json()["result"]
-    assert result["serverInfo"]["name"] == "locol-content-ai"
+    assert result["serverInfo"]["name"] == "app-aftercare"
     assert "Nothing is ever posted" in result["instructions"]
 
 
@@ -220,7 +220,7 @@ def test_llm_limit_counts_mcp_calls(mcp_env):
 
 
 def test_per_token_limit(mcp_env, monkeypatch):
-    monkeypatch.setenv("LOCOL_MCP_RATE_LIMIT", "2/minute")
+    monkeypatch.setenv("AFTERCARE_MCP_RATE_LIMIT", "2/minute")
     token = token_for(mcp_env.registered_user())
     assert call(mcp_env, token, "t_whoami")["isError"] is False
     assert call(mcp_env, token, "t_whoami")["isError"] is False
@@ -235,14 +235,14 @@ def test_failures_are_generic(mcp_env):
     result = call(mcp_env, token, "t_boom")
     text = text_of(result)
     assert result["isError"] is True
-    assert "Something went wrong on the Locol side" in text and "(ref " in text
+    assert "Something went wrong on the App Aftercare side" in text and "(ref " in text
     assert "secret" not in text and "sqlite" not in text and "RuntimeError" not in text
 
 
 # ---- off -------------------------------------------------------------------
 
 def test_off_means_404(monkeypatch, registered_user, jwt_keys, test_handlers):
-    monkeypatch.delenv("LOCOL_MCP_ENABLED", raising=False)
+    monkeypatch.delenv("AFTERCARE_MCP_ENABLED", raising=False)
     with TestClient(main.app) as client:
         token = token_for(registered_user())
         assert rpc(client, token, "tools/list").status_code == 404
@@ -250,7 +250,7 @@ def test_off_means_404(monkeypatch, registered_user, jwt_keys, test_handlers):
 
 def test_switched_off_at_runtime_means_404(mcp_env, monkeypatch):
     token = token_for(mcp_env.registered_user())
-    monkeypatch.delenv("LOCOL_MCP_ENABLED")
+    monkeypatch.delenv("AFTERCARE_MCP_ENABLED")
     assert rpc(mcp_env, token, "tools/list").status_code == 404
 
 
@@ -263,5 +263,5 @@ def test_rest_routes_are_unaffected(mcp_env):
 def test_every_handler_wears_user_tool(test_handlers):
     """The MCP form of test_route_auth.py: nothing in the catalogue skips the decorator."""
     for spec in context.REGISTRY.values():
-        assert getattr(spec.fn, "__locol_user_tool__", False), spec.name
+        assert getattr(spec.fn, "__aftercare_user_tool__", False), spec.name
         assert spec.scope in context.SCOPES, spec.name

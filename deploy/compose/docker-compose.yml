@@ -1,9 +1,9 @@
-# Locol Content AI - single-host deployment.
+# App Aftercare - single-host deployment.
 #
 #   docker compose up -d        then open http://localhost:8501
 #
 # Full guide, including what gets created on the first start and how to upgrade:
-# https://github.com/locol-media/locol-content-ai/blob/main/docs/deploy-compose.md
+# https://github.com/locol-media/app-aftercare/blob/main/docs/deploy-compose.md
 #
 # One image runs all three processes under supervisord (FastAPI, Streamlit, sqlite-web).
 # There is nothing to build and no setup script: on the first start the container's
@@ -18,9 +18,9 @@
 # ports the processes bind out from under the mappings below.
 
 services:
-  locol-ai:
-    image: ghcr.io/locol-media/locol-content-ai:${LOCOL_IMAGE_TAG:-latest}
-    container_name: locol-ai
+  aftercare:
+    image: ghcr.io/locol-media/app-aftercare:${AFTERCARE_IMAGE_TAG:-latest}
+    container_name: aftercare
     restart: unless-stopped
 
     # Left of the colon is the port on this machine, right of it the port inside the
@@ -28,11 +28,11 @@ services:
     # already has 8501 or 8000.
     ports:
       # The web UI - this is the one to open.
-      - "${LOCOL_WEB_PORT:-8501}:8501"
+      - "${AFTERCARE_WEB_PORT:-8501}:8501"
       # The API, the Content Editor (/www) and the OpenAPI docs (/docs). The Content
       # Editor runs in your browser and calls this port directly, so it has to be
       # published even though the web UI above is the entry point.
-      - "${LOCOL_BACKEND_PORT:-8000}:8000"
+      - "${AFTERCARE_BACKEND_PORT:-8000}:8000"
       # sqlite-web, a database admin UI, is also running inside the container on 8080
       # and is deliberately NOT published. It has no login and allows writes to every
       # user's data, so publishing it puts an unauthenticated editor for the whole
@@ -71,34 +71,34 @@ services:
       # these from outside (Kubernetes, with Secrets and a PVC) must not have them seeded
       # underneath it. Every start after the first finds them present and changes
       # nothing. See docs/deploy-compose.md section 4.
-      LOCOL_BOOTSTRAP: ${LOCOL_BOOTSTRAP:-true}
+      AFTERCARE_BOOTSTRAP: ${AFTERCARE_BOOTSTRAP:-true}
       # Adds the example LLM rows in BackEnd/config/personal/ to each new account.
-      LOCOL_CONFIG_PROFILE: ${LOCOL_CONFIG_PROFILE:-personal}
+      AFTERCARE_CONFIG_PROFILE: ${AFTERCARE_CONFIG_PROFILE:-personal}
       # Where your browser reaches the API and the Content Editor. These two URLs are
       # handed to the browser, so they must be what the browser can reach - not what the
       # container can. The defaults are right for using the app on this same machine
       # with the published port left at 8000; set both in .env if you changed
-      # LOCOL_BACKEND_PORT above, or if you reach this host by any other name
+      # AFTERCARE_BACKEND_PORT above, or if you reach this host by any other name
       # (http://192.168.1.10:8000, https://locol.example.com).
-      LOCOL_API_URL: ${LOCOL_API_URL:-http://localhost:8000}
-      LOCOL_WWW_URL: ${LOCOL_WWW_URL:-http://localhost:8000}
+      AFTERCARE_API_URL: ${AFTERCARE_API_URL:-http://localhost:8000}
+      AFTERCARE_WWW_URL: ${AFTERCARE_WWW_URL:-http://localhost:8000}
       # Seconds the web UI waits on a request that triggers an LLM call. Model latency
       # is measured in minutes, not seconds.
-      LOCOL_LLM_REQUEST_TIMEOUT: ${LOCOL_LLM_REQUEST_TIMEOUT:-180}
+      AFTERCARE_LLM_REQUEST_TIMEOUT: ${AFTERCARE_LLM_REQUEST_TIMEOUT:-180}
       # Password length rule at registration, in characters. A fixed 72-byte limit
       # applies on top. See docs/password-hashing.md.
-      LOCOL_PASSWORD_MIN_LENGTH: ${LOCOL_PASSWORD_MIN_LENGTH:-6}
-      LOCOL_PASSWORD_MAX_LENGTH: ${LOCOL_PASSWORD_MAX_LENGTH:-64}
+      AFTERCARE_PASSWORD_MIN_LENGTH: ${AFTERCARE_PASSWORD_MIN_LENGTH:-6}
+      AFTERCARE_PASSWORD_MAX_LENGTH: ${AFTERCARE_PASSWORD_MAX_LENGTH:-64}
       # Lets an AI assistant (Claude and others) work with your content through the MCP
-      # interface at LOCOL_API_URL/api/mcp. Create a token on the web app's
+      # interface at AFTERCARE_API_URL/api/mcp. Create a token on the web app's
       # "Connect an AI assistant" page. Set false to switch it off. See docs/mcp.md.
-      LOCOL_MCP_ENABLED: ${LOCOL_MCP_ENABLED:-true}
+      AFTERCARE_MCP_ENABLED: ${AFTERCARE_MCP_ENABLED:-true}
       # OAuth sign-in, only for assistants that can't take a token (claude.ai custom
       # connectors, which also need this install reachable from the internet over
-      # https). Off here. LOCOL_WEB_URL is where the consent screen is: the web UI's
+      # https). Off here. AFTERCARE_WEB_URL is where the consent screen is: the web UI's
       # address as your browser reaches it.
-      LOCOL_MCP_OAUTH_ENABLED: ${LOCOL_MCP_OAUTH_ENABLED:-false}
-      LOCOL_WEB_URL: ${LOCOL_WEB_URL:-http://localhost:8501}
+      AFTERCARE_MCP_OAUTH_ENABLED: ${AFTERCARE_MCP_OAUTH_ENABLED:-false}
+      AFTERCARE_WEB_URL: ${AFTERCARE_WEB_URL:-http://localhost:8501}
       DEBUG: ${DEBUG:-false}
 
     # Streamlit's own health endpoint, which needs no application code. Checked with

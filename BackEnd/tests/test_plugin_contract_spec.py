@@ -62,12 +62,12 @@ def test_delivery_fixtures_verify_as_documented(path):
     expect = fixture["expect"]
 
     # Core's own verifier and the published reference snippet must agree.
-    ours = verify(secret, headers["X-Locol-Timestamp"], headers["X-Locol-Signature"], body, now=fixture["verify_at"])
+    ours = verify(secret, headers["X-Aftercare-Timestamp"], headers["X-Aftercare-Signature"], body, now=fixture["verify_at"])
     reference = _load_reference_verifier()
-    theirs = reference.verify_signature(secret, headers["X-Locol-Timestamp"], headers["X-Locol-Signature"],
+    theirs = reference.verify_signature(secret, headers["X-Aftercare-Timestamp"], headers["X-Aftercare-Signature"],
                                         body, now=fixture["verify_at"])
     assert ours == theirs == expect["signature_valid"]
-    assert reference.contract_compatible(headers["X-Locol-Contract-Version"]) == expect["contract_compatible"]
+    assert reference.contract_compatible(headers["X-Aftercare-Contract-Version"]) == expect["contract_compatible"]
     assert fixture["signing_secret"] == contract.TEST_ONLY_SIGNING_SECRET
 
 

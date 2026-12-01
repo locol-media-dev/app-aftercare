@@ -10,7 +10,7 @@ import time
 
 import streamlit as st
 
-from apiClient import api_get, LOCOL_API_URL, get_api_headers
+from apiClient import api_get, AFTERCARE_API_URL, get_api_headers
 
 _CACHE_KEY = "_channels_cache"
 _CACHE_SECONDS = 30
@@ -25,7 +25,7 @@ def fetch_channels(force: bool = False) -> list:
     if cached and not force and time.time() - cached[0] < _CACHE_SECONDS:
         return cached[1]
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/channels", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/channels", headers=get_api_headers(), timeout=10)
         channels = response.json() if response.status_code == 200 else []
     except Exception:
         channels = []

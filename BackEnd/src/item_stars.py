@@ -82,9 +82,9 @@ def _ensure_tables(cursor) -> None:
 
 
 def recent_limit_default() -> int:
-    """LOCOL_RECENT_ITEMS_LIMIT, clamped to 1..MAX_RECENT_LIMIT; 5 when unset or invalid."""
+    """AFTERCARE_RECENT_ITEMS_LIMIT, clamped to 1..MAX_RECENT_LIMIT; 5 when unset or invalid."""
     try:
-        value = int(os.environ.get("LOCOL_RECENT_ITEMS_LIMIT", "").strip() or DEFAULT_RECENT_LIMIT)
+        value = int(os.environ.get("AFTERCARE_RECENT_ITEMS_LIMIT", "").strip() or DEFAULT_RECENT_LIMIT)
     except ValueError:
         return DEFAULT_RECENT_LIMIT
     return clamp_recent_limit(value)

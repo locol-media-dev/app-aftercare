@@ -14,7 +14,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: bifrost-storage
-  namespace: locol-ai
+  namespace: aftercare
   labels:
     app: bifrost
 spec:

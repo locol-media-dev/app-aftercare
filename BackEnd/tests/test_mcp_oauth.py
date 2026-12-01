@@ -26,10 +26,10 @@ def _pkce():
 @pytest.fixture
 def oauth(monkeypatch, registered_user, jwt_keys):
     from jwt_utils import create_jwt_token
-    monkeypatch.setenv("LOCOL_MCP_ENABLED", "true")
-    monkeypatch.setenv("LOCOL_MCP_OAUTH_ENABLED", "true")
-    monkeypatch.setenv("LOCOL_API_URL", "http://testserver")
-    monkeypatch.setenv("LOCOL_WEB_URL", "http://web.test")
+    monkeypatch.setenv("AFTERCARE_MCP_ENABLED", "true")
+    monkeypatch.setenv("AFTERCARE_MCP_OAUTH_ENABLED", "true")
+    monkeypatch.setenv("AFTERCARE_API_URL", "http://testserver")
+    monkeypatch.setenv("AFTERCARE_WEB_URL", "http://web.test")
     main.limiter.reset()
     user_id = registered_user()
     with TestClient(main.app) as http:
@@ -274,8 +274,8 @@ def test_registration_rules(oauth):
 # ---- off, and the public route list --------------------------------------------
 
 def test_everything_404s_while_off(monkeypatch, registered_user, jwt_keys):
-    monkeypatch.setenv("LOCOL_MCP_ENABLED", "true")
-    monkeypatch.delenv("LOCOL_MCP_OAUTH_ENABLED", raising=False)
+    monkeypatch.setenv("AFTERCARE_MCP_ENABLED", "true")
+    monkeypatch.delenv("AFTERCARE_MCP_OAUTH_ENABLED", raising=False)
     with TestClient(main.app) as http:
         for path in ("/.well-known/oauth-authorization-server", "/oauth/authorize"):
             assert http.get(path).status_code == 404

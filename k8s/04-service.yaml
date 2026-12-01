@@ -4,11 +4,11 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: locol-ai-service
-  namespace: locol-ai
+  name: aftercare-service
+  namespace: aftercare
 spec:
   selector:
-    app: locol-ai
+    app: aftercare
   # targetPort refers to the named containerPorts in 03-deployment.yaml, so moving a
   # container port needs no edit here. The cluster-facing `port` values are independent
   # of it - 05-ingress.yaml addresses them by name, so they can stay put either way.
@@ -26,13 +26,13 @@ spec:
 # Deliberately has no selector, so it has no endpoints. 05-ingress.yaml routes
 # /api/plugin/* here, and ingress-nginx answers 503: the plugin service API
 # (docs/plugins.md) is for in-cluster plugins calling core directly at
-# http://locol-ai-service:8000, never for the internet. The routes also require a
+# http://aftercare-service:8000, never for the internet. The routes also require a
 # plugin token; this keeps them off the public edge as well.
 apiVersion: v1
 kind: Service
 metadata:
-  name: locol-ai-plugin-api-blocked
-  namespace: locol-ai
+  name: aftercare-plugin-api-blocked
+  namespace: aftercare
 spec:
   ports:
   - name: blocked

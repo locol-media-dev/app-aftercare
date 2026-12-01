@@ -23,7 +23,7 @@ JWE_ENC = "A256GCM"
 
 
 def _keys_dir():
-    return os.environ.get('LOCOL_JWT_KEYS_LOCATION', '../keys')
+    return os.environ.get('AFTERCARE_JWT_KEYS_LOCATION', '../keys')
 
 
 @lru_cache(maxsize=1)

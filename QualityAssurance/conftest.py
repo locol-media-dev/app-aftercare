@@ -41,7 +41,7 @@ def logged_in(login_page: LoginPage) -> HomePage:
 
 # ---- MCP interface (CORE-32 … CORE-44) --------------------------------------------
 #
-# The MCP tests need a deployment with LOCOL_MCP_ENABLED on (Compose has it by default)
+# The MCP tests need a deployment with AFTERCARE_MCP_ENABLED on (Compose has it by default)
 # and skip cleanly otherwise. Assistant tokens can only be created from a logged-in
 # browser session, so the session fixture below creates them through the real
 # 🔌 Connect an AI assistant page, once per run, and revokes them at the end.
@@ -57,7 +57,7 @@ QA_TOKEN_PREFIX = "QA suite"
 def mcp_enabled() -> None:
     status = mcp_status()
     if status == 404:
-        pytest.skip("MCP is off on this deployment (set LOCOL_MCP_ENABLED=true)")
+        pytest.skip("MCP is off on this deployment (set AFTERCARE_MCP_ENABLED=true)")
     if status != 401:
         pytest.fail(f"/api/mcp without a token answered {status}, expected 401")
 

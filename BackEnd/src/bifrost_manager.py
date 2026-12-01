@@ -12,7 +12,7 @@ config names it. Both the customer and the key are get-or-create, so this is saf
 run repeatedly: a row that lost its key is repaired with the key the user already has
 rather than accumulating a new one.
 
-Gated by LOCOL_BIFROST_ENABLED (see BIFROST_ENABLED below); when off,
+Gated by AFTERCARE_BIFROST_ENABLED (see BIFROST_ENABLED below); when off,
 provision_default_llm() is a no-op and the seeded config is left exactly as-is. Turning
 it off only stops new provisioning - rows already pointing at the gateway keep doing so.
 Keys are scoped to the provider and model they're provisioned for, and to that provider's
@@ -38,30 +38,30 @@ from db_crypto import encrypt_value, decrypt_or_none
 logger = logging.getLogger(__name__)
 
 # Where the gateway lives. Required whenever provisioning is on.
-BIFROST_URL = os.environ.get('LOCOL_BIFROST_URL', '').rstrip('/')
+BIFROST_URL = os.environ.get('AFTERCARE_BIFROST_URL', '').rstrip('/')
 # The on/off switch. Unset falls back to whether a URL is configured, which is how this
 # was gated before the flag existed, so a deployment still on an older ConfigMap keeps
 # behaving as it did - and a local run, which sets neither, stays off. An explicit false
 # turns provisioning off even with a URL set; an explicit true without a URL is a
 # misconfiguration, reported by _log_skip_once() rather than silently ignored.
-_ENABLED_RAW = os.environ.get('LOCOL_BIFROST_ENABLED', '').strip().lower()
+_ENABLED_RAW = os.environ.get('AFTERCARE_BIFROST_ENABLED', '').strip().lower()
 BIFROST_ENABLED = bool(BIFROST_URL) and _ENABLED_RAW in ('', 'true', '1', 'yes')
 # Only sent if set - Bifrost's governance API is unauthenticated by default.
-BIFROST_ADMIN_TOKEN = os.environ.get('LOCOL_BIFROST_ADMIN_TOKEN', '')
-BIFROST_TIMEOUT = float(os.environ.get('LOCOL_BIFROST_TIMEOUT', '5'))
+BIFROST_ADMIN_TOKEN = os.environ.get('AFTERCARE_BIFROST_ADMIN_TOKEN', '')
+BIFROST_TIMEOUT = float(os.environ.get('AFTERCARE_BIFROST_TIMEOUT', '5'))
 # Spend cap put on each new virtual key, in dollars. Empty or non-positive means the
 # key is created uncapped.
-BIFROST_BUDGET_MAX_LIMIT = os.environ.get('LOCOL_BIFROST_BUDGET_MAX_LIMIT', '')
-BIFROST_BUDGET_RESET_DURATION = os.environ.get('LOCOL_BIFROST_BUDGET_RESET_DURATION', '1M')
+BIFROST_BUDGET_MAX_LIMIT = os.environ.get('AFTERCARE_BIFROST_BUDGET_MAX_LIMIT', '')
+BIFROST_BUDGET_RESET_DURATION = os.environ.get('AFTERCARE_BIFROST_BUDGET_RESET_DURATION', '1M')
 # What a provisioned row is pointed at, in Bifrost's "<provider>/<model>" form. Nothing
 # else names a provider: this string is both what goes on the wire and what the user's
 # virtual key is scoped to allow. Deliberately without a default - a deployment names its
 # own model, and provisioning is skipped rather than guessing.
-BIFROST_DEFAULT_MODEL = os.environ.get('LOCOL_BIFROST_DEFAULT_MODEL', '')
+BIFROST_DEFAULT_MODEL = os.environ.get('AFTERCARE_BIFROST_DEFAULT_MODEL', '')
 # Seconds to leave a user alone after a failed attempt. Provisioning is retried on every
 # authenticated request, so without this a Bifrost outage would add timed-out HTTP calls
 # to all of them.
-BIFROST_RETRY_INTERVAL = float(os.environ.get('LOCOL_BIFROST_RETRY_INTERVAL', '300'))
+BIFROST_RETRY_INTERVAL = float(os.environ.get('AFTERCARE_BIFROST_RETRY_INTERVAL', '300'))
 
 # Bifrost's virtual keys are self-identifying, which is what lets us tell a provisioned
 # row from a seeded one without storing any extra state.
@@ -76,7 +76,7 @@ ALL_PROVIDER_KEYS = ["*"]
 
 # The name in config/default/llms/llm.yaml that marks a row as ours to fill in. Keep the
 # two in step - a row is only ever provisioned if its name matches this exactly.
-DEFAULT_LLM_MARKER_NAME = "Locol AI Default"
+DEFAULT_LLM_MARKER_NAME = "App Aftercare Default"
 
 # Page size for the list endpoints used by the get-or-create lookups, and a hard cap on
 # how far we'll page before giving up.
@@ -151,12 +151,12 @@ def _log_skip_once():
     _skip_logged = True
 
     if _ENABLED_RAW in ('true', '1', 'yes'):
-        _log("LOCOL_BIFROST_ENABLED is on but LOCOL_BIFROST_URL is not set; "
+        _log("AFTERCARE_BIFROST_ENABLED is on but AFTERCARE_BIFROST_URL is not set; "
              "leaving default LLMs as seeded", logging.WARNING)
     elif _ENABLED_RAW:
-        _log("disabled by LOCOL_BIFROST_ENABLED; leaving default LLMs as seeded")
+        _log("disabled by AFTERCARE_BIFROST_ENABLED; leaving default LLMs as seeded")
     else:
-        _log("not configured (neither LOCOL_BIFROST_ENABLED nor LOCOL_BIFROST_URL is "
+        _log("not configured (neither AFTERCARE_BIFROST_ENABLED nor AFTERCARE_BIFROST_URL is "
              "set); leaving default LLMs as seeded")
 
 
@@ -323,12 +323,12 @@ def _budgets() -> list:
     try:
         max_limit = float(BIFROST_BUDGET_MAX_LIMIT)
     except ValueError:
-        _log(f"LOCOL_BIFROST_BUDGET_MAX_LIMIT is not a number "
+        _log(f"AFTERCARE_BIFROST_BUDGET_MAX_LIMIT is not a number "
              f"('{BIFROST_BUDGET_MAX_LIMIT}'); creating virtual keys with no budget",
              logging.WARNING)
         return []
     if max_limit <= 0:
-        _log(f"LOCOL_BIFROST_BUDGET_MAX_LIMIT is not positive ({max_limit}); "
+        _log(f"AFTERCARE_BIFROST_BUDGET_MAX_LIMIT is not positive ({max_limit}); "
              f"creating virtual keys with no budget", logging.WARNING)
         return []
     return [{"max_limit": max_limit, "reset_duration": BIFROST_BUDGET_RESET_DURATION}]
@@ -520,7 +520,7 @@ def _resolve_model(row_model: str):
     """
     model = BIFROST_DEFAULT_MODEL or row_model
     if not model:
-        _log("no model configured (LOCOL_BIFROST_DEFAULT_MODEL) and none on the row",
+        _log("no model configured (AFTERCARE_BIFROST_DEFAULT_MODEL) and none on the row",
              logging.WARNING)
         return None
     return model
@@ -590,7 +590,7 @@ def _repair_key_scope(user_id: str, row, username: str = None) -> bool:
     forever. Checked once per process per user, since this sits on the path of every
     authenticated request and the answer only changes if the key is edited in Bifrost.
 
-    Scoped to the row's own model rather than LOCOL_BIFROST_DEFAULT_MODEL: the row is
+    Scoped to the row's own model rather than AFTERCARE_BIFROST_DEFAULT_MODEL: the row is
     what llm.py actually puts on the wire, and repairing a working user is not the place
     to move them onto a model the deployment has since switched to.
 
@@ -639,7 +639,7 @@ def _repair_key_scope(user_id: str, row, username: str = None) -> bool:
 
 def provision_default_llm(user_id: str, username: str = None) -> bool:
     """
-    Give this user's "Locol AI Default" LLM a Bifrost virtual key, creating the
+    Give this user's "App Aftercare Default" LLM a Bifrost virtual key, creating the
     customer and key if they don't exist yet and reusing them if they do, then
     point the row at the gateway.
 

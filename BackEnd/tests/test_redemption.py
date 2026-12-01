@@ -148,14 +148,14 @@ def test_minting_again_invalidates_the_unused_earlier_link(env):
 
 
 def test_web_url_is_required_when_plugins_are_enabled(plugins_config, monkeypatch):
-    monkeypatch.delenv("LOCOL_WEB_URL")
+    monkeypatch.delenv("AFTERCARE_WEB_URL")
     state = plugins_config([])
-    assert any("LOCOL_WEB_URL" in e for e in state.errors)
+    assert any("AFTERCARE_WEB_URL" in e for e in state.errors)
 
 
 @pytest.mark.parametrize("value", ["app.example.com", "ftp://app.example.com", "https://app.example.com/?x=1"])
 def test_web_url_must_be_a_plain_http_origin(monkeypatch, value):
-    monkeypatch.setenv("LOCOL_WEB_URL", value)
+    monkeypatch.setenv("AFTERCARE_WEB_URL", value)
     assert redemption.web_url_problem()
 
 

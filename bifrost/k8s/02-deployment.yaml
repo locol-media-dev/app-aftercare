@@ -10,7 +10,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: bifrost
-  namespace: locol-ai
+  namespace: aftercare
   labels:
     app: bifrost
 spec:
@@ -78,9 +78,9 @@ spec:
         # Provider API keys. Bifrost's config references them by name
         # (e.g. env.DEEPSEEK_API_KEY), so the set of keys is open-ended — hence
         # envFrom here rather than the one-secretKeyRef-per-variable style used
-        # by the locol-ai deployment. optional: true lets this Deployment apply
+        # by the aftercare deployment. optional: true lets this Deployment apply
         # before the Secret exists; create it with:
-        #   kubectl -n locol-ai create secret generic bifrost-secrets \
+        #   kubectl -n aftercare create secret generic bifrost-secrets \
         #     --from-literal=DEEPSEEK_API_KEY=...
         #
         # Setting a variable here does nothing on its own: Bifrost does not
@@ -90,12 +90,12 @@ spec:
         # fails with "no keys found for provider". See docs/deploy-k8s.md.
         #
         # envFrom is resolved at pod start, so creating or changing this Secret
-        # needs a `kubectl -n locol-ai rollout restart deploy/bifrost`.
+        # needs a `kubectl -n aftercare rollout restart deploy/bifrost`.
         envFrom:
         - secretRef:
             name: bifrost-secrets
             optional: true
-        # Bifrost serves /health. Unlike the locol-ai deployment (which has no
+        # Bifrost serves /health. Unlike the aftercare deployment (which has no
         # probes), this app sits in the request path of every model call, so it
         # must be pulled out of the Service as soon as it stops answering.
         readinessProbe:

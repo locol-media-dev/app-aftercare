@@ -1,6 +1,6 @@
 """🔌 Connect an AI assistant: tokens created, shown once, used and revoked (CORE-34).
 
-Needs LOCOL_MCP_ENABLED on the deployment; skips otherwise. Each test makes its own
+Needs AFTERCARE_MCP_ENABLED on the deployment; skips otherwise. Each test makes its own
 token with a timestamped name and revokes it, so the QA account's list doesn't grow.
 """
 from __future__ import annotations
@@ -83,6 +83,6 @@ def test_the_skill_downloads_as_a_zip(connect: ConnectAssistantPage, tmp_path):
     path = tmp_path / "skill.zip"
     download_info.value.save_as(path)
     names = set(zipfile.ZipFile(path).namelist())
-    assert {"locol-content-ai/SKILL.md", "locol-content-ai/reference.md", "locol-content-ai/LICENSE"} <= names
-    skill = zipfile.ZipFile(path).read("locol-content-ai/SKILL.md").decode()
-    assert skill.startswith("---\nname: locol-content-ai")
+    assert {"app-aftercare/SKILL.md", "app-aftercare/reference.md", "app-aftercare/LICENSE"} <= names
+    skill = zipfile.ZipFile(path).read("app-aftercare/SKILL.md").decode()
+    assert skill.startswith("---\nname: app-aftercare")

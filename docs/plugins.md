@@ -1,6 +1,6 @@
 # Plugins
 
-How Locol Content AI calls out to operator-configured plugins, and how they call back.
+How App Aftercare calls out to operator-configured plugins, and how they call back.
 Written for two readers: the **operator** who deploys plugins, and the **plugin author**
 who builds one, possibly in a separate, proprietary repository.
 
@@ -8,7 +8,7 @@ The published, Apache-2.0 contract a plugin builds against (schemas, OpenAPI, si
 fixtures, reference verifier) is in [`plugin-contract/`](../plugin-contract/). The
 smallest working plugin is [`examples/plugins/echo/`](../examples/plugins/echo/).
 
-> **Plugins are off unless `LOCOL_PLUGINS_ENABLED=true`.** The Compose (personal)
+> **Plugins are off unless `AFTERCARE_PLUGINS_ENABLED=true`.** The Compose (personal)
 > install ships without it and behaves exactly as if this document did not exist.
 > The cloud deployment uses plugins for sign-up policy. A personal install can add
 > open-source plugins through a Compose override ([§16](#16-running-plugins-on-compose)).
@@ -94,8 +94,8 @@ Those three use cases are plugins:
 ## 3. Configuring plugins
 
 The operator declares every plugin in `plugins.yaml`, inside
-`LOCOL_PLUGINS_CONFIG_LOCATION`. Secrets go in separate files under
-`LOCOL_PLUGINS_SECRETS_LOCATION`. In k8s these are a ConfigMap and a Secret, both
+`AFTERCARE_PLUGINS_CONFIG_LOCATION`. Secrets go in separate files under
+`AFTERCARE_PLUGINS_SECRETS_LOCATION`. In k8s these are a ConfigMap and a Secret, both
 mounted read-only ([deploy-k8s.md](./deploy-k8s.md), "Enabling plugins"). The file is
 read once at startup, so changing it needs a rollout.
 
@@ -103,7 +103,7 @@ read once at startup, so changing it needs a rollout.
 plugins:
   - name: example-plugin                      # ^[a-z0-9-]+$, unique
     url: http://example-plugin:8080/hook      # see §10
-    contract: "^1.0"                          # contract range it was built against (§11)
+    contract: "^2.0"                          # contract range it was built against (§11)
     signing_secret_file: example-plugin.signing   # outbound HMAC secret, ≥ 32 chars
     api_token_file: example-plugin.token          # optional: service API token, ≥ 32 chars
     owns_holds: [example_hold]                # holds it may place, lift, resend
@@ -129,7 +129,7 @@ Any problem is reported, and none crashes BackEnd:
 - a missing, short or shared secret, or the published test secret;
 - a URL that breaks §10;
 - an unsatisfied contract range;
-- a missing `LOCOL_WEB_URL`.
+- a missing `AFTERCARE_WEB_URL`.
 
 Each problem is one `[ERROR] [PLUGINS]` line at startup. **Login keeps working, and
 registration answers "Registration is temporarily unavailable"** until the file is
@@ -195,17 +195,17 @@ Every variable below is read by BackEnd only.
 
 | Env var | Default | Purpose |
 |---|---|---|
-| `LOCOL_PLUGINS_ENABLED` | unset (off) | Master switch |
-| `LOCOL_PLUGINS_CONFIG_LOCATION` | `./config/plugins` | Directory holding `plugins.yaml` |
-| `LOCOL_PLUGINS_SECRETS_LOCATION` | `../keys/plugins` | Directory holding secret files |
-| `LOCOL_WEB_URL` | *(required when on)* | Web's public origin, used in redeem links |
-| `LOCOL_PLUGINS_SYNC_BUDGET_SECONDS` | `5` | Overall budget for one sync hook (max 9) |
-| `LOCOL_PLUGINS_MAX_ATTEMPTS` | `8` | Async attempts before a delivery is dead |
-| `LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS` | `30` | How long delivered and dead rows are kept |
-| `LOCOL_PLUGINS_ALLOW_HTTP_HOSTS` | *(empty)* | Extra hosts allowed over plain http (§10) |
-| `LOCOL_POD_NAMESPACE` | *(downward API)* | Core's namespace, for the same-namespace rule |
-| `LOCOL_CLUSTER_DOMAIN` | `cluster.local` | Cluster DNS suffix |
-| `LOCOL_SELF_SERVICE_NAME` | `locol-ai-service` | Core's own Service name (always refused) |
+| `AFTERCARE_PLUGINS_ENABLED` | unset (off) | Master switch |
+| `AFTERCARE_PLUGINS_CONFIG_LOCATION` | `./config/plugins` | Directory holding `plugins.yaml` |
+| `AFTERCARE_PLUGINS_SECRETS_LOCATION` | `../keys/plugins` | Directory holding secret files |
+| `AFTERCARE_WEB_URL` | *(required when on)* | Web's public origin, used in redeem links |
+| `AFTERCARE_PLUGINS_SYNC_BUDGET_SECONDS` | `5` | Overall budget for one sync hook (max 9) |
+| `AFTERCARE_PLUGINS_MAX_ATTEMPTS` | `8` | Async attempts before a delivery is dead |
+| `AFTERCARE_PLUGINS_OUTBOX_RETENTION_DAYS` | `30` | How long delivered and dead rows are kept |
+| `AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS` | *(empty)* | Extra hosts allowed over plain http (§10) |
+| `AFTERCARE_POD_NAMESPACE` | *(downward API)* | Core's namespace, for the same-namespace rule |
+| `AFTERCARE_CLUSTER_DOMAIN` | `cluster.local` | Cluster DNS suffix |
+| `AFTERCARE_SELF_SERVICE_NAME` | `aftercare-service` | Core's own Service name (always refused) |
 
 ## 4. Events and the envelope
 
@@ -240,11 +240,11 @@ and these headers:
 
 | Header | Value |
 |---|---|
-| `X-Locol-Event` | the event name |
-| `X-Locol-Delivery` | the delivery id (one per recipient, stable across retries) |
-| `X-Locol-Timestamp` | unix seconds |
-| `X-Locol-Signature` | `v1=<hex HMAC-SHA256(signing_secret, timestamp + "." + raw_body)>` |
-| `X-Locol-Contract-Version` | e.g. `1.0.0` |
+| `X-Aftercare-Event` | the event name |
+| `X-Aftercare-Delivery` | the delivery id (one per recipient, stable across retries) |
+| `X-Aftercare-Timestamp` | unix seconds |
+| `X-Aftercare-Signature` | `v1=<hex HMAC-SHA256(signing_secret, timestamp + "." + raw_body)>` |
+| `X-Aftercare-Contract-Version` | e.g. `1.0.0` |
 
 Payloads carry ids, username and email: the minimum the first plugins need. **A
 sensitive field is absent, not empty**, unless the plugin opted in, and it travels only
@@ -279,7 +279,7 @@ timestamp, wrong version) let a plugin's own tests prove this without running co
 ## 6. Sync decisions
 
 Core calls every sync subscriber of an event **concurrently** and waits for all of
-them, up to `LOCOL_PLUGINS_SYNC_BUDGET_SECONDS`. Each answers with HTTP 2xx and JSON:
+them, up to `AFTERCARE_PLUGINS_SYNC_BUDGET_SECONDS`. Each answers with HTTP 2xx and JSON:
 
 ```json
 { "decision": "allow" | "reject",
@@ -324,7 +324,7 @@ delivers due rows:
 
 - **2xx** marks the row delivered.
 - **Anything else** schedules a retry after 30s, 2m, 10m, 1h, then every 6h, up to
-  `LOCOL_PLUGINS_MAX_ATTEMPTS`. After that the row is `dead` with an `[ERROR]`.
+  `AFTERCARE_PLUGINS_MAX_ATTEMPTS`. After that the row is `dead` with an `[ERROR]`.
 - **At least once.** A crash between your 2xx and core's bookkeeping resends the event
   after restart. The body and `delivery_id` are identical on every retry, so
   **deduplicate on `delivery_id`**.
@@ -356,7 +356,7 @@ A hold keeps an account out until it's lifted. Holds are stored in the shared da
 `redeem_ttl_hours` (1–168, default 48), and minting a new one for the same hold
 invalidates the old.
 
-1. The URL `<LOCOL_WEB_URL>/?redeem=<token>` goes into `user.registered`, **only to the
+1. The URL `<AFTERCARE_WEB_URL>/?redeem=<token>` goes into `user.registered`, **only to the
    plugin that owns the hold**, which emails it.
 2. Opening it, Web removes the token from the address bar and keeps it server-side.
    Only when the person presses **Continue** does it call the public
@@ -391,7 +391,7 @@ accounts by itself, and it needs no public ingress.
 `Authorization: Bearer <contents of api_token_file>`. Every route returns 401 with a
 missing or wrong token, or while plugins are disabled. A user's session token is not a
 plugin token. Each plugin is rate-limited to 120 requests/minute. Responses carry
-`X-Locol-Contract-Version`. OpenAPI: [`plugin-contract/openapi.json`](../plugin-contract/openapi.json).
+`X-Aftercare-Contract-Version`. OpenAPI: [`plugin-contract/openapi.json`](../plugin-contract/openapi.json).
 
 | Route | Does |
 |---|---|
@@ -406,7 +406,7 @@ Acting on a hold the plugin doesn't own is a 403, and is logged. The API touches
 the shared `users` and `account_holds` tables: no survey answers, drafts, LLM config or
 anything else from a per-user database.
 
-These routes are for in-cluster callers (`http://locol-ai-service:8000/api/plugin/v1/…`).
+These routes are for in-cluster callers (`http://aftercare-service:8000/api/plugin/v1/…`).
 The cloud ingress routes `/api/plugin` to a Service with no endpoints
 (`k8s/05-ingress.yaml`), so they're token-protected *and* not on the public edge.
 
@@ -418,14 +418,14 @@ Every call to a plugin goes through one client
 
 - **Plain http to a Service in core's own namespace is allowed**, with no flag. That
   means `<svc>`, `<svc>.<ns>`, `<svc>.<ns>.svc` or `<svc>.<ns>.svc.<cluster-domain>`,
-  where `<ns>` comes from `LOCOL_POD_NAMESPACE`. That traffic stays on the pod network,
+  where `<ns>` comes from `AFTERCARE_POD_NAMESPACE`. That traffic stays on the pod network,
   where Web→BackEnd and BackEnd→Bifrost already run over http, and deliveries are
   signed.
 - **Anything else must be https**, unless its host is in
-  `LOCOL_PLUGINS_ALLOW_HTTP_HOSTS`. With the namespace unset (Compose, local dev),
+  `AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS`. With the namespace unset (Compose, local dev),
   nothing counts as same-namespace.
 - **Always refused**, whatever the scheme or allow-list:
-  - Bifrost's host (from `LOCOL_BIFROST_URL`), whose admin API needs no token by default
+  - Bifrost's host (from `AFTERCARE_BIFROST_URL`), whose admin API needs no token by default
   - core's own Service
   - loopback, link-local (including `169.254.169.254`) and unspecified addresses, typed
     literally or resolved from a name
@@ -440,7 +440,7 @@ Every call to a plugin goes through one client
   bodies or signatures.
 
 For local development against the echo plugin, use your machine's LAN address plus
-`LOCOL_PLUGINS_ALLOW_HTTP_HOSTS`, because loopback is refused
+`AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS`, because loopback is refused
 ([examples/plugins/echo/README.md](../examples/plugins/echo/README.md)).
 
 ## 11. Versioning and the licence boundary
@@ -454,9 +454,9 @@ envelope and signing, decisions, redeem-link fields and the service API.
   startup `[WARN]` for plugins still declaring it. There is no previous major yet, so
   nothing implements this today.
 
-Each `plugins.yaml` entry declares `contract: "^1.0"` (`^`, `~`, exact, or comparators
-such as `>=1.0, <2.0`). A range core doesn't satisfy is a config error. Every delivery
-and every service API response carries `X-Locol-Contract-Version`.
+Each `plugins.yaml` entry declares `contract: "^2.0"` (`^`, `~`, exact, or comparators
+such as `>=2.0, <3.0`). A range core doesn't satisfy is a config error. Every delivery
+and every service API response carries `X-Aftercare-Contract-Version`.
 
 **The licence boundary.** Core is GPLv3. Plugins are separate programs, in separate
 repositories, and may be proprietary. That rests on keeping them at arm's length:
@@ -488,7 +488,7 @@ part of every release ([release.md](./release.md)).
   ./scripts/plugin-outbox.sh list --status pending
   ./scripts/plugin-outbox.sh requeue 12 13         # once the plugin is healthy
   # in k8s:
-  kubectl -n locol-ai exec deploy/locol-ai -- python3 /app/scripts/plugin_outbox.py list
+  kubectl -n aftercare exec deploy/aftercare -- python3 /app/scripts/plugin_outbox.py list
   ```
   It never prints envelopes. Dead rows are purged after the retention period, so that's
   the window to requeue.
@@ -514,12 +514,12 @@ part of every release ([release.md](./release.md)).
 | Service API | [plugins/service_api.py](../BackEnd/src/plugins/service_api.py) |
 | Contract version, range check | [plugins/contract.py](../BackEnd/src/plugins/contract.py) |
 | Published spec generator | [plugins/contract_spec.py](../BackEnd/src/plugins/contract_spec.py) |
-| LLM providers: status, generation, automatic default | [plugins/llm_provider.py](../BackEnd/src/plugins/llm_provider.py), [llm_selection.py](../BackEnd/src/llm_selection.py), [llm.py](../BackEnd/src/llm.py), [Web configManager.py](../Web/src/locol-lib/configManager.py) |
-| UI actions: declaring, validating, submitting | [plugins/ui_actions.py](../BackEnd/src/plugins/ui_actions.py), [plugins/ui_submissions.py](../BackEnd/src/plugins/ui_submissions.py), [Web pluginActions.py](../Web/src/locol-lib/pluginActions.py) |
+| LLM providers: status, generation, automatic default | [plugins/llm_provider.py](../BackEnd/src/plugins/llm_provider.py), [llm_selection.py](../BackEnd/src/llm_selection.py), [llm.py](../BackEnd/src/llm.py), [Web configManager.py](../Web/src/aftercare-lib/configManager.py) |
+| UI actions: declaring, validating, submitting | [plugins/ui_actions.py](../BackEnd/src/plugins/ui_actions.py), [plugins/ui_submissions.py](../BackEnd/src/plugins/ui_submissions.py), [Web pluginActions.py](../Web/src/aftercare-lib/pluginActions.py) |
 | Holds | [holds.py](../BackEnd/src/holds.py) |
 | Shared tables | [shared_db.py](../BackEnd/src/shared_db.py) |
 | Registration pipeline | [user_management.py](../BackEnd/src/user_management.py) |
-| Web display and 403 handling | [Web/src/main.py](../Web/src/main.py), [apiClient.py](../Web/src/locol-lib/apiClient.py), [plainText.py](../Web/src/locol-lib/plainText.py) |
+| Web display and 403 handling | [Web/src/main.py](../Web/src/main.py), [apiClient.py](../Web/src/aftercare-lib/apiClient.py), [plainText.py](../Web/src/aftercare-lib/plainText.py) |
 | Tests | `BackEnd/tests/test_plugin_*.py`, `test_hooks.py`, `test_outbox.py`, `test_redemption.py`, `test_service_api.py`, `test_ui_actions.py`, … |
 
 ## 14. What this protects against — and what it doesn't
@@ -571,7 +571,7 @@ Contract 1.3. A plugin can **write text** for users, instead of an LLM API that 
 calls with a key. What sits behind it is the plugin's business: a vendor's
 command-line tool signed in to the owner's subscription, a local model, anything. Core
 knows only the contract. The first one is the open-source Claude Code plugin
-(`content-ai-plugins-open-source/claude-code`). The [echo plugin](../examples/plugins/echo/)
+(`app-aftercare-plugins-open-source/claude-code`). The [echo plugin](../examples/plugins/echo/)
 has a toy provider for trying it out.
 
 ### Declaring one
@@ -580,7 +580,7 @@ has a toy provider for trying it out.
 plugins:
   - name: example-provider
     url: http://example-provider:8080/hook
-    contract: "^1.3"
+    contract: "^2.0"
     signing_secret_file: example-provider.signing
     llm_provider:
       timeout_seconds: 170       # the llm.generate deadline
@@ -589,7 +589,7 @@ plugins:
 
 | Key | Rules |
 |---|---|
-| `llm_provider.timeout_seconds` | above 0, at most `LOCOL_LLM_REQUEST_TIMEOUT` less 10 (170 by default); default 120. Web gives up at `LOCOL_LLM_REQUEST_TIMEOUT`, so the provider has to give up first |
+| `llm_provider.timeout_seconds` | above 0, at most `AFTERCARE_LLM_REQUEST_TIMEOUT` less 10 (170 by default); default 120. Web gives up at `AFTERCARE_LLM_REQUEST_TIMEOUT`, so the provider has to give up first |
 | `llm_provider.default_when_ready` | `true`: a user who hasn't chosen an LLM gets this provider while it answers ready and accepts them. Default `false` |
 | `subscriptions` | may be left out: a provider-only plugin listens to no events |
 
@@ -651,12 +651,12 @@ on core's service:
 
 ```yaml
 services:
-  locol-ai:
+  aftercare:
     environment:
-      LOCOL_PLUGINS_ENABLED: "true"
-      LOCOL_PLUGINS_CONFIG_LOCATION: /plugins-config
-      LOCOL_PLUGINS_SECRETS_LOCATION: /plugins-secrets
-      LOCOL_PLUGINS_ALLOW_HTTP_HOSTS: example-provider   # the plugin's service name
+      AFTERCARE_PLUGINS_ENABLED: "true"
+      AFTERCARE_PLUGINS_CONFIG_LOCATION: /plugins-config
+      AFTERCARE_PLUGINS_SECRETS_LOCATION: /plugins-secrets
+      AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS: example-provider   # the plugin's service name
     volumes:
       - ./plugins/example-provider/compose/plugins-config:/plugins-config:ro
       - ./data/plugins-secrets:/plugins-secrets:ro
@@ -667,16 +667,16 @@ To pick it up without typing `-f`, add it to `COMPOSE_FILE` in `.env`:
 On Windows, use `;` as the separator, or set `COMPOSE_PATH_SEPARATOR=:`.
 
 - **Plain http needs naming.** Compose has no namespace, so nothing counts as
-  same-namespace (§10). `LOCOL_PLUGINS_ALLOW_HTTP_HOSTS` must name the plugin's service.
+  same-namespace (§10). `AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS` must name the plugin's service.
   Loopback is still refused.
 - **The plugin's service shouldn't publish a port.** Core reaches it over the Compose
   network.
-- **`LOCOL_WEB_URL` is required** while plugins are on. Core's compose file already
+- **`AFTERCARE_WEB_URL` is required** while plugins are on. Core's compose file already
   sets it.
 - **A broken `plugins.yaml` blocks registration** (§3). Login keeps working, and fixing
   the file then `docker compose up -d` recovers.
 - **One file.** Core reads exactly one `plugins.yaml`. To run two plugins, merge their
-  entries into one file, and point `LOCOL_PLUGINS_CONFIG_LOCATION` at it.
+  entries into one file, and point `AFTERCARE_PLUGINS_CONFIG_LOCATION` at it.
 - **Removing the override** (taking it out of `COMPOSE_FILE`) returns core to exactly
   how it was. A provider LLM someone had chosen then counts as deleted, and `default`
   is used.
@@ -695,7 +695,7 @@ test (`tests/test_no_scanner_names.py`) fails if core's code names one. With no
 plugins:
   - name: example-scanner
     url: http://example-scanner:8080/hook
-    contract: "^1.4"
+    contract: "^2.0"
     signing_secret_file: example-scanner.signing
     api_token_file: example-scanner.token     # required: results come back through §9
     app_scanner: {}                           # no keys yet

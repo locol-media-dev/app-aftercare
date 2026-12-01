@@ -1,6 +1,6 @@
 # How we look after LLM API keys
 
-This is a plain-English explanation of what happens to the API keys that let Locol Content AI
+This is a plain-English explanation of what happens to the API keys that let App Aftercare
 talk to an AI provider — how they're stored, and how the production deployment avoids
 handing most of them out in the first place. It's written so you don't need a security
 background to follow it. Every claim links to the code that backs it, so a developer can
@@ -116,7 +116,7 @@ def _fernet() -> Fernet:
 
 There is one key for every user, not one per user, and because of that cache a replaced
 key file needs a BackEnd restart before it takes effect. The file itself is
-`db_encryption.key`, inside the directory named by `LOCOL_DB_ENCRYPTION_KEY_LOCATION`
+`db_encryption.key`, inside the directory named by `AFTERCARE_DB_ENCRYPTION_KEY_LOCATION`
 (default `'../keys'`, [:7-11](../BackEnd/src/db_crypto.py#L7-L11)).
 
 ## 4. Every way a key gets into the drawer
@@ -197,7 +197,7 @@ so stock Windows PowerShell needs no OpenSSL install). Both write the same singl
 |---|---|
 | `keys/db_encryption.key` | 32 cryptographically random bytes in URL-safe base64, `chmod 600` / restricted ACL |
 
-In Kubernetes it's the `locol-ai-db-key` secret rather than a file you copy up, mounted
+In Kubernetes it's the `aftercare-db-key` secret rather than a file you copy up, mounted
 into the pod — see [deploy-k8s.md](./deploy-k8s.md#4-generate-keys-create-secrets-and-the-question-sets-configmap).
 
 **What happens if it's the wrong key.** Nothing clever, and that's the design.
@@ -306,8 +306,8 @@ Two settings control it, and production ships them as `"5"` and `"1M"` —
 
 | Setting | Meaning |
 |---|---|
-| `LOCOL_BIFROST_BUDGET_MAX_LIMIT` | The cap, in dollars |
-| `LOCOL_BIFROST_BUDGET_RESET_DURATION` | The window it resets over — one of `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q` |
+| `AFTERCARE_BIFROST_BUDGET_MAX_LIMIT` | The cap, in dollars |
+| `AFTERCARE_BIFROST_BUDGET_RESET_DURATION` | The window it resets over — one of `30s`, `5m`, `1h`, `1d`, `1w`, `1M`, `1Q` |
 
 Two behaviours here surprise people, and both are deliberate:
 
@@ -383,7 +383,7 @@ sequenceDiagram
     participant BF as Bifrost gateway
     participant DB as Your SQLite file
 
-    App->>DB: SELECT the "Locol AI Default" row
+    App->>DB: SELECT the "App Aftercare Default" row
     Note over App,DB: already holds an sk-bf- key? stop here
     App->>BF: get-or-create customer "<username>"
     App->>BF: get-or-create virtual key "<username>-key"
@@ -432,7 +432,7 @@ wasteful and isn't: once the row holds a key, the whole thing costs one `SELECT`
 who registered *before* Bifrost was configured get picked up automatically, with no
 backfill script.
 
-**It finds the row by name.** `"Locol AI Default"`
+**It finds the row by name.** `"App Aftercare Default"`
 ([`DEFAULT_LLM_MARKER_NAME`](../BackEnd/src/bifrost_manager.py#L79)) is the entire test.
 Unlike a guess based on position or id, a name can never accidentally match an LLM you
 configured yourself — so provisioning is structurally incapable of overwriting your own
@@ -469,7 +469,7 @@ live key in Bifrost.
 
 ## 12. The on/off switch
 
-The whole feature is gated by `LOCOL_BIFROST_ENABLED`, resolved at
+The whole feature is gated by `AFTERCARE_BIFROST_ENABLED`, resolved at
 [bifrost_manager.py:47-48](../BackEnd/src/bifrost_manager.py#L47-L48):
 
 ```python
@@ -517,7 +517,7 @@ Supporting facts:
 
 - The encryption library is [`cryptography`](https://pypi.org/project/cryptography/)'s
   `Fernet`; nothing here implements crypto by hand.
-- Two Kubernetes secrets are involved and they're unrelated: `locol-ai-db-key` holds the
+- Two Kubernetes secrets are involved and they're unrelated: `aftercare-db-key` holds the
   encryption key the app uses, `bifrost-secrets` holds the upstream provider keys the
   gateway uses.
 - Bifrost is **internal only** — a ClusterIP Service with no Ingress
@@ -527,7 +527,7 @@ Supporting facts:
 - The gateway has readiness and liveness probes on `/health`
   ([:98-112](../bifrost/k8s/02-deployment.yaml#L98-L112)) — unlike the app itself, which
   has none — because it sits in the request path of every model call.
-- `LOCOL_BIFROST_TIMEOUT` (default 5s) bounds how long a signup can hang if the gateway
+- `AFTERCARE_BIFROST_TIMEOUT` (default 5s) bounds how long a signup can hang if the gateway
   is unreachable.
 
 ## 14. What this protects against — and what it doesn't
@@ -570,7 +570,7 @@ Some honest gaps in the current implementation:
 > JWT private key.
 >
 > **Bifrost's governance API is unauthenticated by default.**
-> `LOCOL_BIFROST_ADMIN_TOKEN` is optional
+> `AFTERCARE_BIFROST_ADMIN_TOKEN` is optional
 > ([bifrost_manager.py:49-50](../BackEnd/src/bifrost_manager.py#L49-L50)) and unset in
 > the shipped config. Left that way, anything that can reach the Service inside the
 > cluster can mint virtual keys, read existing ones, and raise budgets. The only thing

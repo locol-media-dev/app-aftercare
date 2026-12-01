@@ -45,8 +45,8 @@ def jwt_keys(tmp_path_factory):
         format=serialization.PublicFormat.SubjectPublicKeyInfo,
     ))
 
-    previous = os.environ.get("LOCOL_JWT_KEYS_LOCATION")
-    os.environ["LOCOL_JWT_KEYS_LOCATION"] = str(keys_dir)
+    previous = os.environ.get("AFTERCARE_JWT_KEYS_LOCATION")
+    os.environ["AFTERCARE_JWT_KEYS_LOCATION"] = str(keys_dir)
 
     # Every loader is @lru_cache'd, so any that already ran - directly or via an
     # import side effect - is holding a key from the real keys/ directory or an
@@ -57,9 +57,9 @@ def jwt_keys(tmp_path_factory):
     yield keys_dir
 
     if previous is None:
-        os.environ.pop("LOCOL_JWT_KEYS_LOCATION", None)
+        os.environ.pop("AFTERCARE_JWT_KEYS_LOCATION", None)
     else:
-        os.environ["LOCOL_JWT_KEYS_LOCATION"] = previous
+        os.environ["AFTERCARE_JWT_KEYS_LOCATION"] = previous
     _clear_key_caches()
 
 
@@ -98,7 +98,7 @@ def _isolated_plugin_registry(monkeypatch):
     """
     from plugins import registry
 
-    monkeypatch.delenv("LOCOL_PLUGINS_ENABLED", raising=False)
+    monkeypatch.delenv("AFTERCARE_PLUGINS_ENABLED", raising=False)
     registry.reset()
     yield
     registry.reset()
@@ -110,8 +110,8 @@ def _default_password_limits(monkeypatch):
     is cached per process, so a test that overrides them must not leak into the next)."""
     import password_policy
 
-    monkeypatch.delenv("LOCOL_PASSWORD_MIN_LENGTH", raising=False)
-    monkeypatch.delenv("LOCOL_PASSWORD_MAX_LENGTH", raising=False)
+    monkeypatch.delenv("AFTERCARE_PASSWORD_MIN_LENGTH", raising=False)
+    monkeypatch.delenv("AFTERCARE_PASSWORD_MAX_LENGTH", raising=False)
     password_policy.limits.cache_clear()
     yield
     password_policy.limits.cache_clear()
@@ -151,7 +151,7 @@ def db_encryption_key(tmp_path, monkeypatch):
     key_dir = tmp_path / "db-key"
     key_dir.mkdir()
     (key_dir / "db_encryption.key").write_bytes(Fernet.generate_key())
-    monkeypatch.setenv("LOCOL_DB_ENCRYPTION_KEY_LOCATION", str(key_dir))
+    monkeypatch.setenv("AFTERCARE_DB_ENCRYPTION_KEY_LOCATION", str(key_dir))
     db_crypto._fernet.cache_clear()
     yield key_dir
     db_crypto._fernet.cache_clear()
@@ -160,7 +160,7 @@ def db_encryption_key(tmp_path, monkeypatch):
 @pytest.fixture
 def bifrost_off(monkeypatch):
     """Registration calls provision_default_llm(). A developer shell with
-    LOCOL_BIFROST_URL set must not turn a test into a network call."""
+    AFTERCARE_BIFROST_URL set must not turn a test into a network call."""
     import bifrost_manager
 
     monkeypatch.setattr(bifrost_manager, "BIFROST_ENABLED", False)
@@ -213,7 +213,7 @@ def plugins_config(tmp_path, monkeypatch, fake_dns):
     """Factory: enable plugins, write plugins.yaml and secrets, and load the registry.
 
     Call it with a list of plugin entries (and optionally extra secret files, or raw
-    YAML text). The namespace is set to locol-ai so in-namespace http URLs are valid.
+    YAML text). The namespace is set to aftercare so in-namespace http URLs are valid.
     Returns the loaded RegistryState. The registry is reset afterwards, so no state
     leaks into the next test.
     """
@@ -225,13 +225,13 @@ def plugins_config(tmp_path, monkeypatch, fake_dns):
     secrets_dir = tmp_path / "plugins-secrets"
     config_dir.mkdir()
     secrets_dir.mkdir()
-    monkeypatch.setenv("LOCOL_PLUGINS_ENABLED", "true")
-    monkeypatch.setenv("LOCOL_PLUGINS_CONFIG_LOCATION", str(config_dir))
-    monkeypatch.setenv("LOCOL_PLUGINS_SECRETS_LOCATION", str(secrets_dir))
-    monkeypatch.setenv("LOCOL_POD_NAMESPACE", "locol-ai")
-    monkeypatch.setenv("LOCOL_WEB_URL", "https://app.example.com")
-    for var in ("LOCOL_PLUGINS_ALLOW_HTTP_HOSTS", "LOCOL_BIFROST_URL",
-                "LOCOL_CLUSTER_DOMAIN", "LOCOL_SELF_SERVICE_NAME"):
+    monkeypatch.setenv("AFTERCARE_PLUGINS_ENABLED", "true")
+    monkeypatch.setenv("AFTERCARE_PLUGINS_CONFIG_LOCATION", str(config_dir))
+    monkeypatch.setenv("AFTERCARE_PLUGINS_SECRETS_LOCATION", str(secrets_dir))
+    monkeypatch.setenv("AFTERCARE_POD_NAMESPACE", "aftercare")
+    monkeypatch.setenv("AFTERCARE_WEB_URL", "https://app.example.com")
+    for var in ("AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS", "AFTERCARE_BIFROST_URL",
+                "AFTERCARE_CLUSTER_DOMAIN", "AFTERCARE_SELF_SERVICE_NAME"):
         monkeypatch.delenv(var, raising=False)
 
     def write(entries=None, secrets=None, raw=None):
@@ -254,7 +254,7 @@ def example_plugin(**overrides):
     entry = {
         "name": "example-plugin",
         "url": "http://example-plugin:8080/hook",
-        "contract": "^1.0",
+        "contract": "^2.0",
         "signing_secret_file": "example.signing",
         "subscriptions": [
             {"event": "user.registration.requested", "mode": "sync", "timeout_seconds": 2},
@@ -287,8 +287,8 @@ def mcp(monkeypatch, registered_user, jwt_keys):
     from fastapi.testclient import TestClient
     from mcp_helpers import McpClient
 
-    monkeypatch.setenv("LOCOL_MCP_ENABLED", "true")
-    monkeypatch.setenv("LOCOL_API_URL", "http://testserver")
+    monkeypatch.setenv("AFTERCARE_MCP_ENABLED", "true")
+    monkeypatch.setenv("AFTERCARE_API_URL", "http://testserver")
     main.limiter.reset()
     user_id = registered_user()
     token = assistant_tokens.create(user_id, "test", ["read", "write", "generate"], 30)["token"]

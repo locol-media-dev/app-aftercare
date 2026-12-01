@@ -4,7 +4,7 @@ Plays the assistant over HTTP: register a client, start an authorization with PK
 follow the redirect into the web app, log in, Allow or Deny on the consent screen, then
 exchange the code from the Return link for tokens and call /api/mcp with them.
 
-Needs LOCOL_MCP_OAUTH_ENABLED (and MCP) on the deployment and LOCOL_WEB_URL pointing at
+Needs AFTERCARE_MCP_OAUTH_ENABLED (and MCP) on the deployment and AFTERCARE_WEB_URL pointing at
 the web app; skips otherwise. The redirect URI is a loopback address nobody listens on:
 the test reads the code from the Return link's href rather than following it.
 """
@@ -32,7 +32,7 @@ CLIENT_NAME = "QA OAuth assistant"
 def oauth_enabled():
     status, _, body = http("GET", f"{config.API_URL}/.well-known/oauth-authorization-server", timeout=30)
     if status == 404:
-        pytest.skip("OAuth sign-in is off on this deployment (LOCOL_MCP_OAUTH_ENABLED)")
+        pytest.skip("OAuth sign-in is off on this deployment (AFTERCARE_MCP_OAUTH_ENABLED)")
     assert status == 200, body
     return json.loads(body)
 

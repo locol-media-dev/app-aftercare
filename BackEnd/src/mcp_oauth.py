@@ -39,7 +39,7 @@ owner - each user who approves it gets a separate connection of their own.
 Public routes (no token can exist yet): the metadata documents, /oauth/authorize,
 /oauth/token, /oauth/register and /oauth/revoke. They are outside /api, so the route
 inventory test doesn't see them; tests/test_mcp_oauth.py lists them instead. Each is
-rate-limited per IP. Everything 404s unless LOCOL_MCP_OAUTH_ENABLED (and MCP) is on.
+rate-limited per IP. Everything 404s unless AFTERCARE_MCP_OAUTH_ENABLED (and MCP) is on.
 """
 
 import base64
@@ -81,7 +81,7 @@ _VERIFIER = re.compile(r"^[A-Za-z0-9\-._~]{43,128}$")
 LOOPBACK_HOSTS = ("localhost", "127.0.0.1", "::1", "[::1]")
 
 
-OTHER_ACCOUNT = ("This assistant was set up for a different Locol account. "
+OTHER_ACCOUNT = ("This assistant was set up for a different App Aftercare account. "
                  "Connect it again from your assistant.")
 
 
@@ -103,7 +103,7 @@ def resource_url() -> str:
 
 
 def web_url() -> str:
-    return (os.environ.get("LOCOL_WEB_URL") or "").strip().rstrip("/")
+    return (os.environ.get("AFTERCARE_WEB_URL") or "").strip().rstrip("/")
 
 
 def _hash(value: str) -> str:
@@ -446,7 +446,7 @@ def start_authorization(params: Dict[str, str]) -> str:
     except OAuthProblem as e:
         raise back(e.error, e.description)
     if not web_url():
-        raise OAuthProblem("server_error", "LOCOL_WEB_URL isn't set, so there is nowhere to sign in.")
+        raise OAuthProblem("server_error", "AFTERCARE_WEB_URL isn't set, so there is nowhere to sign in.")
 
     request_id = secrets.token_urlsafe(24)
     with shared_db.connection() as conn:
@@ -551,7 +551,7 @@ def _error_response(problem: OAuthProblem, status: int = 400) -> JSONResponse:
 _ERROR_PAGE = """<!doctype html><meta charset="utf-8"><title>Can't connect</title>
 <body style="font-family:sans-serif;max-width:32rem;margin:4rem auto">
 <h1>This assistant can't connect</h1><p>{message}</p>
-<p>Go back to your assistant and try again, or connect it with a token from the Locol web app.</p></body>"""
+<p>Go back to your assistant and try again, or connect it with a token from the App Aftercare web app.</p></body>"""
 
 
 class ApproveRequest(BaseModel):

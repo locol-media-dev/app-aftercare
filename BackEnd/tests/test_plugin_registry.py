@@ -19,7 +19,7 @@ def _only_error(state):
 # ---- flag off ---------------------------------------------------------------
 
 def test_disabled_means_no_file_access_and_no_plugins(monkeypatch):
-    monkeypatch.delenv("LOCOL_PLUGINS_ENABLED", raising=False)
+    monkeypatch.delenv("AFTERCARE_PLUGINS_ENABLED", raising=False)
     registry.reset()
     opened = []
     real_open = builtins.open
@@ -86,12 +86,12 @@ def test_sensitive_fields_on_a_sync_only_plugin(plugins_config, capsys):
 @pytest.mark.parametrize("overrides, fragment", [
     ({"name": "Bad_Name"}, "name must match"),
     ({"url": "http://example.com/hook"}, "plain http"),
-    ({"url": "http://locol-ai-service:8000"}, "reserved internal service"),
-    ({"contract": "^2.0"}, "does not accept"),
+    ({"url": "http://aftercare-service:8000"}, "reserved internal service"),
+    ({"contract": "^3.0"}, "does not accept"),
     ({"contract": "whenever"}, "not a valid range"),
     ({"contract": None}, "contract"),
     ({"signing_secret_file": "missing.signing"}, "missing or unreadable"),
-    ({"signing_secret_file": "../outside"}, "outside LOCOL_PLUGINS_SECRETS_LOCATION"),
+    ({"signing_secret_file": "../outside"}, "outside AFTERCARE_PLUGINS_SECRETS_LOCATION"),
     ({"subscriptions": [{"event": "user.exploded", "mode": "sync"}]}, "unknown event"),
     ({"subscriptions": [{"event": "user.registered", "mode": "sync"}]}, "cannot be delivered sync"),
     ({"subscriptions": [{"event": "user.registration.requested", "mode": "async"}]}, "cannot be delivered async"),
@@ -161,9 +161,9 @@ def test_every_problem_is_reported_not_just_the_first(plugins_config):
 
 def test_misconfigured_registry_blocks_registration_but_not_login(
         plugins_config, registered_user, monkeypatch):
-    monkeypatch.delenv("LOCOL_PLUGINS_ENABLED")
+    monkeypatch.delenv("AFTERCARE_PLUGINS_ENABLED")
     registered_user(username="existing", password="pw-long-enough")
-    monkeypatch.setenv("LOCOL_PLUGINS_ENABLED", "true")
+    monkeypatch.setenv("AFTERCARE_PLUGINS_ENABLED", "true")
 
     plugins_config([example_plugin(contract="^9.0")])
     response = user_management.register_user(RegisterUserRequest(

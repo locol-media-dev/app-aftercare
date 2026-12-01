@@ -1,7 +1,7 @@
 [project]
-name = "locol-echo-plugin"
+name = "aftercare-echo-plugin"
 version = "1.0.0"
-description = "Reference plugin for the Locol Content AI plugin contract"
+description = "Reference plugin for the App Aftercare plugin contract"
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.12"

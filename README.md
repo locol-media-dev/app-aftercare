@@ -1,8 +1,8 @@
-# Locol Content AI
+# App Aftercare
 
 ---
 
-![Your story, told in your voice — Locol Content AI plans, writes, and refines your Reddit posts, capturing exactly how you talk. Sounds like you, not a chatbot; your expertise, already a story; a sharpened angle before you write; you're always the final review.](./cover.png)
+![Your story, told in your voice — App Aftercare plans, writes, and refines your Reddit posts, capturing exactly how you talk. Sounds like you, not a chatbot; your expertise, already a story; a sharpened angle before you write; you're always the final review.](./cover.png)
 
 ---
 
@@ -16,7 +16,7 @@ learned the hard way — earns replies, questions, and trust. The difference is 
 tone or polish. It is whether the post gives a community something it did not have
 before.
 
-Locol Content AI is built around that constraint. It does not help you advertise;
+App Aftercare is built around that constraint. It does not help you advertise;
 it helps you work out which parts of your experience are worth a community's
 attention, and then tell them as a series of posts that earn their place. The value
 you offer comes first, and your business follows from it.
@@ -44,7 +44,7 @@ To do that it manages the whole cycle in one place:
 
 Along the way you can star the post ideas you're working on, and the
 **🔥 Hot List** brings you back to them, along with the ones you drafted last. You can also do all of this in
-conversation from an AI assistant such as Claude: Locol has an
+conversation from an AI assistant such as Claude: App Aftercare has an
 [MCP](https://modelcontextprotocol.io/) interface, which you connect from
 **🔌 Connect an AI assistant** with a token you can revoke ([docs/mcp.md](./docs/mcp.md)).
 An assistant only ever works on the one account that connected it.
@@ -63,8 +63,8 @@ release download. You need [Docker Desktop](https://docs.docker.com/desktop/) (o
 Engine with the Compose plugin on Linux) and about 2 GB of disk — no clone, no Python, no
 setup script.
 
-1. Download **`locol-content-ai-<version>.zip`** from the
-   [latest release](https://github.com/locol-media/locol-content-ai/releases/latest) — the
+1. Download **`app-aftercare-<version>.zip`** from the
+   [latest release](https://github.com/locol-media/app-aftercare/releases/latest) — the
    package, not "Source code" — and extract it.
 2. In the extracted folder, run:
 
@@ -74,7 +74,7 @@ setup script.
 
    The first start pulls the image and creates its own keys and database in `./data`.
 3. Open **<http://localhost:8501>** and register an account.
-4. Pick your model: **⚙️ Settings and Tools → ⚙️ Config Manager → 🤖 LLMs → 🤖 Locol AI
+4. Pick your model: **⚙️ Settings and Tools → ⚙️ Config Manager → 🤖 LLMs → 🤖 App Aftercare
    Default**, set **API Style**, **Model** and **API Key**, then **💾 Update**. The key is
    encrypted at rest.
 5. **Back up `data/keys/db_encryption.key`** before you store anything real — it is the
@@ -94,7 +94,7 @@ Three components share one backend, and AI assistants can use it too:
 - **[BackEnd](./BackEnd)** — a FastAPI service that owns accounts, per-user data (SQLite, one database per user), LLM configuration, and content-generation/brainstorming logic. Both UI surfaces below talk to it as their API.
 - **[Web](./Web)** — a Streamlit app that's the main entry point: login/registration, a business survey, campaign brainstorming, and configuration (which LLMs/channels/prompts are available).
 - **[FrontEnd](./FrontEnd)** — the source project for the Content Editor, a rich-text authoring UI (built on [Quill](https://quilljs.com/) via a customized fork of [stencil-quill](https://github.com/KillerCodeMonkey/stencil-quill)). It's built as static assets served directly by `BackEnd`, not run as its own service.
-- **MCP interface** — `BackEnd` also serves `/api/mcp`, where an AI assistant uses a scoped assistant token (or OAuth sign-in) to read and work on its user's surveys, campaigns, ideas, drafts and voices. Off unless `LOCOL_MCP_ENABLED` is set; Docker Compose turns it on. See [docs/mcp.md](./docs/mcp.md).
+- **MCP interface** — `BackEnd` also serves `/api/mcp`, where an AI assistant uses a scoped assistant token (or OAuth sign-in) to read and work on its user's surveys, campaigns, ideas, drafts and voices. Off unless `AFTERCARE_MCP_ENABLED` is set; Docker Compose turns it on. See [docs/mcp.md](./docs/mcp.md).
 
 ```
 Web (Streamlit, :8501*) ───┐
@@ -102,7 +102,7 @@ FrontEnd (built into /www) ┼──▶ BackEnd (FastAPI, :8000*) ──▶ SQLi
 AI assistant (/api/mcp) ───┘        (OpenAI / Gemini / Claude / local)
 ```
 
-<sub>* Default ports — both are configurable via `LOCOL_WEB_PORT` / `LOCOL_BACKEND_PORT`; see [docs/deploy-local.md](./docs/deploy-local.md#9-configuration-reference).</sub>
+<sub>* Default ports — both are configurable via `AFTERCARE_WEB_PORT` / `AFTERCARE_BACKEND_PORT`; see [docs/deploy-local.md](./docs/deploy-local.md#9-configuration-reference).</sub>
 
 In the hosted deployment, operator-configured **plugins** (separate HTTP services) can take part in sign-up, for things like password rules, email verification or a waitlist, through signed webhooks and a small callback API. They're off by default and unused by the self-hosted install. See [docs/plugins.md](./docs/plugins.md).
 
@@ -140,9 +140,9 @@ Prebuilt images are published to GitHub Container Registry, so deploying needs n
 local build:
 
 ```
-ghcr.io/locol-media/locol-content-ai:0.2.0   # a release - immutable, use in production
-ghcr.io/locol-media/locol-content-ai:latest  # newest release; moves
-ghcr.io/locol-media/locol-content-ai:edge    # newest commit on main; moves
+ghcr.io/locol-media/app-aftercare:0.2.0   # a release - immutable, use in production
+ghcr.io/locol-media/app-aftercare:latest  # newest release; moves
+ghcr.io/locol-media/app-aftercare:edge    # newest commit on main; moves
 ```
 
 One image holds all three processes (FastAPI, Streamlit, sqlite-web) under
@@ -150,7 +150,7 @@ supervisord. See [docs/release.md](./docs/release.md) for the full tag scheme an
 releases are cut, and [docs/deploy-k8s.md](./docs/deploy-k8s.md) to deploy one.
 
 Each release also carries a **Docker Compose package** —
-`locol-content-ai-<version>.zip` / `.tar.gz` on the release page — holding a compose file
+`app-aftercare-<version>.zip` / `.tar.gz` on the release page — holding a compose file
 pinned to that version, so running the app is a download and one command. The container
 generates its own JWT keys, database encryption key and accounts database on first start,
 so there is no setup step: [docs/deploy-compose.md](./docs/deploy-compose.md).
@@ -163,7 +163,7 @@ so there is no setup step: [docs/deploy-compose.md](./docs/deploy-compose.md).
 
 ## Security
 
-If you're deploying this yourself: set your LLM provider key in the app — register an account, then **⚙️ Config Manager → 🤖 LLMs → Locol AI Default**, where it is encrypted at rest. Prefer that to editing `BackEnd/config/default/llms/llm.yaml`, which is tracked by git and seeds every user with the same key ([docs/deploy-local.md §4.3](./docs/deploy-local.md#43-the-llm-provider-key)). The Docker Compose install generates fresh keys on its first start and has no TLS of its own — put it behind an HTTPS reverse proxy before anyone else uses it ([docs/deploy-compose.md](./docs/deploy-compose.md)). A development setup from a clone should rotate the JWT keypair and DB encryption key before it holds real data ([docs/deploy-local.md](./docs/deploy-local.md#41-the-keys-it-generates)). See [BackEnd/README.md](./BackEnd/README.md#configuration) for the full configuration reference.
+If you're deploying this yourself: set your LLM provider key in the app — register an account, then **⚙️ Config Manager → 🤖 LLMs → App Aftercare Default**, where it is encrypted at rest. Prefer that to editing `BackEnd/config/default/llms/llm.yaml`, which is tracked by git and seeds every user with the same key ([docs/deploy-local.md §4.3](./docs/deploy-local.md#43-the-llm-provider-key)). The Docker Compose install generates fresh keys on its first start and has no TLS of its own — put it behind an HTTPS reverse proxy before anyone else uses it ([docs/deploy-compose.md](./docs/deploy-compose.md)). A development setup from a clone should rotate the JWT keypair and DB encryption key before it holds real data ([docs/deploy-local.md](./docs/deploy-local.md#41-the-keys-it-generates)). See [BackEnd/README.md](./BackEnd/README.md#configuration) for the full configuration reference.
 
 **[docs/security-management.md](./docs/security-management.md) is the entry point.** It maps every layer of the defence — identity, session, tenancy, secrets at rest, spend control, the network edge — says which document owns each one, and covers the controls that have no deep-dive of their own: how per-user database isolation works, how untrusted text is handled, and how the code is scanned. It ends with a register of the gaps that nothing else records.
 

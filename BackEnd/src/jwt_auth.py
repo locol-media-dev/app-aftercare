@@ -38,7 +38,7 @@ class KeyConfigurationError(RuntimeError):
 
 
 def _keys_dir():
-    return os.environ.get('LOCOL_JWT_KEYS_LOCATION', '../keys')
+    return os.environ.get('AFTERCARE_JWT_KEYS_LOCATION', '../keys')
 
 
 def _load_key(filename: str):
@@ -52,7 +52,7 @@ def _load_key(filename: str):
             data = key_file.read()
     except OSError as e:
         raise KeyConfigurationError(
-            f"Could not read {path}. Set LOCOL_JWT_KEYS_LOCATION to the directory "
+            f"Could not read {path}. Set AFTERCARE_JWT_KEYS_LOCATION to the directory "
             f"holding the JWT keys and run scripts/generate-jwt-keys.sh to create them."
         ) from e
 

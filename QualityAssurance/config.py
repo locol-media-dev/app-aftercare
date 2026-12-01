@@ -29,6 +29,6 @@ DEFAULT_TIMEOUT = int(_env("QA_TIMEOUT_MS", "15000"))
 
 # Anything that calls an LLM (story ideas, campaign brainstorm, content
 # generation) is measured in minutes. BackEnd's own ceiling is
-# LOCOL_LLM_REQUEST_TIMEOUT, 180s by default - stay above it so a backend
+# AFTERCARE_LLM_REQUEST_TIMEOUT, 180s by default - stay above it so a backend
 # timeout surfaces as the app's error message rather than as a Playwright one.
 LLM_TIMEOUT = int(_env("QA_LLM_TIMEOUT_MS", "240000"))

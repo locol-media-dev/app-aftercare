@@ -1,6 +1,6 @@
 # Local development setup
 
-This guide sets up Locol Content AI on a developer machine for working on the code,
+This guide sets up App Aftercare on a developer machine for working on the code,
 using the native Python toolchain ([uv](https://docs.astral.sh/uv/)). For a
 production Kubernetes deployment, see [deploy-k8s.md](./deploy-k8s.md) instead.
 
@@ -20,7 +20,7 @@ container image):
 | Content Editor | — | served by BackEnd at `http://localhost:8000/www/index.html` |
 | sqlite-web (optional) | 8080 | DB admin UI, started manually when needed |
 
-Every port is configurable — see the `LOCOL_*_PORT` variables in
+Every port is configurable — see the `AFTERCARE_*_PORT` variables in
 [section 9](#9-configuration-reference). The URLs above assume the defaults.
 
 The Content Editor is prebuilt and committed (`BackEnd/www/`), so it works out of
@@ -41,8 +41,8 @@ talks to BackEnd and how `Web` hands off to it, see
 ## 3. Clone the repo
 
 ```bash
-git clone <your-fork-or-repo-url> locol-ai-agent
-cd locol-ai-agent
+git clone <your-fork-or-repo-url> aftercare-agent
+cd aftercare-agent
 ```
 
 ## 4. One-time setup
@@ -144,7 +144,7 @@ private key (RS256) and encrypts the result to BackEnd's EC public key
 (ECDH-ES+A256KW / A256GCM); BackEnd decrypts with its EC private key and then
 verifies the signature with the RSA public key. Note the halves are held crosswise
 — each service has one private key and one public key, so neither can both mint and
-read a token alone. Both read the directory from `LOCOL_JWT_KEYS_LOCATION` (see §9)
+read a token alone. Both read the directory from `AFTERCARE_JWT_KEYS_LOCATION` (see §9)
 and must point at the same four files, or every login fails.
 [docs/jwt.md](./jwt.md) explains the whole scheme in plain language.
 
@@ -166,7 +166,7 @@ Writes one file:
 | --- | --- |
 | `keys/db_encryption.key` | A URL-safe base64 Fernet key — 32 random bytes (AES-128-CBC + HMAC-SHA256), `chmod 600` / restricted ACL |
 
-BackEnd reads it from `LOCOL_DB_ENCRYPTION_KEY_LOCATION` (see §9) and uses it to
+BackEnd reads it from `AFTERCARE_DB_ENCRYPTION_KEY_LOCATION` (see §9) and uses it to
 encrypt the `APIkey` column of every per-user `llms` table at rest — see
 [BackEnd/src/db_crypto.py](../BackEnd/src/db_crypto.py). The key is loaded once
 per process, so a replaced key needs a BackEnd restart to take effect.
@@ -182,8 +182,8 @@ per process, so a replaced key needs a BackEnd restart to take effect.
 > never forces.
 
 **Deploying to Kubernetes?** Generate the keys locally with the same two scripts,
-then load them into the cluster as secrets (`locol-ai-jwt-keys`, holding all four JWT
-key files, and `locol-ai-db-key`) rather than mounting the directory — see
+then load them into the cluster as secrets (`aftercare-jwt-keys`, holding all four JWT
+key files, and `aftercare-db-key`) rather than mounting the directory — see
 [deploy-k8s.md §4](./deploy-k8s.md#4-generate-keys-create-secrets-and-the-question-sets-configmap).
 If you are upgrading a deployment that predates the encrypted session token, update
 that secret **before** rolling out the new image; that section explains why.
@@ -224,7 +224,7 @@ one, and they are not equivalent.
 then:
 
 **⚙️ Settings and Tools** → **⚙️ Config Manager** → tab **🤖 LLMs** → expand
-**🤖 Locol AI Default** → fill in **API Key** → **💾 Update**
+**🤖 App Aftercare Default** → fill in **API Key** → **💾 Update**
 
 A key set this way is encrypted at rest with the Fernet key from
 [§4.1](#41-the-keys-it-generates) (see [llm-keys.md](./llm-keys.md)), belongs to
@@ -240,13 +240,13 @@ provider fields:
 
 ```yaml
 id: "default"
-name: "Locol AI Default"
+name: "App Aftercare Default"
 APIstyle: "gemini"
 APIkey: "your-real-key-here"
 model: "google-gla:gemini-2.0-flash"
 ```
 
-> **Keep the `name` as `Locol AI Default`.** That exact string is the marker
+> **Keep the `name` as `App Aftercare Default`.** That exact string is the marker
 > Bifrost provisioning matches on to find the row
 > ([bifrost_manager.py](../BackEnd/src/bifrost_manager.py)); renaming it means a
 > deployment silently never provisions a virtual key. See
@@ -262,7 +262,7 @@ model: "google-gla:gemini-2.0-flash"
 
 > **One caveat on the in-app route.** A key you set in Config Manager is not
 > permanently immune to the seed. A full config resync rewrites the
-> `Locol AI Default` row from the YAML
+> `App Aftercare Default` row from the YAML
 > ([load_llms.py](../BackEnd/src/load_llms.py)), so if `llm.yaml` still holds the
 > placeholder, a resync replaces your working key with it. Rows holding a Bifrost
 > virtual key are exempt; a hand-entered key is not. Nothing in normal use
@@ -346,31 +346,31 @@ set any of them:
 
 | Env var | Local default | Purpose |
 |---|---|---|
-| `LOCOL_BACKEND_PORT` | `8000` | Port the BackEnd binds, and the port the two URLs below default to. |
-| `LOCOL_WEB_PORT` | `8501` | Port the Streamlit app binds. `run-web-debug.ps1` uses it as the default for `-WebPort`; running Streamlit by hand takes `--server.port`. |
-| `LOCOL_SQLITE_WEB_PORT` | `8080` | Port the sqlite-web admin UI binds inside the container image. |
-| `LOCOL_USER_DB_PORT` | `8081` | Port `BackEnd/start_user_db.sh` serves one user's database on. |
-| `LOCOL_API_URL` | `http://localhost:8000` | Web → BackEnd base URL. Follows `LOCOL_BACKEND_PORT` unless set explicitly. |
-| `LOCOL_WWW_URL` | `http://localhost:8000` | Base URL for Content Editor links. Same default as above. |
-| `LOCOL_CONFIG_LOCATION` | `./config` | Seed config dir (resolves to `BackEnd/config`). |
-| `LOCOL_CONFIG_PROFILE` | *(unset)* | Seed overlay. Set `personal` to also seed the example LLM rows from `BackEnd/config/personal/`, as Docker Compose does. It only affects accounts registered afterwards. |
-| `LOCOL_JWT_KEYS_LOCATION` | `../keys` | JWT keypair dir (resolves to repo-root `keys/`). |
-| `LOCOL_DB_ENCRYPTION_KEY_LOCATION` | `../keys` | DB encryption key dir (repo-root `keys/`). |
-| `LOCOL_LLM_REQUEST_TIMEOUT` | `180` | Seconds the Web app waits on an LLM-backed request. |
-| `LOCOL_BIFROST_ENABLED` | *(unset — off)* | Routing through the Bifrost LLM gateway, which local runs don't use. Left off, every LLM call goes straight to the provider using the key seeded from `BackEnd/config/default/llms/llm.yaml`. It's on in K8s. |
+| `AFTERCARE_BACKEND_PORT` | `8000` | Port the BackEnd binds, and the port the two URLs below default to. |
+| `AFTERCARE_WEB_PORT` | `8501` | Port the Streamlit app binds. `run-web-debug.ps1` uses it as the default for `-WebPort`; running Streamlit by hand takes `--server.port`. |
+| `AFTERCARE_SQLITE_WEB_PORT` | `8080` | Port the sqlite-web admin UI binds inside the container image. |
+| `AFTERCARE_USER_DB_PORT` | `8081` | Port `BackEnd/start_user_db.sh` serves one user's database on. |
+| `AFTERCARE_API_URL` | `http://localhost:8000` | Web → BackEnd base URL. Follows `AFTERCARE_BACKEND_PORT` unless set explicitly. |
+| `AFTERCARE_WWW_URL` | `http://localhost:8000` | Base URL for Content Editor links. Same default as above. |
+| `AFTERCARE_CONFIG_LOCATION` | `./config` | Seed config dir (resolves to `BackEnd/config`). |
+| `AFTERCARE_CONFIG_PROFILE` | *(unset)* | Seed overlay. Set `personal` to also seed the example LLM rows from `BackEnd/config/personal/`, as Docker Compose does. It only affects accounts registered afterwards. |
+| `AFTERCARE_JWT_KEYS_LOCATION` | `../keys` | JWT keypair dir (resolves to repo-root `keys/`). |
+| `AFTERCARE_DB_ENCRYPTION_KEY_LOCATION` | `../keys` | DB encryption key dir (repo-root `keys/`). |
+| `AFTERCARE_LLM_REQUEST_TIMEOUT` | `180` | Seconds the Web app waits on an LLM-backed request. |
+| `AFTERCARE_BIFROST_ENABLED` | *(unset — off)* | Routing through the Bifrost LLM gateway, which local runs don't use. Left off, every LLM call goes straight to the provider using the key seeded from `BackEnd/config/default/llms/llm.yaml`. It's on in K8s. |
 | `DEBUG` | *(unset)* | Set `true` for verbose LLM/request logging. |
-| `LOCOL_PASSWORD_MIN_LENGTH` | `6` | Shortest password allowed at registration (characters). Read by BackEnd and Web; set on both if you run them separately. |
-| `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest (characters). Passwords over 72 bytes are refused regardless. Invalid values fall back to 6/64 with an `[ERROR]`. |
-| `LOCOL_LLM_RATE_LIMIT` | `20/minute` | Per-user ceiling on each route that calls an LLM. MCP tools that reach an LLM share it. |
-| `LOCOL_LLM_BATCH_RATE_LIMIT` | `5/minute` | Per-user ceiling on batch draft generation (🚀 Generate Content, MCP `generate_drafts`). |
-| `LOCOL_MCP_ENABLED` | *(unset — off)* | The MCP interface for AI assistants ([mcp.md](./mcp.md)). Read by BackEnd and Web; set on both if you run them separately. |
-| `LOCOL_MCP_OAUTH_ENABLED` | *(unset — off)* | OAuth sign-in for MCP clients that need it. Needs `LOCOL_MCP_ENABLED` and `LOCOL_WEB_URL` (for example `http://localhost:8501`). Read by BackEnd and Web. |
-| `LOCOL_MCP_MAX_TOKENS_PER_USER` | `10` | Live assistant tokens one user may hold. |
-| `LOCOL_MCP_MAX_DRAFTS_PER_CALL` | `3` | Ideas one MCP `generate_drafts` call may draft. |
-| `LOCOL_MCP_RATE_LIMIT` | `120/minute` | Ceiling on all MCP calls per assistant token. |
-| `LOCOL_QUESTION_SETS_LOCATION` | `../Web/question-sets` | Where BackEnd reads the question sets (MCP survey tools). The default is Web's own directory. |
-| `LOCOL_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list shows, 1–20. |
-| `LOCOL_PLUGINS_ENABLED` | *(unset — off)* | Webhook plugins ([plugins.md](./plugins.md)). Local runs normally leave it off. To try it, the [echo plugin's README](../examples/plugins/echo/README.md) lists the other variables to set (`LOCOL_PLUGINS_CONFIG_LOCATION`, `LOCOL_PLUGINS_SECRETS_LOCATION`, `LOCOL_WEB_URL`, `LOCOL_PLUGINS_ALLOW_HTTP_HOSTS`). |
+| `AFTERCARE_PASSWORD_MIN_LENGTH` | `6` | Shortest password allowed at registration (characters). Read by BackEnd and Web; set on both if you run them separately. |
+| `AFTERCARE_PASSWORD_MAX_LENGTH` | `64` | Longest (characters). Passwords over 72 bytes are refused regardless. Invalid values fall back to 6/64 with an `[ERROR]`. |
+| `AFTERCARE_LLM_RATE_LIMIT` | `20/minute` | Per-user ceiling on each route that calls an LLM. MCP tools that reach an LLM share it. |
+| `AFTERCARE_LLM_BATCH_RATE_LIMIT` | `5/minute` | Per-user ceiling on batch draft generation (🚀 Generate Content, MCP `generate_drafts`). |
+| `AFTERCARE_MCP_ENABLED` | *(unset — off)* | The MCP interface for AI assistants ([mcp.md](./mcp.md)). Read by BackEnd and Web; set on both if you run them separately. |
+| `AFTERCARE_MCP_OAUTH_ENABLED` | *(unset — off)* | OAuth sign-in for MCP clients that need it. Needs `AFTERCARE_MCP_ENABLED` and `AFTERCARE_WEB_URL` (for example `http://localhost:8501`). Read by BackEnd and Web. |
+| `AFTERCARE_MCP_MAX_TOKENS_PER_USER` | `10` | Live assistant tokens one user may hold. |
+| `AFTERCARE_MCP_MAX_DRAFTS_PER_CALL` | `3` | Ideas one MCP `generate_drafts` call may draft. |
+| `AFTERCARE_MCP_RATE_LIMIT` | `120/minute` | Ceiling on all MCP calls per assistant token. |
+| `AFTERCARE_QUESTION_SETS_LOCATION` | `../Web/question-sets` | Where BackEnd reads the question sets (MCP survey tools). The default is Web's own directory. |
+| `AFTERCARE_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list shows, 1–20. |
+| `AFTERCARE_PLUGINS_ENABLED` | *(unset — off)* | Webhook plugins ([plugins.md](./plugins.md)). Local runs normally leave it off. To try it, the [echo plugin's README](../examples/plugins/echo/README.md) lists the other variables to set (`AFTERCARE_PLUGINS_CONFIG_LOCATION`, `AFTERCARE_PLUGINS_SECRETS_LOCATION`, `AFTERCARE_WEB_URL`, `AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS`). |
 
 See [BackEnd/README.md](../BackEnd/README.md#configuration) for the full reference.
 
@@ -378,8 +378,8 @@ See [BackEnd/README.md](../BackEnd/README.md#configuration) for the full referen
 
 - **Port already in use (8000 or 8501):** another process is bound to the port.
   Stop it, or move the service: `.\run-web-debug.ps1 -BackendPort 9000 -WebPort 9501`,
-  or set `LOCOL_BACKEND_PORT` / `LOCOL_WEB_PORT` before starting the services by hand.
-  `LOCOL_BACKEND_PORT` also shifts the Web app's default `LOCOL_API_URL`, so the two
+  or set `AFTERCARE_BACKEND_PORT` / `AFTERCARE_WEB_PORT` before starting the services by hand.
+  `AFTERCARE_BACKEND_PORT` also shifts the Web app's default `AFTERCARE_API_URL`, so the two
   stay pointed at each other. (`run-web-debug.ps1` refuses to start on an occupied
   BackEnd port rather than silently talking to the stale process.)
 - **`FileNotFoundError` for `private_key.pem` / `enc_public_key.pem` /

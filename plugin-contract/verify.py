@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Locol Media
-"""Reference check for deliveries from Locol Content AI core. Standard library only.
+"""Reference check for deliveries from App Aftercare core. Standard library only.
 
 Copy this into your plugin (Apache-2.0 allows it, proprietary plugins included), or
 use it as the specification for a port. Use it on every request your webhook
@@ -16,12 +16,12 @@ receives, before parsing the body:
         envelope = json.loads(body)
         ...
 
-The signature is HMAC-SHA256 over "<X-Locol-Timestamp>.<raw body>" with your plugin's
-signing secret, sent as "X-Locol-Signature: v1=<hex>". Including the timestamp in the
+The signature is HMAC-SHA256 over "<X-Aftercare-Timestamp>.<raw body>" with your plugin's
+signing secret, sent as "X-Aftercare-Signature: v1=<hex>". Including the timestamp in the
 MAC, and refusing timestamps more than five minutes from now, stops a captured
 delivery being replayed later.
 
-Async deliveries are at least once: the same X-Locol-Delivery id can arrive more than
+Async deliveries are at least once: the same X-Aftercare-Delivery id can arrive more than
 once. Deduplicate on it.
 """
 
@@ -31,7 +31,7 @@ import time
 from typing import Mapping, Optional
 
 MAX_SKEW_SECONDS = 300
-SUPPORTED_CONTRACT_MAJOR = 1
+SUPPORTED_CONTRACT_MAJOR = 2
 
 
 def signature_for(secret: bytes, timestamp: int, body: bytes) -> str:
@@ -54,7 +54,7 @@ def verify_signature(secret: bytes, timestamp_header: Optional[str], signature_h
 
 
 def contract_compatible(version_header: Optional[str], supported_major: int = SUPPORTED_CONTRACT_MAJOR) -> bool:
-    """True if core's X-Locol-Contract-Version has the major version this plugin supports."""
+    """True if core's X-Aftercare-Contract-Version has the major version this plugin supports."""
     try:
         return int((version_header or "").split(".")[0]) == supported_major
     except ValueError:
@@ -66,7 +66,7 @@ def verify_delivery(secret: bytes, headers: Mapping[str, str], body: bytes,
     """Signature, freshness and contract major version, in one call."""
     get = headers.get
     return (
-        verify_signature(secret, get("X-Locol-Timestamp") or get("x-locol-timestamp"),
-                         get("X-Locol-Signature") or get("x-locol-signature"), body, now)
-        and contract_compatible(get("X-Locol-Contract-Version") or get("x-locol-contract-version"))
+        verify_signature(secret, get("X-Aftercare-Timestamp") or get("x-aftercare-timestamp"),
+                         get("X-Aftercare-Signature") or get("x-aftercare-signature"), body, now)
+        and contract_compatible(get("X-Aftercare-Contract-Version") or get("x-aftercare-contract-version"))
     )

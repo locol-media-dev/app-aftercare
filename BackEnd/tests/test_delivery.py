@@ -79,7 +79,7 @@ def _clear_received():
 
 
 def _plugin(url):
-    return Plugin(name="example-plugin", url=url, contract="^1.0", signing_secret=Secret(SECRET))
+    return Plugin(name="example-plugin", url=url, contract="^2.0", signing_secret=Secret(SECRET))
 
 
 def _deliver(server, path, timeout=2, body=None):
@@ -93,11 +93,11 @@ def test_success_returns_body_and_sends_signed_headers(server):
     assert json.loads(result.body)["decision"] == "allow"
 
     _, headers, body = _Handler.received[0]
-    assert headers["X-Locol-Event"] == "user.registered"
-    assert headers["X-Locol-Delivery"] == "delivery-1"
-    assert headers["X-Locol-Contract-Version"] == PLUGIN_CONTRACT_VERSION
-    assert verify(SECRET, headers["X-Locol-Timestamp"], headers["X-Locol-Signature"], body)
-    assert not verify(b"wrong" * 8, headers["X-Locol-Timestamp"], headers["X-Locol-Signature"], body)
+    assert headers["X-Aftercare-Event"] == "user.registered"
+    assert headers["X-Aftercare-Delivery"] == "delivery-1"
+    assert headers["X-Aftercare-Contract-Version"] == PLUGIN_CONTRACT_VERSION
+    assert verify(SECRET, headers["X-Aftercare-Timestamp"], headers["X-Aftercare-Signature"], body)
+    assert not verify(b"wrong" * 8, headers["X-Aftercare-Timestamp"], headers["X-Aftercare-Signature"], body)
 
 
 def test_redirect_is_a_failure_and_is_not_followed(server):
@@ -152,7 +152,7 @@ def test_logs_have_no_bodies_or_signatures(server, capsys):
     assert out.count("[PLUGINS] delivery plugin=example-plugin event=user.registered delivery=delivery-1") == 3
     assert BODY_MARKER not in out
     for _, headers, _ in _Handler.received:
-        assert headers["X-Locol-Signature"] not in out
+        assert headers["X-Aftercare-Signature"] not in out
 
 
 def test_environment_proxies_are_ignored(server, monkeypatch):

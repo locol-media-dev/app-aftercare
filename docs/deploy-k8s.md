@@ -1,6 +1,6 @@
-# Deploying Locol Content AI to Kubernetes
+# Deploying App Aftercare to Kubernetes
 
-This guide walks through deploying Locol Content AI to any Kubernetes cluster, with
+This guide walks through deploying App Aftercare to any Kubernetes cluster, with
 specific notes for **Amazon EKS** and **DigitalOcean Kubernetes (DOKS)**. The
 parameterized manifests in [`../k8s/`](../k8s/) are the starting point; you fill
 in a few placeholders and apply them.
@@ -19,8 +19,8 @@ The whole app ships as **one container image** (built from the repo-root
 | Web (Streamlit) | 8501 | Main user-facing app (login, surveys, brainstorming). |
 | sqlite-web | 8080 | DB admin UI — **internal only, never exposed publicly**. |
 
-Each port comes from an env var (`LOCOL_BACKEND_PORT`, `LOCOL_WEB_PORT`,
-`LOCOL_SQLITE_WEB_PORT`) whose default is baked into the image, so the table above
+Each port comes from an env var (`AFTERCARE_BACKEND_PORT`, `AFTERCARE_WEB_PORT`,
+`AFTERCARE_SQLITE_WEB_PORT`) whose default is baked into the image, so the table above
 holds unless you set the matching key in `01-configmap.yaml`. If you do, change the
 matching `containerPort` in `03-deployment.yaml` to the same number — the Service and
 Ingress address those ports **by name**, so neither needs editing. Don't delete the
@@ -41,11 +41,11 @@ The manifests in `k8s/` are numbered for apply order:
 
 | File | Object |
 |---|---|
-| `00-namespace.yaml` | `locol-ai` namespace |
-| `01-configmap.yaml` | `locol-ai-config` (env vars) |
-| `02-storage.yaml` | `locol-ai-storage` PVC (per-user DBs) |
+| `00-namespace.yaml` | `aftercare` namespace |
+| `01-configmap.yaml` | `aftercare-config` (env vars) |
+| `02-storage.yaml` | `aftercare-storage` PVC (per-user DBs) |
 | `03-deployment.yaml` | the Deployment |
-| `04-service.yaml` | `locol-ai-service` (ClusterIP, ports 8000/8501 → the named container ports) |
+| `04-service.yaml` | `aftercare-service` (ClusterIP, ports 8000/8501 → the named container ports) |
 | `05-ingress.yaml` | Ingress (TLS via cert-manager) |
 
 Four objects the Deployment depends on are **not** in `k8s/` — the three secrets and
@@ -71,9 +71,9 @@ Every GitHub Release publishes a prebuilt image to GitHub Container Registry, so
 there is nothing to build:
 
 ```
-ghcr.io/locol-media/locol-content-ai:0.2.0   # immutable - use this in production
-ghcr.io/locol-media/locol-content-ai:latest  # newest release; moves
-ghcr.io/locol-media/locol-content-ai:edge    # newest commit on main; moves
+ghcr.io/locol-media/app-aftercare:0.2.0   # immutable - use this in production
+ghcr.io/locol-media/app-aftercare:latest  # newest release; moves
+ghcr.io/locol-media/app-aftercare:edge    # newest commit on main; moves
 ```
 
 `k8s/03-deployment.yaml` already points at `:latest`. Change it to a version tag for
@@ -92,7 +92,7 @@ Needed if you've made local changes, or if your cluster must pull from a registr
 inside your own account. From the repo root:
 
 ```bash
-docker build -t locol-ai:latest .
+docker build -t aftercare:latest .
 ```
 
 Then tag and push to your registry.
@@ -100,19 +100,19 @@ Then tag and push to your registry.
 **Amazon ECR:**
 
 ```bash
-aws ecr create-repository --repository-name locol-ai   # once
+aws ecr create-repository --repository-name aftercare   # once
 aws ecr get-login-password --region <region> \
   | docker login --username AWS --password-stdin <acct>.dkr.ecr.<region>.amazonaws.com
-docker tag locol-ai:latest <acct>.dkr.ecr.<region>.amazonaws.com/locol-ai:latest
-docker push <acct>.dkr.ecr.<region>.amazonaws.com/locol-ai:latest
+docker tag aftercare:latest <acct>.dkr.ecr.<region>.amazonaws.com/aftercare:latest
+docker push <acct>.dkr.ecr.<region>.amazonaws.com/aftercare:latest
 ```
 
 **DigitalOcean Container Registry:**
 
 ```bash
 doctl registry login
-docker tag locol-ai:latest registry.digitalocean.com/<your-registry>/locol-ai:latest
-docker push registry.digitalocean.com/<your-registry>/locol-ai:latest
+docker tag aftercare:latest registry.digitalocean.com/<your-registry>/aftercare:latest
+docker push registry.digitalocean.com/<your-registry>/aftercare:latest
 ```
 
 Set the pushed image reference in `k8s/03-deployment.yaml` (`image:`).
@@ -124,7 +124,7 @@ Set the pushed image reference in `k8s/03-deployment.yaml` (`image:`).
 
   ```bash
   kubectl create secret docker-registry registry-credentials \
-    --namespace locol-ai \
+    --namespace aftercare \
     --docker-server=ghcr.io \
     --docker-username=<github-username> \
     --docker-password=<PAT with read:packages>
@@ -168,7 +168,7 @@ This writes `keys/private_key.pem`, `keys/public_key.pem`,
 > ([`scripts/docker-entrypoint.sh`](../scripts/docker-entrypoint.sh)) *can* create these
 > five files and the accounts database, which is how the single-host compose deployment
 > works ([deploy-compose.md §4](deploy-compose.md#4-what-the-first-start-creates)) — but
-> only when `LOCOL_BOOTSTRAP` is set, and this deployment deliberately never sets it.
+> only when `AFTERCARE_BOOTSTRAP` is set, and this deployment deliberately never sets it.
 >
 > That is not a limitation to work around. A key generated inside a pod lives on the
 > container filesystem: it disappears on the next restart, logging every user out, and
@@ -189,20 +189,20 @@ kubectl apply -f k8s/00-namespace.yaml
 # `kubectl create secret` fails with AlreadyExists on a cluster that already has it,
 # which is exactly the case when you are adding the two enc_* keys to an existing
 # deployment. Same pattern as the question-sets ConfigMap below.
-kubectl create secret generic locol-ai-jwt-keys --namespace locol-ai \
+kubectl create secret generic aftercare-jwt-keys --namespace aftercare \
   --from-file=private_key.pem=./keys/private_key.pem \
   --from-file=public_key.pem=./keys/public_key.pem \
   --from-file=enc_private_key.pem=./keys/enc_private_key.pem \
   --from-file=enc_public_key.pem=./keys/enc_public_key.pem \
   --dry-run=client -o yaml | kubectl apply -f -
 
-kubectl create secret generic locol-ai-db-key --namespace locol-ai \
+kubectl create secret generic aftercare-db-key --namespace aftercare \
   --from-file=db_encryption.key=./keys/db_encryption.key \
   --dry-run=client -o yaml | kubectl apply -f -
 
 # Only if you put Bifrost's governance API behind auth (see the Bifrost section):
-kubectl create secret generic locol-ai-secrets --namespace locol-ai \
-  --from-literal=LOCOL_BIFROST_ADMIN_TOKEN=<your-bifrost-admin-token> \
+kubectl create secret generic aftercare-secrets --namespace aftercare \
+  --from-literal=AFTERCARE_BIFROST_ADMIN_TOKEN=<your-bifrost-admin-token> \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
@@ -217,15 +217,15 @@ kubectl create secret generic locol-ai-secrets --namespace locol-ai \
 > `Server authentication key is not configured`, with `[ERROR] JWT key configuration`
 > in the pod log naming the missing path. The app will not limp along; it stops
 > serving authenticated traffic entirely. Run the secret command above, confirm all
-> four files are present (section 9), then `kubectl -n locol-ai rollout restart
-> deploy/locol-ai`.
+> four files are present (section 9), then `kubectl -n aftercare rollout restart
+> deploy/aftercare`.
 >
 > Note that adding the EC pair invalidates nothing on its own, but generating a
 > *fresh* RSA pair at the same time logs every user out. Reuse the existing
 > `private_key.pem` / `public_key.pem` if you want the upgrade to be seamless —
 > `generate-jwt-keys.sh` refuses to overwrite them without `--force`.
 
-`locol-ai-secrets` is **optional**. Its only entry is `LOCOL_BIFROST_ADMIN_TOKEN`,
+`aftercare-secrets` is **optional**. Its only entry is `AFTERCARE_BIFROST_ADMIN_TOKEN`,
 which the BackEnd deployment reads as an optional secret entry, so omit the secret
 entirely if you aren't setting it. An older secret that still holds `SERPER_API_KEY`
 is harmless: nothing reads that key any more, because Find Your Voice now works from
@@ -238,7 +238,7 @@ pasted writing samples.
 > [encryption at rest](https://kubernetes.io/docs/tasks/administer-cluster/encrypt-data/)
 > (e.g. a KMS provider), lock down RBAC access to Secrets, and/or use an external
 > secrets manager (AWS Secrets Manager, DigitalOcean, HashiCorp Vault, External
-> Secrets Operator). This is especially important for `locol-ai-db-key`, which
+> Secrets Operator). This is especially important for `aftercare-db-key`, which
 > can decrypt every stored LLM API key.
 
 ### The question-sets ConfigMap
@@ -250,7 +250,7 @@ layout named by its `page_configs_file` key. That is comfortably inside the 1MB
 ConfigMap limit, so the whole directory goes in one ConfigMap:
 
 ```bash
-kubectl create configmap question-sets-config --namespace locol-ai \
+kubectl create configmap question-sets-config --namespace aftercare \
   --from-file=Web/question-sets/ --dry-run=client -o yaml | kubectl apply -f -
 ```
 
@@ -276,11 +276,11 @@ command above (it is idempotent — the `--dry-run | apply` pipe updates an exis
 ConfigMap in place), then restart the pod:
 
 ```bash
-kubectl -n locol-ai rollout restart deploy/locol-ai
+kubectl -n aftercare rollout restart deploy/aftercare
 ```
 
 The restart is not optional either. The loaders in
-[`projectState.py`](../Web/src/locol-lib/projectState.py#L32-L36) are `@st.cache_data`-cached
+[`projectState.py`](../Web/src/aftercare-lib/projectState.py#L32-L36) are `@st.cache_data`-cached
 for the life of the process, so an updated ConfigMap on its own changes nothing a user
 sees. (The kubelet also takes up to a minute to propagate the new contents into the
 mounted volume.)
@@ -289,16 +289,16 @@ mounted volume.)
 
 Edit the placeholders:
 
-- `k8s/01-configmap.yaml` — set `LOCOL_API_URL` / `LOCOL_WWW_URL` to
-  `https://<your-host>`. `LOCOL_LLM_REQUEST_TIMEOUT` (seconds the Web app waits
+- `k8s/01-configmap.yaml` — set `AFTERCARE_API_URL` / `AFTERCARE_WWW_URL` to
+  `https://<your-host>`. `AFTERCARE_LLM_REQUEST_TIMEOUT` (seconds the Web app waits
   on an LLM-backed request) defaults to `180`; if you raise it, raise the
   `proxy-read-timeout` / `proxy-send-timeout` annotations in `05-ingress.yaml`
   above it too, or nginx returns a 504 before the app can report the timeout.
-  `LOCOL_BIFROST_ENABLED` ships as `"true"` and `LOCOL_BIFROST_URL` points at the
-  Bifrost gateway (see below) — **set `LOCOL_BIFROST_ENABLED: "false"` if you
+  `AFTERCARE_BIFROST_ENABLED` ships as `"true"` and `AFTERCARE_BIFROST_URL` points at the
+  Bifrost gateway (see below) — **set `AFTERCARE_BIFROST_ENABLED: "false"` if you
   aren't deploying Bifrost**; every user then keeps the provider key seeded from
   `llm.yaml`, and no other key needs changing.
-  `LOCOL_CORS_ALLOW_ORIGINS` ships commented out, which leaves browser cross-origin
+  `AFTERCARE_CORS_ALLOW_ORIGINS` ships commented out, which leaves browser cross-origin
   access switched off — correct here, because the ingress puts the Content Editor at
   `/www` on the same host as `/api` and the Web app calls the API server-side, where
   CORS never applies. Only uncomment it (comma-separated origins) if you serve the
@@ -351,10 +351,10 @@ The numbered filenames apply in the right order. Re-running is safe (idempotent)
 By default the channel/LLM/prompt-template seed data baked into the image
 (`/app/BackEnd/config`) is used, so no extra volume is required. To customize it
 without rebuilding, create a ConfigMap from your `config/` directory and mount it,
-then point `LOCOL_CONFIG_LOCATION` at the mount path:
+then point `AFTERCARE_CONFIG_LOCATION` at the mount path:
 
 ```bash
-kubectl create configmap yaml-config --namespace locol-ai \
+kubectl create configmap yaml-config --namespace aftercare \
   --from-file=config/ --dry-run=client -o yaml | kubectl apply -f -
 ```
 
@@ -366,28 +366,28 @@ which also covers editing a question set and rolling the change out.
 ### Optional: the Bifrost LLM gateway
 
 `bifrost/k8s/` deploys [Bifrost](https://docs.getbifrost.ai/), an LLM gateway. With
-it in place and `LOCOL_BIFROST_ENABLED: "true"` plus `LOCOL_BIFROST_URL` set in
+it in place and `AFTERCARE_BIFROST_ENABLED: "true"` plus `AFTERCARE_BIFROST_URL` set in
 `01-configmap.yaml`, registering a user also creates a Bifrost customer named after
 them and a `<username>-key` virtual key hanging directly off it — and points their
 default LLM at the gateway instead of straight at the provider. That gives per-user
 attribution, budgets and rate limits at the gateway rather than a shared provider key
 in `llm.yaml`.
 
-Setting `LOCOL_BIFROST_ENABLED` to `"false"` (and restarting the pod, since env is
+Setting `AFTERCARE_BIFROST_ENABLED` to `"false"` (and restarting the pod, since env is
 read at startup) stops *new* provisioning, but does **not** move anyone back: users
 already holding a virtual key keep routing through the gateway, so don't tear Bifrost
 down without first repointing those rows. If the key is missing from the ConfigMap
 entirely, the BackEnd falls back to the old behaviour of treating a non-empty
-`LOCOL_BIFROST_URL` as "on".
+`AFTERCARE_BIFROST_URL` as "on".
 
-The row it fills in is the one named **`Locol AI Default`** in
+The row it fills in is the one named **`App Aftercare Default`** in
 `BackEnd/config/default/llms/llm.yaml`; that name is the marker the code looks for, so
 if you override the seed config keep the name. Provisioning also runs on every
 authenticated request, so users who registered before Bifrost was configured are picked
 up automatically, and both the customer and the key are get-or-create — a row that lost
 its key is repaired with the key the user already has rather than accumulating a new one.
 
-`LOCOL_BIFROST_DEFAULT_MODEL` decides what the provisioned row points at, in Bifrost's
+`AFTERCARE_BIFROST_DEFAULT_MODEL` decides what the provisioned row points at, in Bifrost's
 `provider/model` form. Each user's virtual key is **scoped to exactly that provider and
 model** — Bifrost denies by default, so an unscoped key serves nothing — and Bifrost must
 also have a provider entry for the provider it names, holding a working upstream key and
@@ -400,8 +400,8 @@ model on their row, and their key stays scoped to it; the provisioning pass wide
 that doesn't cover its own row's model (which repairs keys issued before scoping existed)
 but never re-points a working user at a different model.
 
-Each key is created with the spend cap in `LOCOL_BIFROST_BUDGET_MAX_LIMIT` (dollars)
-and `LOCOL_BIFROST_BUDGET_RESET_DURATION`, defaulting to **$5/month**. Clearing the
+Each key is created with the spend cap in `AFTERCARE_BIFROST_BUDGET_MAX_LIMIT` (dollars)
+and `AFTERCARE_BIFROST_BUDGET_RESET_DURATION`, defaulting to **$5/month**. Clearing the
 limit creates uncapped keys. Changing either value only affects users who register
 afterwards — existing keys keep the budget they were created with, and have to be
 changed in Bifrost itself.
@@ -416,7 +416,7 @@ you reference in step 3; `DEEPSEEK_API_KEY` matches the `deepseek` default in
 
 ```bash
 kubectl apply -f bifrost/k8s/     # fill in the <RWO_STORAGE_CLASS>/<BIFROST_VERSION> placeholders first
-kubectl -n locol-ai create secret generic bifrost-secrets \
+kubectl -n aftercare create secret generic bifrost-secrets \
   --from-literal=DEEPSEEK_API_KEY=<your-key>
 ```
 
@@ -424,7 +424,7 @@ If `bifrost-secrets` already exists, patch it instead of recreating it, so you k
 other provider keys it holds:
 
 ```bash
-kubectl -n locol-ai patch secret bifrost-secrets \
+kubectl -n aftercare patch secret bifrost-secrets \
   --type merge -p "{\"stringData\":{\"DEEPSEEK_API_KEY\":\"<your-key>\"}}"
 ```
 
@@ -434,19 +434,19 @@ Deployment uses `strategy: Recreate` (the RWO volume forbids two pods), so model
 fail for a few seconds during the swap.
 
 ```bash
-kubectl -n locol-ai rollout restart deploy/bifrost
-kubectl -n locol-ai rollout status  deploy/bifrost
+kubectl -n aftercare rollout restart deploy/bifrost
+kubectl -n aftercare rollout status  deploy/bifrost
 ```
 
 **3. Register the provider in the Bifrost admin UI.** The Service is ClusterIP-only, so
 port-forward to reach it:
 
 ```bash
-kubectl -n locol-ai port-forward svc/bifrost 8080:8080
+kubectl -n aftercare port-forward svc/bifrost 8080:8080
 ```
 
 At `http://localhost:8080`, go to **Model Providers → Configurations**, select the
-provider named in the prefix of `LOCOL_BIFROST_DEFAULT_MODEL` (DeepSeek, for the
+provider named in the prefix of `AFTERCARE_BIFROST_DEFAULT_MODEL` (DeepSeek, for the
 `deepseek/deepseek-v4-flash` in `01-configmap.yaml`), and add a key:
 
 | Field | Value |
@@ -460,7 +460,7 @@ The `env.` prefix is what dereferences the Secret from step 1, and it keeps the
 credential out of `config.db` on the PVC. Use the `*` wildcard for **Models** unless you
 specifically want to restrict it: this list and the user's virtual key are two separate
 allowlists and a call has to satisfy both, so a **Models** list narrower than
-`LOCOL_BIFROST_DEFAULT_MODEL` is the commonest way to produce the "no keys found" error
+`AFTERCARE_BIFROST_DEFAULT_MODEL` is the commonest way to produce the "no keys found" error
 below. This configuration lives in `config.db` on the
 `bifrost-storage` PVC: it survives pod restarts, but not deleting the PVC.
 
@@ -504,7 +504,7 @@ UI table above. The field is formally an object (`{value, ref, type}` with `type
 Call 2 returns **404 provider not found** if you skip call 1. If the provider already
 exists, call 1 returns a conflict — harmless, just go straight to call 2. No
 `Authorization` header is needed unless you have put Bifrost behind a token (see
-`LOCOL_BIFROST_ADMIN_TOKEN` at the end of this section), in which case add
+`AFTERCARE_BIFROST_ADMIN_TOKEN` at the end of this section), in which case add
 `-H "Authorization: Bearer <token>"` to every call.
 
 On Windows, run these from Git Bash, or use `curl.exe` explicitly — in PowerShell `curl`
@@ -529,10 +529,10 @@ user and see nothing, the new code isn't running (stale image) rather than faili
 silently:
 
 ```bash
-kubectl -n locol-ai logs deploy/locol-ai | Select-String "\[Bifrost\]"
+kubectl -n aftercare logs deploy/aftercare | Select-String "\[Bifrost\]"
 ```
 
-`LOCOL_BIFROST_URL is not set` means the env var didn't reach the container — check the
+`AFTERCARE_BIFROST_URL is not set` means the env var didn't reach the container — check the
 ConfigMap was applied before the pod started, and that the `env:` block is present in
 the Deployment.
 
@@ -542,7 +542,7 @@ provisioned perfectly still gets `no keys found for provider` if step 3 was skip
 a model call fails, check the gateway's own log rather than the app's:
 
 ```bash
-kubectl -n locol-ai logs deploy/bifrost --tail=100
+kubectl -n aftercare logs deploy/bifrost --tail=100
 ```
 
 `no keys found for provider` means no key was selectable for the call. Either the provider
@@ -557,16 +557,16 @@ is the other allowlist: the *key* doesn't permit the provider, which is unrelate
 whether the provider entry exists. Keys issued before the BackEnd scoped them carry no
 provider at all, and Bifrost denies by default. Signing in repairs a key in that state, so
 this should only ever be seen once per user; if it persists, read the key back and check
-its `provider_configs` against `LOCOL_BIFROST_DEFAULT_MODEL`:
+its `provider_configs` against `AFTERCARE_BIFROST_DEFAULT_MODEL`:
 
 ```bash
-kubectl -n locol-ai port-forward svc/bifrost 8080:8080
+kubectl -n aftercare port-forward svc/bifrost 8080:8080
 curl -sS http://localhost:8080/api/governance/virtual-keys
 ```
 
 Bifrost's governance API is unauthenticated by default and its Service is
 deliberately ClusterIP-only. If you put it behind a token, add it to
-`locol-ai-secrets` as `LOCOL_BIFROST_ADMIN_TOKEN`; the deployment already references
+`aftercare-secrets` as `AFTERCARE_BIFROST_ADMIN_TOKEN`; the deployment already references
 that key as `optional: true`.
 
 ### Optional: enabling plugins
@@ -577,33 +577,33 @@ Read [plugins.md](./plugins.md) first. Real plugins live in their own repositori
 with their own images and manifests; this repo ships only the generic mounts. To try
 the mechanism, the [echo plugin](../examples/plugins/echo/) works.
 
-1. **Deploy each plugin** as a Service in the `locol-ai` namespace, following its own
+1. **Deploy each plugin** as a Service in the `aftercare` namespace, following its own
    repo. Plain `http` is fine in-namespace (`http://<service>:<port>/hook`). Don't
-   name a plugin Service `bifrost` or `locol-ai-service`: core refuses those.
+   name a plugin Service `bifrost` or `aftercare-service`: core refuses those.
 2. **Create the secrets.** Each plugin needs a signing secret, plus an API token if it
    calls core back. Each must be 32+ characters, and generated, never committed:
    ```bash
    mkdir -p plugin-secrets
    openssl rand -hex 32 > plugin-secrets/example-plugin.signing
    openssl rand -hex 32 > plugin-secrets/example-plugin.token
-   kubectl -n locol-ai create secret generic locol-ai-plugin-secrets      --from-file=plugin-secrets/
+   kubectl -n aftercare create secret generic aftercare-plugin-secrets      --from-file=plugin-secrets/
    ```
    Give the plugin the same files, through its own Secret.
 3. **Create `plugins.yaml`** ([plugins.md §3](./plugins.md#3-configuring-plugins)) and
    load it as a ConfigMap. It's operator-private, so keep it with your other private
    config (`local/`), not in this repo:
    ```bash
-   kubectl -n locol-ai create configmap locol-ai-plugins-config --from-file=plugins.yaml
+   kubectl -n aftercare create configmap aftercare-plugins-config --from-file=plugins.yaml
    ```
-4. **Turn it on.** In `01-configmap.yaml`, uncomment `LOCOL_PLUGINS_ENABLED`,
-   `LOCOL_PLUGINS_CONFIG_LOCATION`, `LOCOL_PLUGINS_SECRETS_LOCATION` and
-   `LOCOL_WEB_URL` (your ingress host). In `03-deployment.yaml`, uncomment the plugin
+4. **Turn it on.** In `01-configmap.yaml`, uncomment `AFTERCARE_PLUGINS_ENABLED`,
+   `AFTERCARE_PLUGINS_CONFIG_LOCATION`, `AFTERCARE_PLUGINS_SECRETS_LOCATION` and
+   `AFTERCARE_WEB_URL` (your ingress host). In `03-deployment.yaml`, uncomment the plugin
    env entries and the `plugins-config` / `plugins-secrets` volumes and mounts.
-   `LOCOL_POD_NAMESPACE` is already set from the downward API.
+   `AFTERCARE_POD_NAMESPACE` is already set from the downward API.
 5. **Apply and check the log:**
    ```bash
    kubectl apply -f k8s/
-   kubectl -n locol-ai logs deploy/locol-ai | grep PLUGINS
+   kubectl -n aftercare logs deploy/aftercare | grep PLUGINS
    ```
    You want one `[PLUGINS] <name>: …` line per plugin. Any `[ERROR] [PLUGINS]` line
    means **registration is refused** until it's fixed; login and everything else keep
@@ -611,48 +611,48 @@ the mechanism, the [echo plugin](../examples/plugins/echo/) works.
 
 The ingress already routes `/api/plugin/*` to a Service with no endpoints
 (`04-service.yaml`, `05-ingress.yaml`). Plugins reach the service API in-cluster at
-`http://locol-ai-service:8000/api/plugin/v1/…`, never through the public host.
+`http://aftercare-service:8000/api/plugin/v1/…`, never through the public host.
 
 Stuck or failed deliveries:
-`kubectl -n locol-ai exec deploy/locol-ai -- python3 /app/scripts/plugin_outbox.py list`
+`kubectl -n aftercare exec deploy/aftercare -- python3 /app/scripts/plugin_outbox.py list`
 ([plugins.md §12](./plugins.md#12-operating-plugins)).
 
 To update `plugins.yaml` or a secret, recreate the ConfigMap or Secret
 (`--dry-run=client -o yaml | kubectl apply -f -`) and
-`kubectl -n locol-ai rollout restart deploy/locol-ai`. Config is read only at startup.
+`kubectl -n aftercare rollout restart deploy/aftercare`. Config is read only at startup.
 
 ## 8. DNS and TLS
 
 1. Get the ingress load balancer address:
    ```bash
-   kubectl get ingress -n locol-ai
+   kubectl get ingress -n aftercare
    kubectl get svc -n ingress-nginx    # external IP/hostname of the LB
    ```
 2. Create a DNS record for `<your-host>` pointing at that LB (an `A` record for an
    IP, or a `CNAME` for an AWS ELB hostname).
-3. cert-manager sees the Ingress and issues the `locol-ai-tls` certificate
+3. cert-manager sees the Ingress and issues the `aftercare-tls` certificate
    automatically. Watch it with:
    ```bash
-   kubectl describe certificate locol-ai-tls -n locol-ai
+   kubectl describe certificate aftercare-tls -n aftercare
    ```
 
 ## 9. Verify
 
 ```bash
-kubectl get pods -n locol-ai
-kubectl logs -n locol-ai deploy/locol-ai -c locol-ai   # supervisord + all 3 procs
+kubectl get pods -n aftercare
+kubectl logs -n aftercare deploy/aftercare -c aftercare   # supervisord + all 3 procs
 curl -I https://<your-host>/docs                        # BackEnd OpenAPI docs
 
 # survey content mounted from the ConfigMap - expect all 8 files
-kubectl -n locol-ai exec deploy/locol-ai -- ls /app/Web/question-sets
+kubectl -n aftercare exec deploy/aftercare -- ls /app/Web/question-sets
 
 # JWT keys mounted from the secret - expect all FOUR, including both enc_* files.
 # Only two means the secret predates the encrypted-token change: see section 4.
-kubectl -n locol-ai exec deploy/locol-ai -- ls /keys
+kubectl -n aftercare exec deploy/aftercare -- ls /keys
 ```
 
 A pod stuck in `ContainerCreating` is almost always the missing `question-sets-config`
-ConfigMap; `kubectl describe pod -n locol-ai` names it in the events.
+ConfigMap; `kubectl describe pod -n aftercare` names it in the events.
 
 A pod that starts cleanly but 500s on every authenticated request, with
 `[ERROR] JWT key configuration` in the log, is the `/keys` check above coming back
@@ -664,7 +664,7 @@ Open `https://<your-host>/` for the Web app and
 To reach the sqlite-web admin UI safely (never expose it publicly):
 
 ```bash
-kubectl port-forward -n locol-ai deploy/locol-ai 8080:8080
+kubectl port-forward -n aftercare deploy/aftercare 8080:8080
 # then browse http://localhost:8080
 ```
 
@@ -713,10 +713,10 @@ kubectl port-forward -n locol-ai deploy/locol-ai 8080:8080
 - **Single replica + ReadWriteOnce:** the app is not currently horizontally
   scalable (each replica would need its own copy of the SQLite volume). The
   Deployment uses `strategy: Recreate` so upgrades don't deadlock on the volume.
-- **Back up the `locol-ai-storage` PVC** — it holds all user data. Snapshot it
+- **Back up the `aftercare-storage` PVC** — it holds all user data. Snapshot it
   via your cloud provider (EBS snapshots / DO volume snapshots).
-- **Rotate keys** (`locol-ai-jwt-keys`, `locol-ai-db-key`) if they may have been
-  exposed. Note the db-key caveat in section 4 before rotating it. `locol-ai-jwt-keys`
+- **Rotate keys** (`aftercare-jwt-keys`, `aftercare-db-key`) if they may have been
+  exposed. Note the db-key caveat in section 4 before rotating it. `aftercare-jwt-keys`
   holds four files and rotating it logs every user out, which is also the only way to
   revoke an issued token — there is no revocation list ([jwt.md](jwt.md) section 11).
 - **All four JWT key halves sit in one secret mounted into one pod**, so the
@@ -724,13 +724,13 @@ kubectl port-forward -n locol-ai deploy/locol-ai 8080:8080
   boundary this deployment enforces: anything with shell access in the pod can both
   mint a token and decrypt one. Splitting the two services into separate Deployments
   with a secret each is what would make it real.
-- **The MCP interface for AI assistants is off** until you set `LOCOL_MCP_ENABLED:
+- **The MCP interface for AI assistants is off** until you set `AFTERCARE_MCP_ENABLED:
   "true"` in `01-configmap.yaml` ([mcp.md](./mcp.md)). It needs no ingress change:
   `/api/mcp` falls under the existing `/api` rule, with the same 240s read timeout. It
   answers JSON by default. If a client that asks for streamed progress sees it arrive
   all at once, add `nginx.ingress.kubernetes.io/proxy-buffering: "off"` to the ingress.
   For assistants that sign in with OAuth (claude.ai connectors), also set
-  `LOCOL_MCP_OAUTH_ENABLED: "true"` and `LOCOL_WEB_URL` (your host). The ingress already
+  `AFTERCARE_MCP_OAUTH_ENABLED: "true"` and `AFTERCARE_WEB_URL` (your host). The ingress already
   routes `/oauth` and `/.well-known/oauth-*` to BackEnd, and they answer 404 while
   OAuth is off.
 - Set **resource requests/limits** appropriate to your load (the defaults in

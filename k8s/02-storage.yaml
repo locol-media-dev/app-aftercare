@@ -10,8 +10,8 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: locol-ai-storage
-  namespace: locol-ai
+  name: aftercare-storage
+  namespace: aftercare
 spec:
   storageClassName: <RWO_STORAGE_CLASS>
   accessModes:

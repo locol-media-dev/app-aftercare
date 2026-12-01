@@ -13,7 +13,7 @@ from user_models import RegisterUserRequest
 
 
 def configure(monkeypatch, min_length=None, max_length=None):
-    for name, value in (("LOCOL_PASSWORD_MIN_LENGTH", min_length), ("LOCOL_PASSWORD_MAX_LENGTH", max_length)):
+    for name, value in (("AFTERCARE_PASSWORD_MIN_LENGTH", min_length), ("AFTERCARE_PASSWORD_MAX_LENGTH", max_length)):
         if value is None:
             monkeypatch.delenv(name, raising=False)
         else:

@@ -47,11 +47,11 @@ address instead and allow plain http to it:
 
 ```bash
 # BackEnd environment
-LOCOL_PLUGINS_ENABLED=true
-LOCOL_PLUGINS_CONFIG_LOCATION=./config/plugins     # holds plugins.yaml
-LOCOL_PLUGINS_SECRETS_LOCATION=../keys/plugins     # holds echo.signing
-LOCOL_PLUGINS_ALLOW_HTTP_HOSTS=192.168.1.20        # your LAN IP
-LOCOL_WEB_URL=http://localhost:8501
+AFTERCARE_PLUGINS_ENABLED=true
+AFTERCARE_PLUGINS_CONFIG_LOCATION=./config/plugins     # holds plugins.yaml
+AFTERCARE_PLUGINS_SECRETS_LOCATION=../keys/plugins     # holds echo.signing
+AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS=192.168.1.20        # your LAN IP
+AFTERCARE_WEB_URL=http://localhost:8501
 ```
 
 ```yaml
@@ -59,7 +59,7 @@ LOCOL_WEB_URL=http://localhost:8501
 plugins:
   - name: echo
     url: http://192.168.1.20:8090/hook
-    contract: "^1.0"
+    contract: "^2.0"
     signing_secret_file: echo.signing
     owns_holds: [example_hold]
     subscriptions:
@@ -80,7 +80,7 @@ plugins:
       default_when_ready: true
 ```
 
-Set `contract: "^1.3"` when you declare `llm_provider`.
+Set `contract: "^2.0"` when you declare `llm_provider`.
 
 Then register in the Web app:
 
@@ -92,7 +92,7 @@ Then register in the Web app:
 - With `llm_provider` declared, **Config Manager → 🤖 LLMs** shows *Echo (reverses your
   prompt) (in use, provided automatically)* under **Provided by plugins**. Generated
   drafts are the end of the prompt, reversed. `ECHO_LLM_READY=false` shows the fallback
-  to Locol AI Default and the provider's message.
+  to App Aftercare Default and the provider's message.
 
 ## Test it
 

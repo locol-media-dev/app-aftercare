@@ -12,8 +12,8 @@ import pandas as pd
 from uuid_utils import uuid7
 from apiClient import api_get, api_post, api_put
 from apiClient import (
-    LOCOL_API_URL,
-    LOCOL_WWW_URL,
+    AFTERCARE_API_URL,
+    AFTERCARE_WWW_URL,
     LLM_REQUEST_TIMEOUT,
     LLM_TIMEOUT_DESCRIPTION,
     get_api_headers,
@@ -168,7 +168,7 @@ def get_projects():
     global global_dropdown_list
     
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/get-projects", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/get-projects", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             data = response.json()
             global_dropdown_list = DropDowndropdownList.from_dict(data)
@@ -180,7 +180,7 @@ def get_projects():
                 global_dropdown_list = DropDowndropdownList()
             return global_dropdown_list
     except requests.exceptions.ConnectionError:
-        st.error(f"Could not connect to project server at {LOCOL_API_URL}")
+        st.error(f"Could not connect to project server at {AFTERCARE_API_URL}")
         # Initialize empty list if connection fails
         if global_dropdown_list is None:
             global_dropdown_list = DropDowndropdownList()
@@ -217,13 +217,13 @@ def save_project_data(project_id, survey_type, survey_data, question_set=None):
             "question_set": question_set,
             "timestamp": datetime.now().isoformat()
         }
-        response = api_post(f"{LOCOL_API_URL}/api/save-project", json=payload, headers=get_api_headers(), timeout=10)
+        response = api_post(f"{AFTERCARE_API_URL}/api/save-project", json=payload, headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             return {"success": True, "message": "Project saved successfully!"}
         else:
             return {"success": False, "message": f"Save failed: HTTP {response.status_code}"}
     except requests.exceptions.ConnectionError:
-        return {"success": False, "message": f"Could not connect to project server at {LOCOL_API_URL}"}
+        return {"success": False, "message": f"Could not connect to project server at {AFTERCARE_API_URL}"}
     except Exception as e:
         return {"success": False, "message": f"Error saving project: {str(e)}"}
 
@@ -240,7 +240,7 @@ def create_new_project(project_name, question_set_name):
             st.session_state.dropdown_list = DropDowndropdownList()
 
         response = api_post(
-            f"{LOCOL_API_URL}/api/projects",
+            f"{AFTERCARE_API_URL}/api/projects",
             json={"name": project_name, "question_set": question_set_name},
             headers=get_api_headers(),
             timeout=10,
@@ -267,7 +267,7 @@ def create_new_project(project_name, question_set_name):
         }
 
     except requests.exceptions.ConnectionError:
-        st.error(f"Could not connect to project server at {LOCOL_API_URL}")
+        st.error(f"Could not connect to project server at {AFTERCARE_API_URL}")
         return None
     except Exception as e:
         st.error(f"Error creating project: {str(e)}")
@@ -524,7 +524,7 @@ def send_to_brainstorm_llm(strategic_data, business_survey_data=None):
         
         # Send POST request to LLM endpoint
         response = api_post(
-            f"{LOCOL_API_URL}/api/invoke-brainstorm-llm",
+            f"{AFTERCARE_API_URL}/api/invoke-brainstorm-llm",
             json=combined_data,
             headers=get_api_headers(),
             timeout=LLM_REQUEST_TIMEOUT
@@ -547,7 +547,7 @@ def send_to_brainstorm_llm(strategic_data, business_survey_data=None):
         return {
             "success": False,
             "error": "Connection refused",
-            "message": f"Could not connect to LLM server at {LOCOL_API_URL}. Please ensure the server is running."
+            "message": f"Could not connect to LLM server at {AFTERCARE_API_URL}. Please ensure the server is running."
         }
     except requests.exceptions.Timeout:
         return {
@@ -568,7 +568,7 @@ def get_business_survey_data():
     
     if not survey_data:
         try:
-            response = api_get(f"{LOCOL_API_URL}/api/get-business-survey", headers=get_api_headers(), timeout=10)
+            response = api_get(f"{AFTERCARE_API_URL}/api/get-business-survey", headers=get_api_headers(), timeout=10)
             if response.status_code == 200:
                 survey_data = response.json()
                 st.session_state.survey_data = survey_data
@@ -576,7 +576,7 @@ def get_business_survey_data():
                 st.error(f"Failed to fetch business survey data: HTTP {response.status_code}")
                 survey_data = {}
         except requests.exceptions.ConnectionError:
-            st.error(f"Could not connect to server at {LOCOL_API_URL}")
+            st.error(f"Could not connect to server at {AFTERCARE_API_URL}")
             survey_data = {}
         except Exception as e:
             st.error(f"Error fetching business survey data: {str(e)}")
@@ -627,7 +627,7 @@ def save_brainstorming_ideas_to_db(project_id, brainstorm_data):
             "timestamp": datetime.now().isoformat()
         }
         
-        response = api_post(f"{LOCOL_API_URL}/api/save-project-brainstorming-ideas", 
+        response = api_post(f"{AFTERCARE_API_URL}/api/save-project-brainstorming-ideas", 
                                 json=payload, 
                                 headers=get_api_headers(),
                                 timeout=10)
@@ -636,7 +636,7 @@ def save_brainstorming_ideas_to_db(project_id, brainstorm_data):
         else:
             return {"success": False, "message": f"Save failed: HTTP {response.status_code}"}
     except requests.exceptions.ConnectionError:
-        return {"success": False, "message": f"Could not connect to server at {LOCOL_API_URL}"}
+        return {"success": False, "message": f"Could not connect to server at {AFTERCARE_API_URL}"}
     except Exception as e:
         return {"success": False, "message": f"Error saving ideas: {str(e)}"}
 
@@ -1077,7 +1077,7 @@ def show_insights_page():
                 try:
                     # Get current items
                     get_response = api_get(
-                        f"{LOCOL_API_URL}/api/get-items/{st.session_state.selected_project}",
+                        f"{AFTERCARE_API_URL}/api/get-items/{st.session_state.selected_project}",
                         headers=get_api_headers(),
                         timeout=10
                     )
@@ -1094,7 +1094,7 @@ def show_insights_page():
                         # Persist the filtered list back
                         payload = {"dropdownList": filtered_items}
                         response = api_post(
-                            f"{LOCOL_API_URL}/api/persist-items/?parent={st.session_state.selected_project}",
+                            f"{AFTERCARE_API_URL}/api/persist-items/?parent={st.session_state.selected_project}",
                             json=payload,
                             headers=get_api_headers(),
                             timeout=10
@@ -1378,7 +1378,7 @@ def display_brainstorm_ideas_table(brainstorm_data):
                 # (k8s/05-ingress.yaml), making the editor same-origin with the
                 # API - a query-string token would be logged on every request.
                 # The editor strips it from the URL as soon as it reads it.
-                content_editor_url = f"{LOCOL_WWW_URL}/www/index.html?project_id={project_id}&item_id={idea_id}#jwt={jwt_token}"
+                content_editor_url = f"{AFTERCARE_WWW_URL}/www/index.html?project_id={project_id}&item_id={idea_id}#jwt={jwt_token}"
                 
                 # Use st.link_button for reliable new tab opening
                 st.link_button(
@@ -1615,7 +1615,7 @@ def edit_idea_modal(idea, idea_id, index):
     if f"brainstorm_content_snippets_{idea_id}" not in st.session_state:
         try:
             sub_resp = api_get(
-                f"{LOCOL_API_URL}/api/brainstorm-content-snippets",
+                f"{AFTERCARE_API_URL}/api/brainstorm-content-snippets",
                 params={"idea_id": idea_id},
                 headers=get_api_headers(),
                 timeout=10,
@@ -1661,7 +1661,7 @@ def edit_idea_modal(idea, idea_id, index):
             with st.spinner("Brainstorming..."):
                 try:
                     response = api_post(
-                        f"{LOCOL_API_URL}/api/brainstorm-idea",
+                        f"{AFTERCARE_API_URL}/api/brainstorm-idea",
                         json={
                             "idea_id": idea_id,
                             "prompt": brainstorm_prompt.strip(),
@@ -1679,7 +1679,7 @@ def edit_idea_modal(idea, idea_id, index):
                         st.session_state[f"brainstorm_response_{idea_id}"] = response.json().get("response", "")
                         # Reload content snippets grid
                         sub_resp = api_get(
-                            f"{LOCOL_API_URL}/api/brainstorm-content-snippets",
+                            f"{AFTERCARE_API_URL}/api/brainstorm-content-snippets",
                             params={"idea_id": idea_id},
                             headers=get_api_headers(),
                             timeout=10,
@@ -1846,7 +1846,7 @@ def generate_content_for_selected_ideas(df):
 
         with st.spinner(f"🤖 Generating content for {len(ideas_for_generation)} selected idea(s){voice_note}..."):
             response = api_post(
-                f"{LOCOL_API_URL}/api/generate-project-items",
+                f"{AFTERCARE_API_URL}/api/generate-project-items",
                 json=payload,
                 headers=get_api_headers(),
                 timeout=LLM_REQUEST_TIMEOUT
@@ -1892,7 +1892,7 @@ def generate_content_for_selected_ideas(df):
             st.error(f"Response: {response.text}")
             
     except requests.exceptions.ConnectionError:
-        st.error(f"❌ Could not connect to content generation server at {LOCOL_API_URL}")
+        st.error(f"❌ Could not connect to content generation server at {AFTERCARE_API_URL}")
     except requests.exceptions.Timeout:
         st.error(f"❌ Content generation request timed out after {LLM_TIMEOUT_DESCRIPTION}")
     except Exception as e:

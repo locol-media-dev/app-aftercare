@@ -5,7 +5,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 
 def _load_key() -> bytes:
-    keys_dir = os.environ.get('LOCOL_DB_ENCRYPTION_KEY_LOCATION', '../keys')
+    keys_dir = os.environ.get('AFTERCARE_DB_ENCRYPTION_KEY_LOCATION', '../keys')
     key_path = os.path.join(keys_dir, 'db_encryption.key')
     with open(key_path, 'rb') as key_file:
         return key_file.read().strip()

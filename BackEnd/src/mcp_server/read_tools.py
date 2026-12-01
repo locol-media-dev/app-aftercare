@@ -221,34 +221,34 @@ def list_channels() -> dict:
 
 # ---- resources -------------------------------------------------------------
 
-@user_tool(scope="read", kind="resource", uri="locol://business-survey", story="CORE-36",
+@user_tool(scope="read", kind="resource", uri="aftercare://business-survey", story="CORE-36",
            name="business_survey", description="The user's business survey answers.")
 def business_survey_resource() -> dict:
     survey = lookups.business_survey()
     return {"last_updated": survey["last_updated"], "answers": survey["answers"]}
 
 
-@user_tool(scope="read", kind="resource", uri="locol://channels", story="CORE-36",
+@user_tool(scope="read", kind="resource", uri="aftercare://channels", story="CORE-36",
            name="channels", description="The user's channels and their writing guidance.")
 def channels_resource() -> list:
     return _channels()
 
 
-@user_tool(scope="read", kind="resource", uri="locol://voices", story="CORE-36",
+@user_tool(scope="read", kind="resource", uri="aftercare://voices", story="CORE-36",
            name="voices", description="The user's saved voices.")
 def voices_resource() -> list:
     from voice_manager import get_voices
     return [{"voice_id": v["id"], "name": v["name"], "prompt": v["voice_prompt"]} for v in get_voices()]
 
 
-@user_tool(scope="read", kind="resource", uri="locol://projects/{project_id}", story="CORE-36",
+@user_tool(scope="read", kind="resource", uri="aftercare://projects/{project_id}", story="CORE-36",
            name="project", description="One campaign project with its post ideas.")
 def project_resource(project_id: str) -> dict:
     name = lookups.require_project(project_id)
     return {"project_id": project_id, "name": name, "post_ideas": lookups.ideas(project_id)}
 
 
-@user_tool(scope="read", kind="resource", uri="locol://projects/{project_id}/ideas/{idea_id}/draft",
+@user_tool(scope="read", kind="resource", uri="aftercare://projects/{project_id}/ideas/{idea_id}/draft",
            mime_type="text/markdown", story="CORE-36",
            name="draft", description="The latest draft of one post idea, as Markdown.")
 def draft_resource(project_id: str, idea_id: str) -> str:

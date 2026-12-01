@@ -1,7 +1,7 @@
 # How we store passwords
 
 This is a plain-English explanation of what happens to your password when you
-register or log in to Locol Content AI, written so you don't need a security background to
+register or log in to App Aftercare, written so you don't need a security background to
 follow it. Every claim links to the code that backs it, so a developer can check the
 explanation against reality.
 
@@ -18,7 +18,7 @@ through a one-way scrambler and store only the scrambled result. The scrambling 
 one-way in the same sense that a paper shredder is: turning the page into confetti is
 easy, turning the confetti back into the page is not. A safe would be the wrong
 analogy — a safe implies there's a key somewhere that opens it. There is no key here.
-Nobody at Locol Content AI can look up your password, and neither can anyone who steals the
+Nobody at App Aftercare can look up your password, and neither can anyone who steals the
 database.
 
 That raises an obvious question — if we don't know your password, how do we check it
@@ -128,9 +128,9 @@ request. It is never written to disk and never logged.
    ([password_policy.py](../BackEnd/src/password_policy.py)). Any problem comes back as a
    list of reasons, all at once.
 
-   The length rule is configurable: `LOCOL_PASSWORD_MIN_LENGTH` (default 6, a
+   The length rule is configurable: `AFTERCARE_PASSWORD_MIN_LENGTH` (default 6, a
    deliberately low floor; the cloud password-policy plugin enforces more) and
-   `LOCOL_PASSWORD_MAX_LENGTH` (default 64), counted in characters after Unicode NFKC
+   `AFTERCARE_PASSWORD_MAX_LENGTH` (default 64), counted in characters after Unicode NFKC
    normalisation. The registration form shows the same numbers. On top of that sits a
    fixed limit of **72 bytes**. bcrypt only uses the first 72 bytes of a password, and
    the bcrypt version used here (5.0) raises an error beyond them, so longer passwords

@@ -1,6 +1,6 @@
 """Clearing a signed-in session, from anywhere in the app.
 
-Lives in locol-lib rather than main.py so apiClient.py can sign a user out when
+Lives in aftercare-lib rather than main.py so apiClient.py can sign a user out when
 BackEnd refuses their token mid-session (403 account_on_hold), without importing a
 page module. main.py's Logout button uses the same function, so both paths clear
 exactly the same state.

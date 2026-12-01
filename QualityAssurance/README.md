@@ -1,6 +1,6 @@
 # QualityAssurance
 
-Playwright page objects for the Locol Content AI UI, in Python — the same language as
+Playwright page objects for the App Aftercare UI, in Python — the same language as
 the app they drive.
 
 ## Setup
@@ -64,7 +64,7 @@ export QA_USERNAME=test02 QA_PASSWORD=blahTest02
 ```
 
 `user01` is exactly the app's default password minimum of 6 characters
-(`LOCOL_PASSWORD_MIN_LENGTH`, `BackEnd/src/password_policy.py`). Against a
+(`AFTERCARE_PASSWORD_MIN_LENGTH`, `BackEnd/src/password_policy.py`). Against a
 deployment that raises it — the cloud edition's password-policy plugin requires
 12 — pick a longer password and set `QA_PASSWORD` to match, as above.
 
@@ -74,7 +74,7 @@ deployment that raises it — the cloud edition's password-policy plugin require
 (`BackEnd/db/users/<user_id>.sqlite`), and the LLM configuration lives in its
 `llms` table. Configuring a model for `user01` does nothing for `test02`.
 
-A new account is seeded with a single row, **Locol AI Default**, copied from
+A new account is seeded with a single row, **App Aftercare Default**, copied from
 [`BackEnd/config/default/llms/llm.yaml`](../BackEnd/config/default/llms/llm.yaml).
 That seed carries a name and an API style and nothing else — no URL, no model, no
 key. In the cloud deployment Bifrost fills the row in with a budget-capped virtual
@@ -83,7 +83,7 @@ Bifrost is off, so **the row stays empty until someone fills it in by hand**:
 
 1. Sign in to the app as the account the suite will use.
 2. **⚙️ Settings and Tools → ⚙️ Config Manager → 🤖 LLMs**.
-3. On **Locol AI Default**, fill in **API URL**, **Model** and **API Key** for
+3. On **App Aftercare Default**, fill in **API URL**, **Model** and **API Key** for
    your provider (any OpenAI-compatible endpoint works with the seeded `openai`
    API style), and save. The key is encrypted at rest and shown masked after that.
 
@@ -114,7 +114,7 @@ code:
 | `QA_API_URL` | `http://localhost:8000` | BackEnd, which also serves the Content Editor under `/www` |
 | `QA_USERNAME` / `QA_PASSWORD` | `user01` / `user01` | The account every test and script signs in as, and the one `register_user.py` creates. `--username` / `--password` override it for that script alone |
 | `QA_TIMEOUT_MS` | `15000` | Ordinary waits. **Set `60000` for the scripts**: on a project with a dozen or more ideas the insights screen can take longer than 15s to settle |
-| `QA_LLM_TIMEOUT_MS` | `240000` | Waits on AI calls. Keep it above BackEnd's `LOCOL_LLM_REQUEST_TIMEOUT` (180s) so a backend timeout surfaces as the app's own error rather than as a Playwright one |
+| `QA_LLM_TIMEOUT_MS` | `240000` | Waits on AI calls. Keep it above BackEnd's `AFTERCARE_LLM_REQUEST_TIMEOUT` (180s) so a backend timeout surfaces as the app's own error rather than as a Playwright one |
 
 A full scripted run against `user01`, from PowerShell, looks like this:
 
@@ -177,7 +177,7 @@ either should carry the `writes` or `llm` marker.
 
 ## MCP tests
 
-These need a deployment with **`LOCOL_MCP_ENABLED`** on. Docker Compose has it on by
+These need a deployment with **`AFTERCARE_MCP_ENABLED`** on. Docker Compose has it on by
 default. Elsewhere, set it on both services. Without it they skip. They need no LLM,
 except the ones marked `llm`.
 
@@ -212,7 +212,7 @@ account whose data you don't mind.
 | `test_mcp_in_web.py` | What an assistant does over MCP shows in the web app (project, ideas, a saved draft on the card, voice, survey answer), and a project made in the web app is visible over MCP. Projects made in both places at once are both kept |
 | `test_mcp_oauth.py` | OAuth sign-in end to end: register, authorize with PKCE, log in, Allow/Deny, exchange the code from the Return link, use the token. Covers the consent screen naming the signed-in account, refresh rotation, revoking on the Connect page, a replayed code and a reused request |
 
-**OAuth** additionally needs `LOCOL_MCP_OAUTH_ENABLED=true`, and `LOCOL_WEB_URL` set to the
+**OAuth** additionally needs `AFTERCARE_MCP_OAUTH_ENABLED=true`, and `AFTERCARE_WEB_URL` set to the
 web app's address as the browser running the tests reaches it (`QA_WEB_URL`). Without
 them the `oauth` tests skip.
 
@@ -299,7 +299,7 @@ Cheapest and most fundamental first, so a failure stops you before the slow part
 2. **Smoke** — `.venv/Scripts/python -m pytest -m smoke` from here. Read-only,
    no LLM, about a minute.
 3. **MCP, no AI** — `.venv/Scripts/python -m pytest -m "mcp and not llm"` (needs
-   `LOCOL_MCP_ENABLED`). A few minutes; writes a `QA MCP …` project per test.
+   `AFTERCARE_MCP_ENABLED`). A few minutes; writes a `QA MCP …` project per test.
 4. **Scripts** — `register_user.py`, then `01`, `02`, `03`, `05` with
    `QA_TIMEOUT_MS=60000` (see [Configuration](#configuration)). These write to the
    account and make real LLM calls; budget several minutes.
@@ -395,7 +395,7 @@ therefore settles briefly (`SETTLE_MS`), then waits for Streamlit's own
 `data-test-script-state` to read `notRunning` *and* for every container to drop
 its `data-stale` flag. Each interaction helper calls it already.
 `wait_for_llm()` is the same wait on the much longer AI timeout — keep
-`QA_LLM_TIMEOUT_MS` above BackEnd's own `LOCOL_LLM_REQUEST_TIMEOUT` so a backend
+`QA_LLM_TIMEOUT_MS` above BackEnd's own `AFTERCARE_LLM_REQUEST_TIMEOUT` so a backend
 timeout surfaces as the app's error message rather than as a Playwright one.
 
 **`st.container(border=True)` has no testid of its own** in 1.49 — a saved voice

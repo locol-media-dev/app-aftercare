@@ -1,4 +1,4 @@
-# Example LLM definitions for self-hosted installs (LOCOL_CONFIG_PROFILE=personal, which
+# Example LLM definitions for self-hosted installs (AFTERCARE_CONFIG_PROFILE=personal, which
 # Docker Compose sets). The cloud never seeds these: it uses only config/default/.
 #
 # Keys are deliberately empty. Paste yours in Config Manager -> LLMs, where it is

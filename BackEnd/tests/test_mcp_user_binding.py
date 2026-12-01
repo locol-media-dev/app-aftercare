@@ -96,8 +96,8 @@ def test_no_handler_in_the_catalogue_takes_a_user_parameter():
 
 def test_the_server_and_skill_say_one_account():
     from mcp_server.workflows import RULES
-    assert "acts on the Locol account this assistant was connected to" in runtime.INSTRUCTIONS
-    assert "acts on the Locol account this assistant was connected to" in RULES
+    assert "acts on the App Aftercare account this assistant was connected to" in runtime.INSTRUCTIONS
+    assert "acts on the App Aftercare account this assistant was connected to" in RULES
 
 
 @pytest.fixture
@@ -105,8 +105,8 @@ def switching(monkeypatch, registered_user, jwt_keys):
     """Two users and test-only handlers that try to reach the second one."""
     monkeypatch.setattr(context, "REGISTRY", {})
     monkeypatch.setattr(runtime, "HANDLER_MODULES", [])
-    monkeypatch.setenv("LOCOL_MCP_ENABLED", "true")
-    monkeypatch.setenv("LOCOL_API_URL", "http://testserver")
+    monkeypatch.setenv("AFTERCARE_MCP_ENABLED", "true")
+    monkeypatch.setenv("AFTERCARE_API_URL", "http://testserver")
     alice = registered_user("alice")
     bob = registered_user("bob")
 
@@ -151,7 +151,7 @@ def test_a_handler_that_reaches_for_another_user_fails_generically(switching, to
     client, bob = switching
     before = _stat(bob)
     error = client.call_error(tool)
-    assert "Something went wrong on the Locol side" in error and "(ref " in error
+    assert "Something went wrong on the App Aftercare side" in error and "(ref " in error
     assert "bob" not in error and bob not in error
     assert _stat(bob) == before
     assert any("user-binding violation" in r.getMessage() for r in caplog.records)

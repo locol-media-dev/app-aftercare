@@ -101,11 +101,11 @@ ENV HOME=/home/app
 # %(ENV_...)s references in supervisord.conf resolve - supervisord refuses to start if
 # any of them is unset, so they belong here rather than only in the k8s ConfigMap.
 # Override at run time (docker -e, or the ConfigMap) to move a service off its default;
-# LOCOL_USER_DB_PORT is read by BackEnd/start_user_db.sh, which is run by hand.
-ENV LOCOL_BACKEND_PORT=8000 \
-    LOCOL_WEB_PORT=8501 \
-    LOCOL_SQLITE_WEB_PORT=8080 \
-    LOCOL_USER_DB_PORT=8081
+# AFTERCARE_USER_DB_PORT is read by BackEnd/start_user_db.sh, which is run by hand.
+ENV AFTERCARE_BACKEND_PORT=8000 \
+    AFTERCARE_WEB_PORT=8501 \
+    AFTERCARE_SQLITE_WEB_PORT=8080 \
+    AFTERCARE_USER_DB_PORT=8081
 
 # Where the two services look for the session-token key pairs and the DB encryption key.
 # Set here so the container has one canonical, mountable keys directory: without these,
@@ -116,12 +116,12 @@ ENV LOCOL_BACKEND_PORT=8000 \
 # Kubernetes overrides both from k8s/01-configmap.yaml (/keys and /db-key, two separate
 # Secrets), so nothing about that deployment changes - these are only the defaults for
 # `docker run` and compose.
-ENV LOCOL_JWT_KEYS_LOCATION=/keys \
-    LOCOL_DB_ENCRYPTION_KEY_LOCATION=/keys
+ENV AFTERCARE_JWT_KEYS_LOCATION=/keys \
+    AFTERCARE_DB_ENCRYPTION_KEY_LOCATION=/keys
 
 # Expose ports. Metadata only, resolved at build time - a runtime override of the
 # variables above changes what the processes bind, not what is declared here.
-EXPOSE ${LOCOL_WEB_PORT} ${LOCOL_BACKEND_PORT} ${LOCOL_SQLITE_WEB_PORT}
+EXPOSE ${AFTERCARE_WEB_PORT} ${AFTERCARE_BACKEND_PORT} ${AFTERCARE_SQLITE_WEB_PORT}
 
 # Drop to the unprivileged user. This must stay the last instruction before CMD:
 # it follows every COPY and the chown above, so build artifacts remain owned by
@@ -130,7 +130,7 @@ EXPOSE ${LOCOL_WEB_PORT} ${LOCOL_BACKEND_PORT} ${LOCOL_SQLITE_WEB_PORT}
 USER app
 
 # Report on the start-up artifacts (key pairs, DB encryption key, users database) and,
-# with LOCOL_BOOTSTRAP=true, create the missing ones - then exec the CMD below. Creating
+# with AFTERCARE_BOOTSTRAP=true, create the missing ones - then exec the CMD below. Creating
 # them is opt-in, not the default: a deployment that provisions them from outside, as
 # k8s/ does with Secrets and a PVC, must not have artifacts seeded underneath it. The
 # compose file in deploy/compose/ sets the flag, because a single host has nowhere else

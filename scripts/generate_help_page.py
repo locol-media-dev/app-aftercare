@@ -42,7 +42,7 @@ OUTPUT = os.path.join(HELP_DIR, "index.html")
 LOGO_SOURCE = os.path.join(REPO_ROOT, "Web", "src", "locol-logo.png")
 LOGO = os.path.join(HELP_DIR, "locol-logo.png")
 
-TITLE = "Locol Content AI — Help"
+TITLE = "App Aftercare — Help"
 TOC_ID = "table-of-contents"
 # No scripts, no inline styles, nothing from another origin. The page is public and
 # static; this keeps it that way even if someone pastes HTML into the guide, and it is

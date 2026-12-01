@@ -2,7 +2,7 @@
 
 Until the MCP interface only Web read Web/question-sets/*.yaml; BackEnd stored a project's
 question-set *name* and nothing else. An assistant needs the questions themselves, so
-this reads the same directory: LOCOL_QUESTION_SETS_LOCATION, defaulting to where the
+this reads the same directory: AFTERCARE_QUESTION_SETS_LOCATION, defaulting to where the
 image (and a checkout) puts it, ../Web/question-sets relative to BackEnd/. In k8s the
 ConfigMap is mounted over that directory in the one container both processes share, so
 no second mount is needed.
@@ -41,7 +41,7 @@ TYPE_NAMES = {"text_input": "text", "text_area": "long_text", "selectbox": "sele
 
 
 def directory() -> str:
-    configured = os.environ.get("LOCOL_QUESTION_SETS_LOCATION", "").strip()
+    configured = os.environ.get("AFTERCARE_QUESTION_SETS_LOCATION", "").strip()
     if configured:
         return configured
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Web", "question-sets")

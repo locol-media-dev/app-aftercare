@@ -49,7 +49,7 @@ import mcp_flags
 import plugins
 from mcp_server.auth import current_principal
 
-logger = logging.getLogger("locol.mcp")
+logger = logging.getLogger("aftercare.mcp")
 
 SCOPES = ("read", "write", "generate")
 KINDS = ("tool", "prompt", "resource")
@@ -58,11 +58,11 @@ SCOPE_NAMES = {"read": "Read", "write": "Edit", "generate": "Generate"}
 
 # User-facing messages. Kept here so tests and docs can quote them.
 NO_PRINCIPAL = "Not signed in. Connect this assistant again with a valid token."
-HELD = ("account_on_hold: this account can't be used right now. Open the Locol web app "
+HELD = ("account_on_hold: this account can't be used right now. Open the App Aftercare web app "
         "to see why.")
 MCP_LIMITED = "Too many requests from this assistant in the last minute. Try again shortly."
 LLM_LIMITED = "Too many AI requests in the last minute. Try again shortly."
-GENERIC = "Something went wrong on the Locol side. Try again in a moment. (ref {ref})"
+GENERIC = "Something went wrong on the App Aftercare side. Try again in a moment. (ref {ref})"
 
 # Parameter names that could point a call at a user other than the token's (CORE-45).
 # Compared lower-cased. A handler declaring one fails at import, so it can't ship.
@@ -223,7 +223,7 @@ def user_tool(*, scope: str, description: str, name: Optional[str] = None,
         async def wrapper(*args, **kwargs):
             return await _call_as_user(spec, fn, args, kwargs)
 
-        wrapper.__locol_user_tool__ = True  # what the guard test looks for
+        wrapper.__aftercare_user_tool__ = True  # what the guard test looks for
         annotations = None
         if kind == "tool":
             annotations = ToolAnnotations(
@@ -231,7 +231,7 @@ def user_tool(*, scope: str, description: str, name: Optional[str] = None,
                 readOnlyHint=read_only,
                 destructiveHint=destructive,
                 idempotentHint=idempotent,
-                # No tool reaches anything outside Locol.
+                # No tool reaches anything outside App Aftercare.
                 openWorldHint=False,
             )
         spec = Spec(name=spec_name, kind=kind, scope=scope, fn=wrapper,

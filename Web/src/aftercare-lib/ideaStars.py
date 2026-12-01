@@ -9,7 +9,7 @@ another page would run it.
 import requests
 import streamlit as st
 
-from apiClient import LOCOL_API_URL, api_put, get_api_headers
+from apiClient import AFTERCARE_API_URL, api_put, get_api_headers
 from projectState import select_project
 
 STAR_HELP = "Star this idea to keep it in your working list"
@@ -46,7 +46,7 @@ def set_idea_star(project_id, idea_id, starred):
     """
     try:
         response = api_put(
-            f"{LOCOL_API_URL}/api/projects/{project_id}/ideas/{idea_id}/star",
+            f"{AFTERCARE_API_URL}/api/projects/{project_id}/ideas/{idea_id}/star",
             json={"starred": bool(starred)},
             headers=get_api_headers(),
             timeout=10,
@@ -79,4 +79,4 @@ def open_idea(project_id, project_name, idea_id, already_on_project_page=False):
     if already_here:
         st.rerun()
     else:
-        st.switch_page("locol-lib/projectSurvey.py")
+        st.switch_page("aftercare-lib/projectSurvey.py")

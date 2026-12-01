@@ -4,7 +4,7 @@ Talks to <QA_API_URL>/api/mcp as the QA account, with assistant tokens created t
 the real 🔌 Connect an AI assistant page (conftest.assistant_tokens). Everything here
 is made without an AI call, so no LLM is needed, except the tests marked `llm`.
 
-Needs LOCOL_MCP_ENABLED on the deployment (Compose has it); skips otherwise.
+Needs AFTERCARE_MCP_ENABLED on the deployment (Compose has it); skips otherwise.
 
 What the BackEnd unit tests already prove hermetically (scopes, limits, tenancy, error
 text) is checked here only as far as a real deployment can differ: the endpoint is
@@ -42,15 +42,15 @@ PROMPTS = {"catch_me_up", "find_my_voice", "tell_my_business_story", "find_story
 
 def test_no_token_or_a_bad_one_is_401(mcp_enabled):
     assert mcp_status(None) == 401
-    assert mcp_status("lca_not-a-real-token-at-all-000000000000000") == 401
+    assert mcp_status("aca_not-a-real-token-at-all-000000000000000") == 401
 
 
 def test_initialize_names_the_server_and_its_rules(mcp: McpClient):
     result = mcp.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                    "clientInfo": {"name": "locol-qa", "version": "1"}})
-    assert result["serverInfo"]["name"] == "locol-content-ai"
+                                    "clientInfo": {"name": "aftercare-qa", "version": "1"}})
+    assert result["serverInfo"]["name"] == "app-aftercare"
     assert "Nothing is ever posted" in result["instructions"]
-    assert "acts on the Locol account this assistant was connected to" in result["instructions"]
+    assert "acts on the App Aftercare account this assistant was connected to" in result["instructions"]
 
 
 def test_the_full_catalogue_is_offered(mcp: McpClient):
@@ -154,7 +154,7 @@ def test_saved_draft_round_trips_and_counts_as_recent(mcp: McpClient, campaign):
     assert draft["text"] == text and draft["source"] == "saved by hand"
     assert "<strong>one</strong>" in mcp.call("get_draft", project_id=campaign.project_id,
                                               idea_id=idea, format="html")["draft"]["text"]
-    assert mcp.read_resource(f"locol://projects/{campaign.project_id}/ideas/{idea}/draft") == text
+    assert mcp.read_resource(f"aftercare://projects/{campaign.project_id}/ideas/{idea}/draft") == text
     assert idea in {r["idea_id"] for r in mcp.call("get_overview")["recent"]}
 
 

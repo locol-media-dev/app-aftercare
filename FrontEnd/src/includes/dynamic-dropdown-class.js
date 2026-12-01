@@ -124,7 +124,7 @@ class Dropdown {
     this.selectedEntry = entryObj.id;
     this.singleEntryDiv.textContent = entryObj.name;
 
-    Array.from(this.scrollableContainer.querySelectorAll('.locol-entry')).forEach(entry => {
+    Array.from(this.scrollableContainer.querySelectorAll('.aftercare-entry')).forEach(entry => {
       entry.classList.remove('selected');
       if (entry.textContent == entryObj.name) {
         entry.classList.add('selected');
@@ -166,7 +166,7 @@ class Dropdown {
     }
     this.selectedEntry = entryObj.id;
     this.singleEntryDiv.textContent = entryObj.name;
-    Array.from(this.scrollableContainer.querySelectorAll('.locol-entry')).forEach(entry => {
+    Array.from(this.scrollableContainer.querySelectorAll('.aftercare-entry')).forEach(entry => {
       entry.classList.remove('selected');
       if (entry.textContent == entryObj.name) {
         entry.classList.add('selected');

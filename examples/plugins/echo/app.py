@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (C) 2026 Locol Media
-"""Echo: the reference plugin for Locol Content AI's plugin contract.
+"""Echo: the reference plugin for App Aftercare's plugin contract.
 
 A minimal webhook receiver that does everything a real plugin must, and nothing else:
 
@@ -34,7 +34,7 @@ Configuration (environment):
     ECHO_REDEEMABLE           true: ask core for a redeem link          (default true)
     ECHO_REJECT_MESSAGE       reason returned in reject mode
     ECHO_LLM_READY            false: answer llm.status as not ready      (default true)
-    ECHO_CORE_API_URL         core's base URL, for scan reports (e.g. http://locol-ai:8000)
+    ECHO_CORE_API_URL         core's base URL, for scan reports (e.g. http://aftercare:8000)
     ECHO_API_TOKEN_FILE       file holding the plugin's service API token
 """
 
@@ -53,7 +53,7 @@ from verify import verify_delivery
 SYNC_EVENTS = {"user.registration.requested"}
 SEEN_LIMIT = 10_000
 
-app = FastAPI(title="Locol echo plugin")
+app = FastAPI(title="App Aftercare echo plugin")
 _seen: "OrderedDict[str, None]" = OrderedDict()
 
 

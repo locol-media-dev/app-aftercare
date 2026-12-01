@@ -10,20 +10,20 @@ import yaml
 import requests
 import streamlit as st
 from apiClient import api_get
-from apiClient import LOCOL_API_URL, get_api_headers
+from apiClient import AFTERCARE_API_URL, get_api_headers
 
 
 def get_project_data(project_id):
     """Get project data from the API"""
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/get-project?id={project_id}", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/get-project?id={project_id}", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             return response.json()
         else:
             st.error(f"Failed to fetch project data: HTTP {response.status_code}")
             return {}
     except requests.exceptions.ConnectionError:
-        st.error(f"Could not connect to project server at {LOCOL_API_URL}")
+        st.error(f"Could not connect to project server at {AFTERCARE_API_URL}")
         return {}
     except Exception as e:
         st.error(f"Error fetching project data: {str(e)}")
@@ -107,7 +107,7 @@ def load_strategic_questions(question_set_name=None):
 def get_project_brainstorming_ideas(project_id):
     """Get brainstorming ideas for a specific project"""
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/get-project-brainstorming-ideas",
+        response = api_get(f"{AFTERCARE_API_URL}/api/get-project-brainstorming-ideas",
                                params={"project_id": project_id},
                                headers=get_api_headers(),
                                timeout=10)
@@ -116,7 +116,7 @@ def get_project_brainstorming_ideas(project_id):
         else:
             return {}
     except requests.exceptions.ConnectionError:
-        st.error(f"Could not connect to server at {LOCOL_API_URL}")
+        st.error(f"Could not connect to server at {AFTERCARE_API_URL}")
         return {}
     except Exception as e:
         st.error(f"Error fetching brainstorming ideas: {str(e)}")

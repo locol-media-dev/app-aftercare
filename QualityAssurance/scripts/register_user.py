@@ -8,7 +8,7 @@ unless overridden - so that registering and then running the suite needs no
 extra configuration.
 
 `user01` is six characters, exactly the app's default minimum
-(`LOCOL_PASSWORD_MIN_LENGTH`, BackEnd/src/password_policy.py). A deployment
+(`AFTERCARE_PASSWORD_MIN_LENGTH`, BackEnd/src/password_policy.py). A deployment
 that raises it - the cloud password-policy plugin requires 12 - refuses the
 registration with its own password-length message; register with a longer
 password there and set `QA_PASSWORD` to match.

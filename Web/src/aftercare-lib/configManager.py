@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 
 from apiClient import api_get, api_post, api_put, api_delete
-from apiClient import LOCOL_API_URL, get_api_headers as get_auth_headers
+from apiClient import AFTERCARE_API_URL, get_api_headers as get_auth_headers
 from helpLinks import title_with_help
 from plainText import escape_markdown
 
@@ -16,7 +16,7 @@ def fetch_llms():
     """Fetch all LLM records"""
     try:
         response = api_get(
-            f"{LOCOL_API_URL}/api/llms",
+            f"{AFTERCARE_API_URL}/api/llms",
             headers=get_auth_headers(),
             timeout=10
         )
@@ -32,7 +32,7 @@ def create_llm(data):
     """Create a new LLM record"""
     try:
         response = api_post(
-            f"{LOCOL_API_URL}/api/llms",
+            f"{AFTERCARE_API_URL}/api/llms",
             json=data,
             headers=get_auth_headers(),
             timeout=10
@@ -51,7 +51,7 @@ def update_llm(llm_id, data):
     """Update an LLM record"""
     try:
         response = api_put(
-            f"{LOCOL_API_URL}/api/llms/{llm_id}",
+            f"{AFTERCARE_API_URL}/api/llms/{llm_id}",
             json=data,
             headers=get_auth_headers(),
             timeout=10
@@ -65,7 +65,7 @@ def delete_llm(llm_id):
     """Delete an LLM record"""
     try:
         response = api_delete(
-            f"{LOCOL_API_URL}/api/llms/{llm_id}",
+            f"{AFTERCARE_API_URL}/api/llms/{llm_id}",
             headers=get_auth_headers(),
             timeout=10
         )
@@ -82,7 +82,7 @@ def fetch_channels():
     """Fetch all channel records"""
     try:
         response = api_get(
-            f"{LOCOL_API_URL}/api/channels",
+            f"{AFTERCARE_API_URL}/api/channels",
             headers=get_auth_headers(),
             timeout=10
         )
@@ -98,7 +98,7 @@ def create_channel(data):
     """Create a new channel record"""
     try:
         response = api_post(
-            f"{LOCOL_API_URL}/api/channels",
+            f"{AFTERCARE_API_URL}/api/channels",
             json=data,
             headers=get_auth_headers(),
             timeout=10
@@ -117,7 +117,7 @@ def update_channel(channel_id, data):
     """Update a channel record. Returns (ok, error_message)."""
     try:
         response = api_put(
-            f"{LOCOL_API_URL}/api/channels/{channel_id}",
+            f"{AFTERCARE_API_URL}/api/channels/{channel_id}",
             json=data,
             headers=get_auth_headers(),
             timeout=10
@@ -135,7 +135,7 @@ def delete_channel(channel_id):
     """Delete a channel record"""
     try:
         response = api_delete(
-            f"{LOCOL_API_URL}/api/channels/{channel_id}",
+            f"{AFTERCARE_API_URL}/api/channels/{channel_id}",
             headers=get_auth_headers(),
             timeout=10
         )
@@ -152,7 +152,7 @@ def fetch_prompts():
     """Fetch all prompt records"""
     try:
         response = api_get(
-            f"{LOCOL_API_URL}/api/prompts",
+            f"{AFTERCARE_API_URL}/api/prompts",
             headers=get_auth_headers(),
             timeout=10
         )
@@ -168,7 +168,7 @@ def create_prompt(data):
     """Create a new prompt record"""
     try:
         response = api_post(
-            f"{LOCOL_API_URL}/api/prompts",
+            f"{AFTERCARE_API_URL}/api/prompts",
             json=data,
             headers=get_auth_headers(),
             timeout=10
@@ -187,7 +187,7 @@ def update_prompt(prompt_id, data):
     """Update a prompt record"""
     try:
         response = api_put(
-            f"{LOCOL_API_URL}/api/prompts/{prompt_id}",
+            f"{AFTERCARE_API_URL}/api/prompts/{prompt_id}",
             json=data,
             headers=get_auth_headers(),
             timeout=10
@@ -201,7 +201,7 @@ def delete_prompt(prompt_id):
     """Delete a prompt record"""
     try:
         response = api_delete(
-            f"{LOCOL_API_URL}/api/prompts/{prompt_id}",
+            f"{AFTERCARE_API_URL}/api/prompts/{prompt_id}",
             headers=get_auth_headers(),
             timeout=10
         )
@@ -213,7 +213,7 @@ def delete_prompt(prompt_id):
 def fetch_llm_selection():
     """Which LLM the pipeline uses (CORE-23): {llm_id, name, has_key, ...} or {}."""
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/llm-selection", headers=get_auth_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/llm-selection", headers=get_auth_headers(), timeout=10)
         return response.json() if response.status_code == 200 else {}
     except Exception:
         return {}
@@ -221,7 +221,7 @@ def fetch_llm_selection():
 def set_llm_selection(llm_id):
     """Choose the LLM the pipeline uses. Returns (selection, error_message)."""
     try:
-        response = api_put(f"{LOCOL_API_URL}/api/llm-selection", json={"llm_id": llm_id},
+        response = api_put(f"{AFTERCARE_API_URL}/api/llm-selection", json={"llm_id": llm_id},
                            headers=get_auth_headers(), timeout=10)
         if response.status_code == 200:
             return response.json(), None
@@ -235,7 +235,7 @@ def set_llm_selection(llm_id):
 def fetch_llm_providers():
     """LLMs offered by provider plugins (CORE-53): a list, empty when there are none."""
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/llm-providers", headers=get_auth_headers(), timeout=15)
+        response = api_get(f"{AFTERCARE_API_URL}/api/llm-providers", headers=get_auth_headers(), timeout=15)
         return response.json().get("providers", []) if response.status_code == 200 else []
     except Exception:
         return []
@@ -307,12 +307,12 @@ def render_llms_tab():
     if chosen_notice:
         st.success(chosen_notice)
     if selection.get("chosen_was_deleted"):
-        st.warning("The LLM you chose for generation was deleted, so Locol AI Default is "
+        st.warning("The LLM you chose for generation was deleted, so App Aftercare Default is "
                    "in use again.")
     elif selection.get("provider_message"):
         # A provider that would be the automatic default isn't usable (CORE-53).
         st.warning(f"{escape_markdown(selection['provider_message'])} Until then, "
-                   f"{escape_markdown(selection.get('name') or 'Locol AI Default')} is in use.")
+                   f"{escape_markdown(selection.get('name') or 'App Aftercare Default')} is in use.")
     elif selection and not selection.get("provided_by") and not selection.get("has_key") \
             and not selection.get("is_local_server"):
         st.warning("This LLM has no API key yet. Generation will fail until you add one.")

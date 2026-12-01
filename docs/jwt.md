@@ -234,7 +234,7 @@ outer token's content is the compact serialization of the inner, not JSON.
 The token is then kept in Streamlit's **server-side session state** —
 [`Web/src/main.py:179-182`](../Web/src/main.py#L179-L182) — initialised to `None` at
 [:54-55](../Web/src/main.py#L54-L55) and cleared on logout by `sign_out()` in
-[session.py:35-40](../Web/src/locol-lib/session.py#L35-L40). It isn't in a browser cookie at this stage; it lives on
+[session.py:35-40](../Web/src/aftercare-lib/session.py#L35-L40). It isn't in a browser cookie at this stage; it lives on
 the `Web` server, attached to your session.
 
 ```mermaid
@@ -264,7 +264,7 @@ Every call from `Web` to `BackEnd` attaches the token to the standard
 gets treated as its subject* — like the wristband, it isn't tied to your face.
 
 There is exactly one place in `Web` that builds it,
-[`apiClient.py:39-44`](../Web/src/locol-lib/apiClient.py#L39-L44):
+[`apiClient.py:39-44`](../Web/src/aftercare-lib/apiClient.py#L39-L44):
 
 ```python
 def get_api_headers():
@@ -285,14 +285,14 @@ One feature breaks the two-service pattern: the **Content Editor** is a page tha
 in your browser and talks to `BackEnd` directly, so it needs its own copy of the token.
 
 `Web` passes it in the link, at
-[`projectSurvey.py:1305`](../Web/src/locol-lib/projectSurvey.py#L1305):
+[`projectSurvey.py:1305`](../Web/src/aftercare-lib/projectSurvey.py#L1305):
 
 ```python
-content_editor_url = f"{LOCOL_WWW_URL}/www/index.html?project_id={project_id}&item_id={idea_id}#jwt={jwt_token}"
+content_editor_url = f"{AFTERCARE_WWW_URL}/www/index.html?project_id={project_id}&item_id={idea_id}#jwt={jwt_token}"
 ```
 
 Look at the `#`. The token rides in the URL **fragment**, not the query string, and the
-comment at [:1298-1304](../Web/src/locol-lib/projectSurvey.py#L1298-L1304) explains why:
+comment at [:1298-1304](../Web/src/aftercare-lib/projectSurvey.py#L1298-L1304) explains why:
 browsers never transmit the fragment to a server. A `?jwt=` would be written into the
 ingress access log on every request and leak through the `Referer` header; a `#jwt=`
 never leaves the browser.
@@ -460,7 +460,7 @@ All four loaders carry this now; adding the decryption key doubled the per-decod
 reads that would otherwise have happened, on the hottest path in the service.
 
 > Worth knowing if you ever write a test that swaps the keys: because the loaders are
-> cached, changing `LOCOL_JWT_KEYS_LOCATION` after one has already run has no effect
+> cached, changing `AFTERCARE_JWT_KEYS_LOCATION` after one has already run has no effect
 > until you call `.cache_clear()` on it. The suite's fixture does exactly that
 > ([tests/conftest.py](../BackEnd/tests/conftest.py)) — without it the tests pass while
 > silently using the wrong keys, which is the kind of green build nobody questions.
@@ -489,7 +489,7 @@ not: P-256 is fixed by the `ECDH-ES+A256KW` choice.
 > loads — a subtly wrong encoding produces a *valid-looking* PEM that fails later.
 
 All four files live in one directory, which both services find through
-`LOCOL_JWT_KEYS_LOCATION`, defaulting to `'../keys'`
+`AFTERCARE_JWT_KEYS_LOCATION`, defaulting to `'../keys'`
 ([jwt_auth.py:40-41](../BackEnd/src/jwt_auth.py#L40-L41),
 [jwt_utils.py:25-26](../Web/src/jwt_utils.py#L25-L26)). Each service reads only the two
 files it needs, but nothing stops it reading the others — see section 11.
@@ -501,10 +501,10 @@ files it needs, but nothing stops it reading the others — see section 11.
 > to be joined against the consuming service's own directory to predict what the app will
 > actually open.
 
-In Kubernetes the four files are one secret volume: `LOCOL_JWT_KEYS_LOCATION: "/keys"` in
+In Kubernetes the four files are one secret volume: `AFTERCARE_JWT_KEYS_LOCATION: "/keys"` in
 [01-configmap.yaml:32](../k8s/01-configmap.yaml#L32), injected as env at
 [03-deployment.yaml:119-123](../k8s/03-deployment.yaml#L119-L123), mounted read-only at
-[:212-214](../k8s/03-deployment.yaml#L212-L214) from the `locol-ai-jwt-keys` secret
+[:212-214](../k8s/03-deployment.yaml#L212-L214) from the `aftercare-jwt-keys` secret
 declared at [:237-239](../k8s/03-deployment.yaml#L237-L239).
 
 The volume takes the whole secret rather than an `items:` list, so all four files arrive
@@ -527,7 +527,7 @@ same four files, or every request fails. See
 | Loading the signing key | [`load_private_key`](../Web/src/jwt_utils.py#L29-L38) — jwt_utils.py:29-38 |
 | Loading the encryption key | [`load_enc_public_key`](../Web/src/jwt_utils.py#L41-L49) — jwt_utils.py:41-49 |
 | The login flow that calls it | [`login_user`](../Web/src/main.py#L111-L158) — Web/src/main.py:111-158 |
-| Building the bearer header (Python) | [`get_api_headers`](../Web/src/locol-lib/apiClient.py#L39-L44) — apiClient.py:39-44 |
+| Building the bearer header (Python) | [`get_api_headers`](../Web/src/aftercare-lib/apiClient.py#L39-L44) — apiClient.py:39-44 |
 | Building it (browser) | [`getAPIHeaders`](../FrontEnd/src/includes/auth.js#L54-L66) — auth.js:54-66 |
 | The browser handoff | [`captureSessionToken`](../FrontEnd/src/includes/auth.js#L11-L39) — auth.js:11-39 |
 | Verifying a token (decrypt + verify) | [`decode_jwt_token`](../BackEnd/src/jwt_auth.py#L86-L138) — jwt_auth.py:86-138 |
@@ -571,10 +571,10 @@ claiming to be another user, because minting one requires the private key, which
 `Web` has. Editing an existing token — swapping in a different `user_id`, pushing `exp`
 further out — breaks the signature and the request is rejected.
 
-> **A second credential exists when MCP is on.** With `LOCOL_MCP_ENABLED`, a user can
+> **A second credential exists when MCP is on.** With `AFTERCARE_MCP_ENABLED`, a user can
 > create **assistant access tokens** for an AI assistant
 > ([mcp.md](./mcp.md), `BackEnd/src/assistant_tokens.py`). They are not JWTs: random
-> `lca_…` strings whose SHA-256 is stored in the shared database. They are only
+> `aca_…` strings whose SHA-256 is stored in the shared database. They are only
 > accepted at `/api/mcp`, never by the REST routes above. They can be scoped, revoked
 > at once, and last 30 days to a year. They change one claim in this section:
 > "minting requires the private key" is no longer the whole story, because anyone who
@@ -582,7 +582,7 @@ further out — breaks the signature and the request is rejected.
 > access already exposes every user's data, so it adds no new route to it. It does
 > mean the database file, not only the key, is what has to be protected.
 >
-> With `LOCOL_MCP_OAUTH_ENABLED` there is also a **second issuing path** for those
+> With `AFTERCARE_MCP_OAUTH_ENABLED` there is also a **second issuing path** for those
 > tokens: OAuth sign-in from a remote assistant ([mcp.md §6](./mcp.md#6-signing-in-with-oauth)).
 > It is anchored on a session JWT. BackEnd issues an authorization code only when Web
 > calls `/api/oauth/approve` with the logged-in user's session token, so OAuth adds no
@@ -614,7 +614,7 @@ Some honest gaps in the current implementation:
 > **No refresh, and no revocation.** Nothing renews a token, so a Streamlit session older
 > than 24 hours simply starts returning 401s and you log in again. More importantly,
 > nothing can *cancel* a token early: logout clears the client's copy
-> ([session.py:35-40](../Web/src/locol-lib/session.py#L35-L40)), but a token already copied elsewhere
+> ([session.py:35-40](../Web/src/aftercare-lib/session.py#L35-L40)), but a token already copied elsewhere
 > keeps working until it expires. That's the price of the wristband design — the gate
 > isn't consulted again. Undoing a compromise today means regenerating the key pair,
 > which logs everyone out.

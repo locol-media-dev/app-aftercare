@@ -4,10 +4,10 @@ import os
 import requests
 import json
 
-# Add the current directory and locol-lib to Python path so we can import survey modules
+# Add the current directory and aftercare-lib to Python path so we can import survey modules
 current_dir = os.path.dirname(os.path.abspath(__file__))
-locol_lib_dir = os.path.join(current_dir, "locol-lib")
-for path in (current_dir, locol_lib_dir):
+aftercare_lib_dir = os.path.join(current_dir, "aftercare-lib")
+for path in (current_dir, aftercare_lib_dir):
     if path not in sys.path:
         sys.path.append(path)
 
@@ -15,7 +15,7 @@ for path in (current_dir, locol_lib_dir):
 LOGO_PATH = os.path.join(current_dir, "locol-logo.png")
 
 from apiClient import api_get, api_post
-from apiClient import LOCOL_API_URL, LOCOL_WWW_URL, MCP_ENABLED, MCP_OAUTH_ENABLED, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, get_api_headers
+from apiClient import AFTERCARE_API_URL, AFTERCARE_WWW_URL, MCP_ENABLED, MCP_OAUTH_ENABLED, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, get_api_headers
 from plainText import escape_markdown, bullet_list
 from helpLinks import help_button, title_with_help
 from pluginActions import action_buttons
@@ -30,7 +30,7 @@ from myAppsClient import app_badge, invalidate_sidebar_apps, open_app, sidebar_a
 
 # Set page config at the module level (before any other streamlit commands)
 st.set_page_config(
-    page_title="Locol Content AI",
+    page_title="App Aftercare",
     page_icon=LOGO_PATH,
     layout="wide",
     initial_sidebar_state="expanded"
@@ -82,7 +82,7 @@ def register_user(username, email, password):
             "password": password,
         }
 
-        response = requests.post(f"{LOCOL_API_URL}/api/register-user",
+        response = requests.post(f"{AFTERCARE_API_URL}/api/register-user",
                                 json=payload,
                                 timeout=10)
 
@@ -107,7 +107,7 @@ def register_user(username, email, password):
         # show a person signing up.
         return {"success": False, "message": f"Registration failed. {GENERIC_TRY_LATER}"}
     except requests.exceptions.ConnectionError:
-        return {"success": False, "message": f"Could not connect to server at {LOCOL_API_URL}"}
+        return {"success": False, "message": f"Could not connect to server at {AFTERCARE_API_URL}"}
     except Exception as e:
         print(f"[ERROR] Registration request failed: {e!r}")
         return {"success": False, "message": f"Registration failed. {GENERIC_TRY_LATER}"}
@@ -126,7 +126,7 @@ def login_user(username, password):
             "password": password
         }
 
-        response = requests.post(f"{LOCOL_API_URL}/api/login-user",
+        response = requests.post(f"{AFTERCARE_API_URL}/api/login-user",
                                 json=payload,
                                 timeout=10)
 
@@ -159,7 +159,7 @@ def login_user(username, password):
             return {"success": False, "message": TOO_MANY_ATTEMPTS}
         return {"success": False, "message": f"Login failed. {GENERIC_TRY_LATER}"}
     except requests.exceptions.ConnectionError:
-        return {"success": False, "message": f"Could not connect to server at {LOCOL_API_URL}"}
+        return {"success": False, "message": f"Could not connect to server at {AFTERCARE_API_URL}"}
     except Exception as e:
         print(f"[ERROR] Login request failed: {e!r}")
         return {"success": False, "message": f"Login failed. {GENERIC_TRY_LATER}"}
@@ -214,7 +214,7 @@ def show_login_form():
 def resend_hold_link(hold_session, hold):
     """Ask BackEnd to mint a fresh link for `hold` and have its plugin email it."""
     try:
-        response = requests.post(f"{LOCOL_API_URL}/api/holds/resend-link",
+        response = requests.post(f"{AFTERCARE_API_URL}/api/holds/resend-link",
                                  json={"hold_session": hold_session, "hold": hold}, timeout=10)
         if response.status_code == 200:
             result = response.json()
@@ -222,7 +222,7 @@ def resend_hold_link(hold_session, hold):
         if response.status_code == 429:
             return {"success": False, "message": TOO_MANY_ATTEMPTS}
     except requests.exceptions.ConnectionError:
-        return {"success": False, "message": f"Could not connect to server at {LOCOL_API_URL}"}
+        return {"success": False, "message": f"Could not connect to server at {AFTERCARE_API_URL}"}
     except Exception as e:
         print(f"[ERROR] Resend request failed: {e!r}")
     return {"success": False, "message": f"Something went wrong. {GENERIC_TRY_LATER}"}
@@ -323,7 +323,7 @@ REDEEM_INVALID = "This link is invalid or has expired."
 def redeem_hold_link(token):
     """Ask BackEnd to redeem a hold link. Returns {success, message, remaining: [str]}."""
     try:
-        response = requests.post(f"{LOCOL_API_URL}/api/holds/redeem",
+        response = requests.post(f"{AFTERCARE_API_URL}/api/holds/redeem",
                                  json={"token": token}, timeout=10)
         if response.status_code == 200:
             result = response.json()
@@ -338,7 +338,7 @@ def redeem_hold_link(token):
         if response.status_code == 429:
             return {"success": False, "message": TOO_MANY_ATTEMPTS, "remaining": []}
     except requests.exceptions.ConnectionError:
-        return {"success": False, "message": f"Could not connect to server at {LOCOL_API_URL}", "remaining": []}
+        return {"success": False, "message": f"Could not connect to server at {AFTERCARE_API_URL}", "remaining": []}
     except Exception as e:
         print(f"[ERROR] Redeem request failed: {e!r}")
     return {"success": False, "message": f"Something went wrong. {GENERIC_TRY_LATER}", "remaining": []}
@@ -416,7 +416,7 @@ def render_assistant_consent():
     if not request_id:
         return False
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/oauth/requests/{request_id}",
+        response = api_get(f"{AFTERCARE_API_URL}/api/oauth/requests/{request_id}",
                            headers=get_api_headers(), timeout=10)
     except requests.exceptions.RequestException:
         st.error("Couldn't load the sign-in request. Reload the page to try again.")
@@ -424,7 +424,7 @@ def render_assistant_consent():
     if response.status_code != 200:
         st.session_state.pop("_authorize_request", None)
         if response.status_code == 403:
-            # A registered assistant that another Locol account already connected (CORE-45).
+            # A registered assistant that another App Aftercare account already connected (CORE-45).
             st.warning(_response_detail(response) or "This assistant can't connect to this account.")
         else:
             st.warning("This sign-in request has expired or was already used. Start again from your assistant.")
@@ -433,7 +433,7 @@ def render_assistant_consent():
     info = response.json()
     client = info.get("client_name") or "An assistant"
     st.title("🔌 Connect an AI assistant")
-    st.markdown(f"**{escape_markdown(client)}** wants to use your Locol Content AI account.")
+    st.markdown(f"**{escape_markdown(client)}** wants to use your App Aftercare account.")
     st.caption(f"It will return to: {escape_markdown(info.get('redirect_host') or '')}")
     # Say which account is being handed over: the assistant gets this one and no other.
     st.info(f"Signed in as **{escape_markdown(st.session_state.get('username') or '')}**. "
@@ -451,7 +451,7 @@ def render_assistant_consent():
             decision = False
     if decision is not None:
         try:
-            result = api_post(f"{LOCOL_API_URL}/api/oauth/approve",
+            result = api_post(f"{AFTERCARE_API_URL}/api/oauth/approve",
                               json={"request_id": request_id, "allow": decision},
                               headers=get_api_headers(), timeout=10)
         except requests.exceptions.RequestException:
@@ -481,7 +481,7 @@ def show_auth_notices():
         st.warning(notice)
 
     if st.session_state.get("_authorize_request"):
-        st.info("An AI assistant is asking to connect to your Locol account. Log in to review the request.")
+        st.info("An AI assistant is asking to connect to your App Aftercare account. Log in to review the request.")
 
     if st.session_state.get("_redeem_token"):
         st.info("You opened a link from an email.")
@@ -512,7 +512,7 @@ def fetch_start_page():
     """The screen this user chose to land on after logging in (CORE-47): "home" or
     "hot_list". Any failure means Home: login must never fail over this (§4.7)."""
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/start-page", headers=get_api_headers(), timeout=5)
+        response = api_get(f"{AFTERCARE_API_URL}/api/start-page", headers=get_api_headers(), timeout=5)
         if response.status_code == 200:
             return response.json().get("start_page", "home")
         print(f"[WARN] Reading the start page answered {response.status_code}; opening Home")
@@ -535,7 +535,7 @@ def apply_start_page():
     if any(st.session_state.get(k) for k in ("_authorize_request", "_authorize_redirect", "_redeem_token")):
         return
     if pending == "hot_list":
-        st.switch_page("locol-lib/hotList.py")
+        st.switch_page("aftercare-lib/hotList.py")
 
 
 # Define page functions
@@ -554,7 +554,7 @@ def home_page():
     with col_logo:
         st.image(LOGO_PATH, width=60)
     with col_title:
-        st.title("Locol Content AI")
+        st.title("App Aftercare")
     with col_badge:
         st.markdown("""
         <style>
@@ -726,7 +726,7 @@ def home_page():
 
             <div class="hero-panel">
               <h1 class="hero-title">Your story, told in your <em>voice.</em></h1>
-              <p class="hero-sub">Locol Content AI plans, writes, and refines your posts — capturing exactly how you talk, so your story lands the way it deserves to.</p>
+              <p class="hero-sub">App Aftercare looks after the apps you've built and helps you tell their story. It plans, writes, and refines your posts — capturing exactly how you talk, so your story lands the way it deserves to.</p>
 
               <div class="hero-benefits-eyebrow">Why it works</div>
               <div class="hero-benefits">
@@ -810,7 +810,7 @@ HOME_STAGES = [
         "pill_accent": False,
         "description": "Paste some of your own writing, or describe how you write, and save it as a reusable voice profile. Pick it on a project so drafts sound like you.",
         "cta": "🎤 Manage Voices",
-        "target": "locol-lib/findYourVoice.py",
+        "target": "aftercare-lib/findYourVoice.py",
         "locked_note": None,
     },
     {
@@ -819,9 +819,9 @@ HOME_STAGES = [
         "title": "Business Survey",
         "pill": "Recommended start",
         "pill_accent": True,
-        "description": "Tell Locol Content AI about your business and expertise. You'll get back AI-generated story ideas to build on.",
+        "description": "Tell App Aftercare about your business and expertise. You'll get back AI-generated story ideas to build on.",
         "cta": "📝 Start Business Survey",
-        "target": "locol-lib/survey.py",
+        "target": "aftercare-lib/survey.py",
         "locked_note": None,
     },
     {
@@ -832,7 +832,7 @@ HOME_STAGES = [
         "pill_accent": False,
         "description": "Turn a story idea into a project, sharpen your angle, and brainstorm specific post ideas for review.",
         "cta": "🎯 Open Campaign Projects",
-        "target": "locol-lib/projectSurvey.py",
+        "target": "aftercare-lib/projectSurvey.py",
         "locked_note": None,
     },
     {
@@ -991,7 +991,7 @@ def render_stage_overview():
     <div class="stages-eyebrow">Your workflow</div>
     <div class="stages-title">Four stages to your next <em>post</em>.</div>
     <p class="stages-sub">
-      Locol Content AI turns what you know into content that sounds like you.
+      The content tools turn what you know into posts that sound like you.
       Stage 1 is optional — most people start with the Business Survey.
     </p>
     """, unsafe_allow_html=True)
@@ -1029,7 +1029,7 @@ def render_stage_overview():
 def _fetch_sidebar_projects():
     """Fetch the project list for the sidebar nav."""
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/get-projects/", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/get-projects/", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             return response.json()
         st.error(f"Failed to fetch projects ({response.status_code}): {response.text}")
@@ -1042,7 +1042,7 @@ def _fetch_sidebar_project_ideas(project_id):
     """Fetch a single project's ideas for the sidebar nav."""
     try:
         response = api_get(
-            f"{LOCOL_API_URL}/api/get-project-brainstorming-ideas",
+            f"{AFTERCARE_API_URL}/api/get-project-brainstorming-ideas",
             params={"project_id": project_id},
             headers=get_api_headers(),
             timeout=10
@@ -1096,7 +1096,7 @@ def render_business_survey_nav(pg, business_survey_page):
                         if on_survey_page:
                             st.rerun()
                         else:
-                            st.switch_page("locol-lib/survey.py")
+                            st.switch_page("aftercare-lib/survey.py")
 
 
 _idea_edit_in_progress = idea_edit_in_progress
@@ -1105,7 +1105,7 @@ _idea_edit_in_progress = idea_edit_in_progress
 def _fetch_sidebar_working_items():
     """Fetch the starred ideas for the sidebar's Hot List section (CORE-44, CORE-46)."""
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/working-items", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/working-items", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             return response.json().get("starred", [])
     except requests.exceptions.RequestException:
@@ -1169,7 +1169,7 @@ def render_campaign_projects_nav(pg, project_survey_page):
                 if on_project_page:
                     st.rerun()
                 else:
-                    st.switch_page("locol-lib/projectSurvey.py")
+                    st.switch_page("aftercare-lib/projectSurvey.py")
         with refresh_col:
             if st.button("🔄", key="nav_refresh_projects", help="Refresh project list", use_container_width=True):
                 st.session_state.pop("sidebar_nav_projects", None)
@@ -1213,7 +1213,7 @@ def render_campaign_projects_nav(pg, project_survey_page):
                         if already_here:
                             st.rerun()
                         else:
-                            st.switch_page("locol-lib/projectSurvey.py")
+                            st.switch_page("aftercare-lib/projectSurvey.py")
 
             if is_expanded:
                 ideas_cache = st.session_state.setdefault("sidebar_nav_ideas_cache", {})
@@ -1243,11 +1243,11 @@ def render_campaign_projects_nav(pg, project_survey_page):
                                 if already_here:
                                     st.rerun()
                                 else:
-                                    st.switch_page("locol-lib/projectSurvey.py")
+                                    st.switch_page("aftercare-lib/projectSurvey.py")
 
 
 def render_my_apps_nav(pg, my_apps_page):
-    """Global sidebar: 🧩 My Apps, above the Locol Content AI separator (CORE-61).
+    """Global sidebar: 🧩 My Apps, above the Content separator (CORE-61).
 
     One button per app (A–Z, with its worst open severity), opening that app's page
     (CORE-64). Drawn only while an app-scanner plugin is declared.
@@ -1320,14 +1320,14 @@ def render_settings_and_tools_nav(pg, config_manager_page, find_your_voice_page,
             if on_config_page:
                 st.rerun()
             else:
-                st.switch_page("locol-lib/configManager.py")
+                st.switch_page("aftercare-lib/configManager.py")
 
         on_voice_page = (pg.url_path == find_your_voice_page.url_path)
         if st.button("🎤 Find your voice", key="nav_find_your_voice", use_container_width=True):
             if on_voice_page:
                 st.rerun()
             else:
-                st.switch_page("locol-lib/findYourVoice.py")
+                st.switch_page("aftercare-lib/findYourVoice.py")
 
         if connect_assistant_page is not None:
             on_connect_page = (pg.url_path == connect_assistant_page.url_path)
@@ -1335,7 +1335,7 @@ def render_settings_and_tools_nav(pg, config_manager_page, find_your_voice_page,
                 if on_connect_page:
                     st.rerun()
                 else:
-                    st.switch_page("locol-lib/assistantTokens.py")
+                    st.switch_page("aftercare-lib/assistantTokens.py")
 
         # A link, not a page: the guide opens in its own window (helpLinks.py).
         help_button(align="left")
@@ -1348,22 +1348,22 @@ init_auth_session()
 
 # Create pages using st.Page
 home = st.Page(home_page, title="🏠 Home", icon="🏠", default=True)
-hot_list = st.Page("locol-lib/hotList.py", title="🔥 Hot List", icon="🔥")
+hot_list = st.Page("aftercare-lib/hotList.py", title="🔥 Hot List", icon="🔥")
 
 # Survey pages (only if authenticated)
-business_survey = st.Page("locol-lib/survey.py", title="📝 Business Survey", icon="📝")
-project_survey = st.Page("locol-lib/projectSurvey.py", title="🎯 Campaign Projects", icon="🎯")
+business_survey = st.Page("aftercare-lib/survey.py", title="📝 Business Survey", icon="📝")
+project_survey = st.Page("aftercare-lib/projectSurvey.py", title="🎯 Campaign Projects", icon="🎯")
 
 # Configuration pages
-config_manager = st.Page("locol-lib/configManager.py", title="⚙️ Config Manager", icon="⚙️")
+config_manager = st.Page("aftercare-lib/configManager.py", title="⚙️ Config Manager", icon="⚙️")
 
 # Voice tools pages
-find_your_voice = st.Page("locol-lib/findYourVoice.py", title="Find your voice", icon="🎤")
+find_your_voice = st.Page("aftercare-lib/findYourVoice.py", title="Find your voice", icon="🎤")
 
 # Assistant tokens for the MCP interface (CORE-34). Registered only when MCP is on, so
 # without the flag the page doesn't exist at all.
 connect_assistant = (
-    st.Page("locol-lib/assistantTokens.py", title="🔌 Connect an AI assistant", icon="🔌")
+    st.Page("aftercare-lib/assistantTokens.py", title="🔌 Connect an AI assistant", icon="🔌")
     if MCP_ENABLED else None
 )
 
@@ -1371,7 +1371,7 @@ connect_assistant = (
 # BackEnd's /api/apps says (cached for the session by myAppsClient). Without one, the
 # page isn't registered and the sidebar is exactly what it was.
 my_apps = (
-    st.Page("locol-lib/myApps.py", title="🧩 My Apps", icon="🧩")
+    st.Page("aftercare-lib/myApps.py", title="🧩 My Apps", icon="🧩")
     if st.session_state.authenticated and sidebar_apps().get("available") else None
 )
 
@@ -1386,9 +1386,9 @@ if st.session_state.authenticated:
                                  + ([connect_assistant] if connect_assistant else [])
     })
     if my_apps:
-        # My Apps above everything Locol Content AI already had (CORE-61).
+        # My Apps above the content screens, which sit under a Content separator (CORE-61).
         render_my_apps_nav(pg, my_apps)
-        render_section_separator("Locol Content AI")
+        render_section_separator("Content")
     render_home_nav(pg, home)
     render_business_survey_nav(pg, business_survey)
     render_hot_list_nav(pg, hot_list, project_survey)

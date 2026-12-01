@@ -2,7 +2,7 @@ import requests
 import streamlit as st
 
 from apiClient import api_post, api_put, api_delete
-from apiClient import LOCOL_API_URL, LLM_REQUEST_TIMEOUT, get_api_headers
+from apiClient import AFTERCARE_API_URL, LLM_REQUEST_TIMEOUT, get_api_headers
 from helpLinks import title_with_help
 from voices import fetch_voices, name_exists
 
@@ -47,7 +47,7 @@ if st.button("Analyse Voice", type="primary"):
         with st.spinner("Analysing your writing style..."):
             try:
                 response = api_post(
-                    f"{LOCOL_API_URL}/api/findYourVoice",
+                    f"{AFTERCARE_API_URL}/api/findYourVoice",
                     json={"samples": samples},
                     headers=get_api_headers(),
                     timeout=LLM_REQUEST_TIMEOUT,
@@ -91,7 +91,7 @@ if st.session_state.get("voice_prompt"):
         else:
             try:
                 resp = api_post(
-                    f"{LOCOL_API_URL}/api/voices",
+                    f"{AFTERCARE_API_URL}/api/voices",
                     json={"name": voice_name.strip(), "voice_prompt": st.session_state.voice_prompt},
                     headers=get_api_headers(),
                     timeout=10,
@@ -144,7 +144,7 @@ if created:
     else:
         try:
             resp = api_post(
-                f"{LOCOL_API_URL}/api/voices",
+                f"{AFTERCARE_API_URL}/api/voices",
                 json={"name": new_voice_name.strip(), "voice_prompt": new_voice_prompt.strip()},
                 headers=get_api_headers(),
                 timeout=10,
@@ -215,7 +215,7 @@ else:
                             else:
                                 try:
                                     resp = api_post(
-                                        f"{LOCOL_API_URL}/api/voices",
+                                        f"{AFTERCARE_API_URL}/api/voices",
                                         json={"name": new_name.strip(), "voice_prompt": edit_prompt.strip()},
                                         headers=get_api_headers(),
                                         timeout=10,
@@ -244,7 +244,7 @@ else:
                             else:
                                 try:
                                     resp = api_put(
-                                        f"{LOCOL_API_URL}/api/voices/{vid}",
+                                        f"{AFTERCARE_API_URL}/api/voices/{vid}",
                                         json={"name": edit_name.strip(), "voice_prompt": edit_prompt.strip()},
                                         headers=get_api_headers(),
                                         timeout=10,
@@ -276,7 +276,7 @@ else:
                     if st.button("🗑 Yes, Delete", key=f"confirm_del_{vid}", type="primary"):
                         try:
                             resp = api_delete(
-                                f"{LOCOL_API_URL}/api/voices/{vid}",
+                                f"{AFTERCARE_API_URL}/api/voices/{vid}",
                                 headers=get_api_headers(),
                                 timeout=10,
                             )

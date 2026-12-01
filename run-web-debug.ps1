@@ -14,12 +14,12 @@
     session or hot-reload behaviour.
 
 .PARAMETER BackendPort
-    Port for the FastAPI BackEnd. Defaults to $env:LOCOL_BACKEND_PORT, then 8000.
-    The value is exported to the Web process too, so its LOCOL_API_URL default
+    Port for the FastAPI BackEnd. Defaults to $env:AFTERCARE_BACKEND_PORT, then 8000.
+    The value is exported to the Web process too, so its AFTERCARE_API_URL default
     follows whichever port was actually used.
 
 .PARAMETER WebPort
-    Port for the Streamlit Web app. Defaults to $env:LOCOL_WEB_PORT, then 8501.
+    Port for the Streamlit Web app. Defaults to $env:AFTERCARE_WEB_PORT, then 8501.
 
 .EXAMPLE
     .\run-web-debug.ps1
@@ -29,8 +29,8 @@
 
 param(
     [switch]$DebugLogging,
-    [int]$BackendPort = $(if ($env:LOCOL_BACKEND_PORT) { $env:LOCOL_BACKEND_PORT } else { 8000 }),
-    [int]$WebPort = $(if ($env:LOCOL_WEB_PORT) { $env:LOCOL_WEB_PORT } else { 8501 })
+    [int]$BackendPort = $(if ($env:AFTERCARE_BACKEND_PORT) { $env:AFTERCARE_BACKEND_PORT } else { 8000 }),
+    [int]$WebPort = $(if ($env:AFTERCARE_WEB_PORT) { $env:AFTERCARE_WEB_PORT } else { 8501 })
 )
 
 $ErrorActionPreference = "Stop"
@@ -41,11 +41,11 @@ $ErrorActionPreference = "Stop"
 $env:VIRTUAL_ENV = $null
 
 # Both child processes inherit these. The BackEnd is started via the uvicorn CLI below
-# so it takes --port rather than this, but Web's LOCOL_API_URL default is derived from
-# LOCOL_BACKEND_PORT (see Web/src/locol-lib/apiClient.py) - without exporting it, a
+# so it takes --port rather than this, but Web's AFTERCARE_API_URL default is derived from
+# AFTERCARE_BACKEND_PORT (see Web/src/aftercare-lib/apiClient.py) - without exporting it, a
 # -BackendPort run would leave Web calling 8000 while the API listens elsewhere.
-$env:LOCOL_BACKEND_PORT = $BackendPort
-$env:LOCOL_WEB_PORT = $WebPort
+$env:AFTERCARE_BACKEND_PORT = $BackendPort
+$env:AFTERCARE_WEB_PORT = $WebPort
 
 $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $backendDir = Join-Path $repoRoot "BackEnd"
@@ -197,7 +197,7 @@ function Get-MissingKeyFiles {
     # they resolve against the process CWD, not against the module file. That only lands
     # on the repo-root keys/ because BackEnd runs with CWD=BackEnd\ and Web with
     # CWD=Web\ (see -WorkingDirectory and Push-Location below), so a *relative*
-    # LOCOL_*_LOCATION override has to be joined against the consuming service's
+    # AFTERCARE_*_LOCATION override has to be joined against the consuming service's
     # directory to match what the app will actually open.
     param(
         [string]$RepoRoot,
@@ -212,9 +212,9 @@ function Get-MissingKeyFiles {
         return Join-Path $ServiceDir $EnvValue
     }
 
-    $jwtDirWeb = Resolve-KeysDir -EnvValue $env:LOCOL_JWT_KEYS_LOCATION -ServiceDir $WebDir
-    $jwtDirBackend = Resolve-KeysDir -EnvValue $env:LOCOL_JWT_KEYS_LOCATION -ServiceDir $BackendDir
-    $dbKeyDir = Resolve-KeysDir -EnvValue $env:LOCOL_DB_ENCRYPTION_KEY_LOCATION -ServiceDir $BackendDir
+    $jwtDirWeb = Resolve-KeysDir -EnvValue $env:AFTERCARE_JWT_KEYS_LOCATION -ServiceDir $WebDir
+    $jwtDirBackend = Resolve-KeysDir -EnvValue $env:AFTERCARE_JWT_KEYS_LOCATION -ServiceDir $BackendDir
+    $dbKeyDir = Resolve-KeysDir -EnvValue $env:AFTERCARE_DB_ENCRYPTION_KEY_LOCATION -ServiceDir $BackendDir
 
     $required = @(
         @{ File = "private_key.pem";     Dir = $jwtDirWeb;     Pem = $true;

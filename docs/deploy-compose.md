@@ -1,4 +1,4 @@
-# Running Locol Content AI with Docker Compose
+# Running App Aftercare with Docker Compose
 
 This is the shortest path to a running install: one container on one host, started from a
 release download, with no clone and no toolchain. It suits a personal install, a team of
@@ -23,7 +23,7 @@ One container, three processes under supervisord, exactly as in
 
 **Plugins are not supported in this deployment yet.** The webhook plugin architecture
 ([plugins.md](./plugins.md)) is used by the hosted (Kubernetes) edition only. Compose
-leaves `LOCOL_PLUGINS_ENABLED` unset, so none of it runs.
+leaves `AFTERCARE_PLUGINS_ENABLED` unset, so none of it runs.
 
 Both published ports are needed. The Content Editor runs in your browser and calls the
 BackEnd directly, so `:8000` is not an internal detail — see
@@ -47,9 +47,9 @@ Every published release carries a ready-to-run archive built from
 [`publish-container.yml`](../.github/workflows/publish-container.yml):
 
 ```bash
-gh release download v0.2.0 --pattern 'locol-content-ai-*.tar.gz'
-tar -xzf locol-content-ai-0.2.0.tar.gz
-cd locol-content-ai-0.2.0
+gh release download v0.2.0 --pattern 'app-aftercare-*.tar.gz'
+tar -xzf app-aftercare-0.2.0.tar.gz
+cd app-aftercare-0.2.0
 ```
 
 Or download the `.zip` from the release page. It holds `docker-compose.yml`,
@@ -59,7 +59,7 @@ directories.
 **The compose file in the archive is pinned to that release's image** (`:0.2.0`, not
 `:latest`), so the download is reproducible — the workflow fails rather than ship a
 floating tag. The copy in the repository is not pinned: it tracks
-`${LOCOL_IMAGE_TAG:-latest}`, which is what you want from a clone.
+`${AFTERCARE_IMAGE_TAG:-latest}`, which is what you want from a clone.
 
 Running from a clone works too, and is the same two commands:
 
@@ -78,7 +78,7 @@ docker compose logs -f
 Then open `http://localhost:8501`, register an account, and choose a model in
 **⚙️ Config Manager → 🤖 LLMs**. A new account here comes with ready-to-fill example
 rows (`BackEnd/config/personal/llms/examples.yaml`, seeded because the compose file
-sets `LOCOL_CONFIG_PROFILE=personal`):
+sets `AFTERCARE_CONFIG_PROFILE=personal`):
 
 | Row | What it needs |
 |---|---|
@@ -98,7 +98,7 @@ current list if a call fails with "model not found".
 the compose file maps that name on Linux too (`extra_hosts`). Small local models are
 slower, and they follow the app's output instructions less reliably: HTML only, and
 the JSON format for ideas. Expect the occasional idea list that fails to parse, and
-regenerate. Each call is still bounded by `LOCOL_LLM_REQUEST_TIMEOUT` (180s), so a
+regenerate. Each call is still bounded by `AFTERCARE_LLM_REQUEST_TIMEOUT` (180s), so a
 very slow model shows the app's timeout message rather than hanging.
 
 Requirements: Docker with the Compose plugin (Docker Desktop includes it) and ~2 GB of
@@ -111,7 +111,7 @@ This is the part that differs from every other deployment. The image's entrypoin
 start-up artifact is missing before handing off to supervisord, so an empty `./data`
 becomes a working install with no setup step.
 
-It does that because `docker-compose.yml` sets **`LOCOL_BOOTSTRAP=true`**. Creating
+It does that because `docker-compose.yml` sets **`AFTERCARE_BOOTSTRAP=true`**. Creating
 artifacts is opt-in, and off in the image by default: a deployment that provisions these
 from outside the container — Kubernetes, with Secrets and a PVC — must not have them
 seeded underneath it, since a key generated inside a pod would be lost on the next
@@ -140,10 +140,10 @@ The contract matches that installer's, too, and is what makes a restart safe:
   naming the file. A mismatched key pair fails on every login, so guessing which half to
   replace would turn a clear failure into a silent one.
 - **Both the key paths it writes come from the variables the app reads** —
-  `LOCOL_JWT_KEYS_LOCATION` and `LOCOL_DB_ENCRYPTION_KEY_LOCATION` — so it cannot write
+  `AFTERCARE_JWT_KEYS_LOCATION` and `AFTERCARE_DB_ENCRYPTION_KEY_LOCATION` — so it cannot write
   somewhere the services do not look.
 
-Set `LOCOL_BOOTSTRAP=false` in `.env` to turn it off here too — the container then
+Set `AFTERCARE_BOOTSTRAP=false` in `.env` to turn it off here too — the container then
 reports what is missing, starts anyway, and fails at the point of use, which is what you
 want if you are supplying the keys yourself.
 
@@ -170,22 +170,22 @@ lose.
 
 ## 6. Reaching it from another machine
 
-The defaults assume you browse from the host running the container. `LOCOL_API_URL` and
-`LOCOL_WWW_URL` are handed to your *browser*
-([apiClient.py](../Web/src/locol-lib/apiClient.py)), so from anywhere else they must name
+The defaults assume you browse from the host running the container. `AFTERCARE_API_URL` and
+`AFTERCARE_WWW_URL` are handed to your *browser*
+([apiClient.py](../Web/src/aftercare-lib/apiClient.py)), so from anywhere else they must name
 an address the browser can reach. Copy `.env.example` to `.env` and set both:
 
 ```ini
-LOCOL_API_URL=http://192.168.1.10:8000
-LOCOL_WWW_URL=http://192.168.1.10:8000
+AFTERCARE_API_URL=http://192.168.1.10:8000
+AFTERCARE_WWW_URL=http://192.168.1.10:8000
 ```
 
-Set them if you change `LOCOL_BACKEND_PORT` too — that variable moves the *published*
+Set them if you change `AFTERCARE_BACKEND_PORT` too — that variable moves the *published*
 port, and these two URLs are the only thing that has to follow it. (The ports inside the
 container are fixed by the compose mappings; nothing else needs to stay in step.)
 
 Behind a reverse proxy terminating TLS, both become the public `https://` URL. Give the
-proxy a read timeout above `LOCOL_LLM_REQUEST_TIMEOUT` (default 180s) or it returns a 504
+proxy a read timeout above `AFTERCARE_LLM_REQUEST_TIMEOUT` (default 180s) or it returns a 504
 of its own before the app can report the timeout itself — the same constraint
 [05-ingress.yaml](../k8s/05-ingress.yaml) carries in Kubernetes.
 
@@ -223,8 +223,8 @@ line of the archive's `docker-compose.yml` and pull:
 docker compose pull && docker compose up -d
 ```
 
-`LOCOL_IMAGE_TAG` in `.env` has no effect on an archive: the release workflow replaces
-the `${LOCOL_IMAGE_TAG:-latest}` reference with a literal tag when it pins the image (§2).
+`AFTERCARE_IMAGE_TAG` in `.env` has no effect on an archive: the release workflow replaces
+the `${AFTERCARE_IMAGE_TAG:-latest}` reference with a literal tag when it pins the image (§2).
 It only selects the image when running from a clone of `deploy/compose/`.
 
 Data survives: it is on the host, and the entrypoint finds every artifact present and
@@ -239,20 +239,20 @@ variable reference, including the ones that only apply to a native run, is
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `LOCOL_IMAGE_TAG` | `latest` (pinned in a release archive) | Which published image to run |
-| `LOCOL_WEB_PORT` | `8501` | Published port for the UI. Host-side only |
-| `LOCOL_BACKEND_PORT` | `8000` | Published port for the API and Content Editor. Host-side only |
-| `LOCOL_API_URL` | `http://localhost:8000` | What the browser calls for the API. See [§6](#6-reaching-it-from-another-machine) |
-| `LOCOL_WWW_URL` | `http://localhost:8000` | Base URL for Content Editor links |
-| `LOCOL_LLM_REQUEST_TIMEOUT` | `180` | Seconds the UI waits on an LLM-backed request |
-| `LOCOL_PASSWORD_MIN_LENGTH` | `6` | Shortest password allowed at registration, in characters |
-| `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. Passwords over 72 bytes are refused regardless ([password-hashing.md §3](./password-hashing.md#3-what-happens-when-you-register)) |
+| `AFTERCARE_IMAGE_TAG` | `latest` (pinned in a release archive) | Which published image to run |
+| `AFTERCARE_WEB_PORT` | `8501` | Published port for the UI. Host-side only |
+| `AFTERCARE_BACKEND_PORT` | `8000` | Published port for the API and Content Editor. Host-side only |
+| `AFTERCARE_API_URL` | `http://localhost:8000` | What the browser calls for the API. See [§6](#6-reaching-it-from-another-machine) |
+| `AFTERCARE_WWW_URL` | `http://localhost:8000` | Base URL for Content Editor links |
+| `AFTERCARE_LLM_REQUEST_TIMEOUT` | `180` | Seconds the UI waits on an LLM-backed request |
+| `AFTERCARE_PASSWORD_MIN_LENGTH` | `6` | Shortest password allowed at registration, in characters |
+| `AFTERCARE_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. Passwords over 72 bytes are refused regardless ([password-hashing.md §3](./password-hashing.md#3-what-happens-when-you-register)) |
 | `DEBUG` | `false` | Verbose LLM/request logging |
-| `LOCOL_MCP_ENABLED` | `true` (set by the compose file; off in the image) | Lets an AI assistant work with your content at `LOCOL_API_URL/api/mcp`, using a token from **🔌 Connect an AI assistant** ([mcp.md](./mcp.md)). Set `false` to turn it off |
-| `LOCOL_MCP_OAUTH_ENABLED` | `false` | OAuth sign-in for assistants that can't take a token ([mcp.md §6](./mcp.md#6-signing-in-with-oauth)). Only useful when the install is reachable over https from the internet |
-| `LOCOL_WEB_URL` | `http://localhost:8501` | The web UI's address as your browser reaches it: where the OAuth consent screen opens |
-| `LOCOL_CONFIG_PROFILE` | `personal` (set by the compose file) | Adds the example LLM rows from `BackEnd/config/personal/` to each new account. Set it to an empty value to seed only Locol AI Default, as the cloud does |
-| `LOCOL_BOOTSTRAP` | `true` (set by the compose file; off in the image) | Whether the container creates missing keys and the accounts database ([§4](#4-what-the-first-start-creates)) |
+| `AFTERCARE_MCP_ENABLED` | `true` (set by the compose file; off in the image) | Lets an AI assistant work with your content at `AFTERCARE_API_URL/api/mcp`, using a token from **🔌 Connect an AI assistant** ([mcp.md](./mcp.md)). Set `false` to turn it off |
+| `AFTERCARE_MCP_OAUTH_ENABLED` | `false` | OAuth sign-in for assistants that can't take a token ([mcp.md §6](./mcp.md#6-signing-in-with-oauth)). Only useful when the install is reachable over https from the internet |
+| `AFTERCARE_WEB_URL` | `http://localhost:8501` | The web UI's address as your browser reaches it: where the OAuth consent screen opens |
+| `AFTERCARE_CONFIG_PROFILE` | `personal` (set by the compose file) | Adds the example LLM rows from `BackEnd/config/personal/` to each new account. Set it to an empty value to seed only App Aftercare Default, as the cloud does |
+| `AFTERCARE_BOOTSTRAP` | `true` (set by the compose file; off in the image) | Whether the container creates missing keys and the accounts database ([§4](#4-what-the-first-start-creates)) |
 
 `.env` is read by Compose to fill in the `${...}` references, and deliberately **not**
 passed into the container with `env_file`: the names used above for the *published* ports
@@ -265,7 +265,7 @@ sets are baked into the image and need no volume. To change them, see
 `/app/BackEnd/config` and `/app/Web/question-sets`.
 
 The Bifrost LLM gateway ([llm-keys.md](./llm-keys.md)) is off here: with
-`LOCOL_BIFROST_ENABLED` unset, every LLM call goes straight to the provider with the key
+`AFTERCARE_BIFROST_ENABLED` unset, every LLM call goes straight to the provider with the key
 on the user's own row. It is a multi-user spend-control layer, and
 [deploy-k8s.md](./deploy-k8s.md#optional-the-bifrost-llm-gateway) is where it belongs.
 
@@ -284,7 +284,7 @@ on the user's own row. It is a multi-user spend-control layer, and
   not a SQLite file. Nothing overwrites it, because that state is more likely a damaged
   database than a disposable one. Move it aside and restart — note that orphans the
   per-user databases beside it, which are named by the user ids it holds.
-- **`port is already allocated`.** Set `LOCOL_WEB_PORT` / `LOCOL_BACKEND_PORT` in `.env`,
+- **`port is already allocated`.** Set `AFTERCARE_WEB_PORT` / `AFTERCARE_BACKEND_PORT` in `.env`,
   and the two URLs to match if you moved the second ([§6](#6-reaching-it-from-another-machine)).
 - **The container is `unhealthy` but the app works.** The healthcheck polls Streamlit's
   `/_stcore/health` and allows 60s of start-up, which covers generating an RSA key pair
@@ -292,7 +292,7 @@ on the user's own row. It is a multi-user spend-control layer, and
 - **Login fails, or the logs show `unable to open database file`.** `./data` is not the
   directory this install was set up in, or was restored incompletely.
 - **The Content Editor opens blank, or saving a draft fails.** The browser cannot reach
-  `LOCOL_WWW_URL` / `LOCOL_API_URL` ([§6](#6-reaching-it-from-another-machine)).
+  `AFTERCARE_WWW_URL` / `AFTERCARE_API_URL` ([§6](#6-reaching-it-from-another-machine)).
 - **Content generation returns an error about the provider key.** No key is set on your
   account yet — Config Manager, per [§3](#3-start-it). The container never reads one from
   the environment.

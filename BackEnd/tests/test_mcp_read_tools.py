@@ -64,7 +64,7 @@ def test_overview_leads_with_starred_and_recent(campaign):
     assert project["name"] == "Bakery campaign"
     assert (project["post_ideas"], project["drafted"], project["starred"]) == (3, 1, 1)
     assert project["voice"] == "Plain"
-    assert overview["llm_in_use"] == "Locol AI Default"
+    assert overview["llm_in_use"] == "App Aftercare Default"
     # Never a key, URL or model.
     assert "APIkey" not in str(overview) and "sk-" not in str(overview)
 
@@ -101,7 +101,7 @@ def test_draft_formats_and_history(campaign):
 
     versions = campaign.call("get_draft_history", project_id="p1", idea_id="i2")["versions"]
     assert [v["text"] for v in versions] == ["## Fire\n\nSecond", "First **draft**"]
-    assert versions[0]["llm"] == "Locol AI Default"
+    assert versions[0]["llm"] == "App Aftercare Default"
     # The prompt sent to the LLM is never returned.
     assert all("query" not in v for v in versions)
 
@@ -130,9 +130,9 @@ def test_voices_and_channels(campaign):
 
 
 def test_resources(campaign):
-    assert "Hill Bakery" in campaign.read_resource("locol://business-survey")
-    assert campaign.read_resource("locol://projects/p1/ideas/i2/draft") == "## Fire\n\nSecond"
-    assert "Bakery campaign" in campaign.read_resource("locol://projects/p1")
+    assert "Hill Bakery" in campaign.read_resource("aftercare://business-survey")
+    assert campaign.read_resource("aftercare://projects/p1/ideas/i2/draft") == "## Fire\n\nSecond"
+    assert "Bakery campaign" in campaign.read_resource("aftercare://projects/p1")
 
 
 def test_read_tools_need_only_read(campaign):

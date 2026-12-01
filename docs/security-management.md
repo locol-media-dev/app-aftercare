@@ -266,10 +266,10 @@ defence in depth rather than the front line.
 
 **Model output — an allowlist, enforced on display.** This one is worth reading the
 reasoning for.
-[`Web/src/locol-lib/htmlSanitize.py`](../Web/src/locol-lib/htmlSanitize.py) exists because
+[`Web/src/aftercare-lib/htmlSanitize.py`](../Web/src/aftercare-lib/htmlSanitize.py) exists because
 generated content is rendered as formatted HTML. The system prompt *asks* the model for a
 small set of tags — and the docstring is blunt about why that isn't enough
-([:4-10](../Web/src/locol-lib/htmlSanitize.py#L4-L10)):
+([:4-10](../Web/src/aftercare-lib/htmlSanitize.py#L4-L10)):
 
 > A prompt is a request, not a guarantee - and prompt templates are user-editable in
 > Settings, so the system prompt itself can be replaced. This module enforces that
@@ -277,12 +277,12 @@ small set of tags — and the docstring is blunt about why that isn't enough
 > mean trusting the model with the browser.
 
 So the display side re-enforces it independently: thirteen allowed tags
-([:19-21](../Web/src/locol-lib/htmlSanitize.py#L19-L21)); `script` and `style` have their
+([:19-21](../Web/src/aftercare-lib/htmlSanitize.py#L19-L21)); `script` and `style` have their
 *contents* dropped rather than kept as text
-([:27](../Web/src/locol-lib/htmlSanitize.py#L27)); links keep only `href` and `title`, and
+([:27](../Web/src/aftercare-lib/htmlSanitize.py#L27)); links keep only `href` and `title`, and
 only for `http://`, `https://` or `mailto:` schemes, which is what blocks `javascript:`
-([:31](../Web/src/locol-lib/htmlSanitize.py#L31),
-[:47-60](../Web/src/locol-lib/htmlSanitize.py#L47-L60)); and every link gets
+([:31](../Web/src/aftercare-lib/htmlSanitize.py#L31),
+[:47-60](../Web/src/aftercare-lib/htmlSanitize.py#L47-L60)); and every link gets
 `rel="noopener noreferrer"` forced on. It's all stdlib — no sanitiser dependency to keep
 patched.
 
@@ -323,7 +323,7 @@ repeated here.
 
 The MCP interface ([mcp.md](./mcp.md)) shares these counters. A tool that reaches an LLM
 hits the same per-user counter as the REST route it mirrors, so the web app and an
-assistant spend one budget. Every MCP call also counts against `LOCOL_MCP_RATE_LIMIT`
+assistant spend one budget. Every MCP call also counts against `AFTERCARE_MCP_RATE_LIMIT`
 (120/minute) per token.
 
 The two IP-keyed limits have to be IP-keyed — there's no authenticated user yet. The
@@ -332,7 +332,7 @@ deliberate slowness.
 
 ## 7. The network edge
 
-**No cross-origin browser access by default.** `LOCOL_CORS_ALLOW_ORIGINS` is empty unless
+**No cross-origin browser access by default.** `AFTERCARE_CORS_ALLOW_ORIGINS` is empty unless
 an operator sets it, which makes the CORS middleware effectively inert
 ([main.py:101-112](../BackEnd/src/main.py#L101-L112)). The rationale at
 [:96-100](../BackEnd/src/main.py#L96-L100) is worth knowing: nothing needs it, because the
@@ -397,16 +397,16 @@ mounted as **read-only volumes** and the app is told only where to look
 
 | Secret | Holds | Mounted at |
 |---|---|---|
-| `locol-ai-jwt-keys` | `private_key.pem`, `public_key.pem`, `enc_private_key.pem`, `enc_public_key.pem` | `/keys`, read-only |
-| `locol-ai-db-key` | `db_encryption.key` | `/db-key`, read-only |
-| `locol-ai-secrets` | `LOCOL_BIFROST_ADMIN_TOKEN` — optional | env |
+| `aftercare-jwt-keys` | `private_key.pem`, `public_key.pem`, `enc_private_key.pem`, `enc_public_key.pem` | `/keys`, read-only |
+| `aftercare-db-key` | `db_encryption.key` | `/db-key`, read-only |
+| `aftercare-secrets` | `AFTERCARE_BIFROST_ADMIN_TOKEN` — optional | env |
 | `bifrost-secrets` | The real provider API keys | Bifrost pod only |
 
 That last row is the point of the Bifrost design: the credential that can actually spend
 money exists only inside the gateway pod, never in the app and never in a user's database.
 See [llm-keys.md §8](./llm-keys.md#8-what-a-virtual-key-actually-is).
 
-All user data lives on one `ReadWriteOnce` PVC, `locol-ai-storage`, mounted at
+All user data lives on one `ReadWriteOnce` PVC, `aftercare-storage`, mounted at
 `/app/BackEnd/db` ([02-storage.yaml](../k8s/02-storage.yaml)). That volume holds both the
 shared users table — usernames, emails, bcrypt hashes — and every per-user database with
 its encrypted API keys. **The encryption key must not be backed up alongside it**; the two
@@ -479,7 +479,7 @@ equivalent. All four severities are enabled by default, and the report is writte
 | Refusing to guess a database | [`get_current_user_db_path`](../BackEnd/src/db_manager.py#L46-L51) — db_manager.py:46-51 |
 | SQL identifier allowlist | [`quote_identifier`](../BackEnd/src/sql_identifiers.py#L23-L31) — sql_identifiers.py:23-31 |
 | Path containment | [`resolve_within`](../BackEnd/src/safe_paths.py#L12-L25) — safe_paths.py:12-25 |
-| HTML sanitising | [htmlSanitize.py](../Web/src/locol-lib/htmlSanitize.py) |
+| HTML sanitising | [htmlSanitize.py](../Web/src/aftercare-lib/htmlSanitize.py) |
 | Rate-limit keys | [`_rate_limit_key`](../BackEnd/src/main.py#L114-L121) / [`_user_rate_limit_key`](../BackEnd/src/main.py#L123-L130) |
 | CORS configuration | [main.py:101-112](../BackEnd/src/main.py#L101-L112), wired in at [k8s/01-configmap.yaml:92-103](../k8s/01-configmap.yaml#L92-L103) / [03-deployment.yaml:134-146](../k8s/03-deployment.yaml#L134-L146) |
 | TLS and routing | [k8s/05-ingress.yaml](../k8s/05-ingress.yaml) |
@@ -561,7 +561,7 @@ written down rather than forgotten.
 > save and before each call. Accepted residual risk until then.
 >
 > **OAuth client metadata is fetched from URLs strangers choose** (with
-> `LOCOL_MCP_OAUTH_ENABLED` on, [mcp.md §6](./mcp.md#6-signing-in-with-oauth)). A client
+> `AFTERCARE_MCP_OAUTH_ENABLED` on, [mcp.md §6](./mcp.md#6-signing-in-with-oauth)). A client
 > can name an https URL as its `client_id`, and BackEnd fetches it.
 > [`mcp_oauth.check_metadata_url`](../BackEnd/src/mcp_oauth.py) refuses:
 > - anything but https on port 443;

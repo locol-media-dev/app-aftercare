@@ -104,12 +104,12 @@ app = FastAPI(lifespan=lifespan)
 
 # No cross-origin browser access by default. Nothing needs it: the Content Editor
 # is served from /www by this same app, and Web talks to the API server-side with
-# requests, where CORS never applies. Set LOCOL_CORS_ALLOW_ORIGINS (comma-separated)
+# requests, where CORS never applies. Set AFTERCARE_CORS_ALLOW_ORIGINS (comma-separated)
 # only if you serve the editor from a different origin than the API - i.e. if
-# LOCOL_WWW_URL and LOCOL_API_URL point at different hosts.
+# AFTERCARE_WWW_URL and AFTERCARE_API_URL point at different hosts.
 _cors_origins = [
     origin.strip()
-    for origin in os.environ.get("LOCOL_CORS_ALLOW_ORIGINS", "").split(",")
+    for origin in os.environ.get("AFTERCARE_CORS_ALLOW_ORIGINS", "").split(",")
     if origin.strip()
 ]
 
@@ -142,8 +142,8 @@ def _user_rate_limit_key(request: Request) -> str:
 # use - a person clicking Submit Prompt manages a handful a minute - and far below
 # what a scripted token could burn. The batch limit is separate because
 # /api/generate-project-items fans out to one LLM call per selected idea.
-LLM_RATE_LIMIT = os.environ.get("LOCOL_LLM_RATE_LIMIT", "20/minute")
-LLM_BATCH_RATE_LIMIT = os.environ.get("LOCOL_LLM_BATCH_RATE_LIMIT", "5/minute")
+LLM_RATE_LIMIT = os.environ.get("AFTERCARE_LLM_RATE_LIMIT", "20/minute")
+LLM_BATCH_RATE_LIMIT = os.environ.get("AFTERCARE_LLM_BATCH_RATE_LIMIT", "5/minute")
 
 limiter = Limiter(key_func=_rate_limit_key)
 app.state.limiter = limiter
@@ -152,7 +152,7 @@ app.add_middleware(SlowAPIMiddleware)
 # /api/mcp goes to the MCP server (mcp_server/runtime.py), which authenticates with
 # assistant tokens and applies its own limits per tool. Added last, so it is outermost:
 # MCP traffic never reaches the REST routes, and REST traffic passes straight through.
-# A 404 while LOCOL_MCP_ENABLED is off.
+# A 404 while AFTERCARE_MCP_ENABLED is off.
 app.add_middleware(mcp_runtime.MCPDispatch)
 
 # The user guide as one static page, generated from docs/how-to-use.md by
@@ -316,7 +316,7 @@ async def _get_working_items(recent_limit: Optional[int] = Query(None, ge=1, le=
                              user_id: str = Depends(ensure_user_context)):
     """Starred ideas and the most recently worked-on ones, across projects (CORE-44).
 
-    recent_limit is clamped to 1-20; unset uses LOCOL_RECENT_ITEMS_LIMIT (default 5).
+    recent_limit is clamped to 1-20; unset uses AFTERCARE_RECENT_ITEMS_LIMIT (default 5).
     """
     from item_stars import working_items
     return await run_in_threadpool(working_items, recent_limit)
@@ -958,7 +958,7 @@ app.include_router(build_plugin_router(limiter))
 
 # OAuth sign-in for remote MCP clients (CORE-43). The metadata and /oauth/* routes are
 # public by necessity and rate-limited per IP; the two /api/oauth/* routes Web calls for
-# the consent screen take ensure_user_context. All 404 unless LOCOL_MCP_OAUTH_ENABLED.
+# the consent screen take ensure_user_context. All 404 unless AFTERCARE_MCP_OAUTH_ENABLED.
 import mcp_oauth
 app.include_router(mcp_oauth.build_router(limiter, _rate_limit_key, ensure_user_context))
 
@@ -1049,6 +1049,6 @@ if __name__ == "__main__":
     uvicorn.run(
         "main:app",
         host="0.0.0.0",
-        port=int(os.environ.get("LOCOL_BACKEND_PORT", "8000")),
+        port=int(os.environ.get("AFTERCARE_BACKEND_PORT", "8000")),
         reload=os.environ.get("DEBUG", "").lower() in ("true", "1", "yes"),
     )

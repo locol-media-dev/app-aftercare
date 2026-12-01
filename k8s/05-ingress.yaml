@@ -10,15 +10,15 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: locol-ai-ingress
-  namespace: locol-ai
+  name: aftercare-ingress
+  namespace: aftercare
   annotations:
     cert-manager.io/cluster-issuer: "letsencrypt-prod"
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
     nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
     # Content generation runs an LLM call per selected idea, so requests can
     # take minutes. Without these, nginx's 60s default cuts them off as a 504.
-    # Deliberately above LOCOL_LLM_REQUEST_TIMEOUT in 01-configmap.yaml (180) so
+    # Deliberately above AFTERCARE_LLM_REQUEST_TIMEOUT in 01-configmap.yaml (180) so
     # the app's own timeout always fires first and the user gets its error
     # message rather than an opaque 504 - raise both together.
     nginx.ingress.kubernetes.io/proxy-read-timeout: "240"
@@ -28,7 +28,7 @@ spec:
   tls:
   - hosts:
     - <YOUR_HOST>
-    secretName: locol-ai-tls
+    secretName: aftercare-tls
   rules:
   - host: <YOUR_HOST>
     http:
@@ -43,16 +43,16 @@ spec:
         pathType: Prefix
         backend:
           service:
-            name: locol-ai-plugin-api-blocked
+            name: aftercare-plugin-api-blocked
             port:
               name: blocked
       # OAuth sign-in for remote MCP clients (docs/mcp.md). Both must reach BackEnd, not
-      # the Web UI that "/" goes to; they answer 404 unless LOCOL_MCP_OAUTH_ENABLED.
+      # the Web UI that "/" goes to; they answer 404 unless AFTERCARE_MCP_OAUTH_ENABLED.
       - path: /oauth
         pathType: Prefix
         backend:
           service:
-            name: locol-ai-service
+            name: aftercare-service
             port:
               name: backend
       # Only the two OAuth metadata documents, not all of /.well-known: cert-manager's
@@ -61,34 +61,34 @@ spec:
         pathType: Prefix
         backend:
           service:
-            name: locol-ai-service
+            name: aftercare-service
             port:
               name: backend
       - path: /.well-known/oauth-protected-resource
         pathType: Prefix
         backend:
           service:
-            name: locol-ai-service
+            name: aftercare-service
             port:
               name: backend
       - path: /api
         pathType: Prefix
         backend:
           service:
-            name: locol-ai-service
+            name: aftercare-service
             port:
               name: backend
       - path: /www
         pathType: Prefix
         backend:
           service:
-            name: locol-ai-service
+            name: aftercare-service
             port:
               name: backend
       - path: /
         pathType: Prefix
         backend:
           service:
-            name: locol-ai-service
+            name: aftercare-service
             port:
               name: frontend

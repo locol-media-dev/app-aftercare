@@ -91,7 +91,7 @@ def get_selection() -> dict:
             return {
                 "llm_id": in_use,
                 "name": described.get("name") or in_use,
-                "has_key": True,          # a provider needs no key in Locol
+                "has_key": True,          # a provider needs no key in App Aftercare
                 "is_local_server": False,
                 "exists": True,
                 "chosen_was_deleted": chosen_missing,

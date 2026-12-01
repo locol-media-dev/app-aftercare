@@ -1,4 +1,4 @@
-"""Page objects for the Locol Content AI UI.
+"""Page objects for the App Aftercare UI.
 
 Two applications are covered:
 

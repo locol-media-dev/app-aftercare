@@ -51,7 +51,7 @@ NOT_EXPLAINED = "This check didn't start, so there's nothing to explain. Its mes
 # ---- templates -------------------------------------------------------------------
 
 def _prompts_dir() -> str:
-    location = os.environ.get("LOCOL_CONFIG_LOCATION", "./config")
+    location = os.environ.get("AFTERCARE_CONFIG_LOCATION", "./config")
     return os.path.join(location, "default", "scanPrompts")
 
 

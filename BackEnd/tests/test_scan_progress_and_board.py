@@ -226,7 +226,7 @@ def test_running_and_refused_runs_get_no_reading(http, scanner, fake_llm):
 
 def test_no_model_set_up_says_so(http, scanner, monkeypatch):
     import llm
-    monkeypatch.setattr(llm, "get_llm", lambda _id: {"id": "default", "name": "Locol AI Default",
+    monkeypatch.setattr(llm, "get_llm", lambda _id: {"id": "default", "name": "App Aftercare Default",
                                                       "APIstyle": "openai", "model": ""})
     _app, run = _finished_run(http, scanner)
     answer = http.post(f"/api/runs/{run['id']}/explain", json={})

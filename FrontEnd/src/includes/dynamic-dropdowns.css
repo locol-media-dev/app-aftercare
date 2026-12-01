@@ -39,7 +39,7 @@
     display: none;
   }
 
-  .locol-entry-container {
+  .aftercare-entry-container {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -49,16 +49,16 @@
     border-radius: 3px;
   }
 
-  .locol-entry-container:hover {
+  .aftercare-entry-container:hover {
     background-color: #e0e0e0;
   }
 
-  .locol-entry {
+  .aftercare-entry {
     flex-grow: 1;
     cursor: pointer;
   }
 
-  .locol-entry.selected {
+  .aftercare-entry.selected {
     background-color: #007bff;
     color: white;
     border-radius: 3px;

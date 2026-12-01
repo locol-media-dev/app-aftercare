@@ -38,7 +38,7 @@ def generator():
 @pytest.fixture(scope="module")
 def topics():
     # Loaded by path: helpTopics.py is pure data, so this needs no Streamlit.
-    return _load("helpTopics", WEB_SRC / "locol-lib" / "helpTopics.py")
+    return _load("helpTopics", WEB_SRC / "aftercare-lib" / "helpTopics.py")
 
 
 @pytest.fixture(scope="module")
@@ -103,7 +103,7 @@ def test_content_editor_help_link(editor, page):
     assert match, f"{editor} has no help link (rebuild FrontEnd if only the source has it)"
     link = match.group(0)
     assert 'href="/www/help/index.html#content-editor"' in link
-    assert 'target="locol-help"' in link and "noopener" not in link
+    assert 'target="aftercare-help"' in link and "noopener" not in link
     assert "content-editor" in _ids(page)
 
 
@@ -122,7 +122,7 @@ def test_served_without_login():
         response = client.get(url)
         assert response.status_code == 200, url
         assert response.headers["content-type"].startswith("text/html")
-        assert "Locol Content AI — Help" in response.text
+        assert "App Aftercare — Help" in response.text
     assert client.get("/www/help/help.css").status_code == 200
     # The help mount sits in front of /www; the editor must still be reachable.
     assert 'id="locol_display"' in client.get("/www/index.html").text

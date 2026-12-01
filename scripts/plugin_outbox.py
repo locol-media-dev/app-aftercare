@@ -13,11 +13,11 @@ rest anyway.
 `requeue` puts *dead* rows back to pending with a fresh attempt budget, due
 immediately. The running BackEnd's delivery loop picks them up within seconds. Use it
 once the plugin that was failing is healthy again. Dead rows are purged after
-LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS (default 30), so that is the window.
+AFTERCARE_PLUGINS_OUTBOX_RETENTION_DAYS (default 30), so that is the window.
 
 Standard library only, so it runs inside the container as-is:
 
-    kubectl -n locol-ai exec deploy/locol-ai -- python3 /app/scripts/plugin_outbox.py list --status dead
+    kubectl -n aftercare exec deploy/aftercare -- python3 /app/scripts/plugin_outbox.py list --status dead
 
 Safe alongside the running app: each command is one short transaction, with the same
 busy timeout BackEnd uses.

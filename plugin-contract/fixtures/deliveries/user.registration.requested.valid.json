@@ -7,12 +7,12 @@
   },
   "headers": {
     "Content-Type": "application/json",
-    "X-Locol-Contract-Version": "1.5.0",
-    "X-Locol-Delivery": "00000000-0000-4000-8000-000000000001",
-    "X-Locol-Event": "user.registration.requested",
-    "X-Locol-Signature": "v1=6aa4b09d59d970cccb6e0f917951018e318021068007e0812bdf4c6bcee040c3",
-    "X-Locol-Timestamp": "1791590400"
+    "X-Aftercare-Contract-Version": "2.0.0",
+    "X-Aftercare-Delivery": "00000000-0000-4000-8000-000000000001",
+    "X-Aftercare-Event": "user.registration.requested",
+    "X-Aftercare-Signature": "v1=cbf8965f33a26de173697bced1711cdfd1216c1f30e9f3f64ea399ff81e96658",
+    "X-Aftercare-Timestamp": "1791590400"
   },
-  "signing_secret": "locol-plugin-contract-test-only-secret-never-deploy",
+  "signing_secret": "aftercare-plugin-contract-test-only-secret-never-deploy",
   "verify_at": 1791590430
 }

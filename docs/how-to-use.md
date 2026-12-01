@@ -1,6 +1,6 @@
-# How to use Locol Content AI
+# How to use App Aftercare
 
-Locol Content AI turns what you already know — your business, your expertise, your hobbies —
+App Aftercare turns what you already know — your business, your expertise, your hobbies —
 into posts for your channels (Reddit, LinkedIn, Facebook, X, a blog, a newsletter, or
 your own), written in your voice. You get there in four stages: you tell the
 app about your business, it brainstorms **stories** worth telling; you pick one story
@@ -99,7 +99,7 @@ instead of this page each time you log in (see [Your Hot List](#hot-list)).
 
 The sidebar is your real navigation and stays with you everywhere. If your
 installation has scanners, it starts with **🧩 My Apps** (see [My Apps](#my-apps)),
-then a **Locol Content AI** heading with everything below:
+then a **App Aftercare** heading with everything below:
 
 - **🏠 Home** — back to the stage overview.
 - **📝 Business Survey** — expands to the four survey pages, so you can jump straight
@@ -425,7 +425,7 @@ Every idea is a card with a **View Details** panel and these controls:
 
 - **☆ / ⭐** — beside the title. Star the ideas you're working on: one click and it's
   saved. Starred ideas are listed together on the **🔥 Hot List** and under it in the
-  sidebar, and an AI assistant connected to Locol sees them first when you ask it to
+  sidebar, and an AI assistant connected to App Aftercare sees them first when you ask it to
   catch you up.
   Click **⭐** again to unstar. Deleting an idea, clearing the project or generating
   the ideas again removes their stars, since those ideas are gone.
@@ -455,7 +455,7 @@ move on.
 ### Your Hot List
 
 **🔥 Hot List** in the sidebar opens one screen with two tables, across all your
-projects. They're the same two lists an AI assistant connected to Locol gets when you
+projects. They're the same two lists an AI assistant connected to App Aftercare gets when you
 ask it to catch you up.
 
 - **⭐ Starred** — every idea you've starred, the most recently starred first.
@@ -553,9 +553,9 @@ with three tabs:
   first save). **At least one must be configured before any Generate button works.**
   - One row is marked **(in use)**. It writes your story ideas, post ideas, drafts,
     content snippets and voice analysis.
-  - Press **✅ Use for generation** on another row to switch. Until you do, **Locol AI
+  - Press **✅ Use for generation** on another row to switch. Until you do, **App Aftercare
     Default** is in use. If you delete the row in use, the page says so and goes back
-    to Locol AI Default.
+    to App Aftercare Default.
   - The Content Editor's LLM dropdown starts on the row in use, and you can still pick
     another for a single re-prompt.
 - **📺 Channels** — the platforms content can be written for. Each channel has:

@@ -33,7 +33,7 @@ Routes:
 The routes are always registered. With plugins disabled, or without a valid token,
 every one answers 401, so the route inventory (tests/test_route_auth.py) sees the
 same app in every edition. Each route is rate-limited per plugin (120/minute), keyed
-by plugin name, never by the token. Responses carry X-Locol-Contract-Version (success,
+by plugin name, never by the token. Responses carry X-Aftercare-Contract-Version (success,
 401, 403, 404 and 400; not FastAPI's own 422 or slowapi's 429), so a plugin can detect
 a contract mismatch at runtime.
 
@@ -58,7 +58,7 @@ from plugins.redemption import mint
 
 PREFIX = "/api/plugin/v1"
 RATE_LIMIT = "120/minute"
-CONTRACT_HEADER = "X-Locol-Contract-Version"
+CONTRACT_HEADER = "X-Aftercare-Contract-Version"
 
 _bearer = HTTPBearer(auto_error=False)
 

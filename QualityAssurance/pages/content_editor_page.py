@@ -92,7 +92,7 @@ class ContentEditorPage:
     @property
     def help_link(self) -> Locator:
         """❓ Help at the end of the top bar; opens the guide's editor section in the
-        shared `locol-help` window, never in this tab."""
+        shared `aftercare-help` window, never in this tab."""
         return self.page.locator("#help_link")
 
     @property
@@ -160,7 +160,7 @@ class ContentEditorPage:
     def select_channel(self, name: str) -> None:
         """Pick a channel; the prompt list then reloads for that channel's tags."""
         self.channel_dropdown.locator(".locol-single-entry").first.click()
-        self.channel_dropdown.locator(f'.locol-entry:text-is("{name}")').first.click()
+        self.channel_dropdown.locator(f'.aftercare-entry:text-is("{name}")').first.click()
         expect(self.channel_dropdown.locator(".locol-single-entry").first).to_have_text(name)
         # The list is rebuilt from /api/get-prompt-templates/<channel>; wait for it.
         self.page.wait_for_load_state("networkidle")

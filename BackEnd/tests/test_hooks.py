@@ -49,9 +49,9 @@ def two_plugins(plugins_config, first=None, second=None):
 
 
 def test_disabled_or_unsubscribed_is_allow_with_no_io(scripted, plugins_config, monkeypatch):
-    monkeypatch.delenv("LOCOL_PLUGINS_ENABLED")
+    monkeypatch.delenv("AFTERCARE_PLUGINS_ENABLED")
     assert hooks.run_decision_hook(EVENT, payload()) == hooks.ALLOW
-    monkeypatch.setenv("LOCOL_PLUGINS_ENABLED", "true")
+    monkeypatch.setenv("AFTERCARE_PLUGINS_ENABLED", "true")
     plugins_config([])
     assert hooks.run_decision_hook(EVENT, payload()) == hooks.ALLOW
     assert scripted.sent == {}
@@ -145,7 +145,7 @@ def test_plugins_are_called_concurrently(scripted, plugins_config):
 
 
 def test_budget_expiry_applies_on_failure(scripted, plugins_config, monkeypatch):
-    monkeypatch.setenv("LOCOL_PLUGINS_SYNC_BUDGET_SECONDS", "0.3")
+    monkeypatch.setenv("AFTERCARE_PLUGINS_SYNC_BUDGET_SECONDS", "0.3")
     two_plugins(plugins_config, second={"subscriptions": [
         {"event": EVENT, "mode": "sync", "on_failure": "allow"}]})
 

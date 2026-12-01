@@ -18,7 +18,7 @@ def _add_llm(llm_id="claude-x", key="sk-test", url=""):
 def test_default_until_chosen(user_db):
     assert resolve_pipeline_llm_id() == "default"
     selection = get_selection()
-    assert selection["llm_id"] == "default" and selection["name"] == "Locol AI Default"
+    assert selection["llm_id"] == "default" and selection["name"] == "App Aftercare Default"
     assert selection["chosen_was_deleted"] is False
 
 

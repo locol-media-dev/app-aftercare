@@ -28,7 +28,7 @@ from .streamlit_app import StreamlitPage
 QUESTION_SETS = ("Generated Story", "Default Question Set", "Tell your story")
 
 #: An idea's Platform is a select of the account's enabled channels, and Content Type
-#: offers every enabled channel's content types (Web/src/locol-lib/channelsClient.py).
+#: offers every enabled channel's content types (Web/src/aftercare-lib/channelsClient.py).
 #: These are the seeded defaults a new account starts with (CORE-29).
 SEEDED_CHANNELS = ("Reddit", "LinkedIn", "Facebook", "X", "Blog", "Newsletter")
 

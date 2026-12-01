@@ -270,7 +270,7 @@ function clearLLMAndChannelSelections() {
     llmDropdown.singleEntryDiv.textContent = 'None';
     // Remove selected class from all entries
     try {
-      Array.from(llmDropdown.scrollableContainer.querySelectorAll('.locol-entry')).forEach(entry => {
+      Array.from(llmDropdown.scrollableContainer.querySelectorAll('.aftercare-entry')).forEach(entry => {
         entry.classList.remove('selected');
       });
     } catch (e) {
@@ -287,7 +287,7 @@ function clearLLMAndChannelSelections() {
     channelDropdown.singleEntryDiv.textContent = 'None';
     // Remove selected class from all entries
     try {
-      Array.from(channelDropdown.scrollableContainer.querySelectorAll('.locol-entry')).forEach(entry => {
+      Array.from(channelDropdown.scrollableContainer.querySelectorAll('.aftercare-entry')).forEach(entry => {
         entry.classList.remove('selected');
       });
     } catch (e) {
@@ -305,7 +305,7 @@ function clearItemChannelLLMSelections() {
     itemDropdown.singleEntryDiv.textContent = 'None';
     // Remove selected class from all entries
     try {
-      Array.from(itemDropdown.scrollableContainer.querySelectorAll('.locol-entry')).forEach(entry => {
+      Array.from(itemDropdown.scrollableContainer.querySelectorAll('.aftercare-entry')).forEach(entry => {
         entry.classList.remove('selected');
       });
     } catch (e) {

@@ -1,8 +1,8 @@
 """Which plugins exist, where they live, what they receive. Loaded from plugins.yaml.
 
 The operator declares plugins in one file, `plugins.yaml` in
-LOCOL_PLUGINS_CONFIG_LOCATION (a ConfigMap in k8s), with each plugin's secrets in
-separate files under LOCOL_PLUGINS_SECRETS_LOCATION (a Secret volume). There is no
+AFTERCARE_PLUGINS_CONFIG_LOCATION (a ConfigMap in k8s), with each plugin's secrets in
+separate files under AFTERCARE_PLUGINS_SECRETS_LOCATION (a Secret volume). There is no
 UI and no per-user configuration: keeping URLs in operator hands is what keeps SSRF
 down to misconfiguration (egress.py). The file is read once, at startup or on first
 use. Changing it needs a rollout, like every other ConfigMap value.
@@ -10,7 +10,7 @@ use. Changing it needs a rollout, like every other ConfigMap value.
     plugins:
       - name: example-plugin                     # ^[a-z0-9-]+$, unique
         url: http://example-plugin:8080/hook     # checked by egress.py
-        contract: "^1.0"                         # plugin-contract range it was built for
+        contract: "^2.0"                         # plugin-contract range it was built for
         signing_secret_file: example-plugin.signing   # outbound HMAC secret
         api_token_file: example-plugin.token          # optional: inbound service API token
         owns_holds: [example_hold]               # holds it may place and lift
@@ -75,15 +75,15 @@ APP_SCANNER_EVENT_TIMEOUT_SECONDS = 5
 
 
 def llm_timeout_ceiling() -> int:
-    """The longest an llm.generate call may take: LOCOL_LLM_REQUEST_TIMEOUT less 10 s.
+    """The longest an llm.generate call may take: AFTERCARE_LLM_REQUEST_TIMEOUT less 10 s.
 
-    Web gives up on a generation request after LOCOL_LLM_REQUEST_TIMEOUT (default 180).
+    Web gives up on a generation request after AFTERCARE_LLM_REQUEST_TIMEOUT (default 180).
     The provider must give up first, so the person sees the provider's own error rather
     than Web's timeout. BackEnd and Web share one container in every deployment, so
     both read the same value.
     """
     try:
-        request_timeout = int(os.environ.get("LOCOL_LLM_REQUEST_TIMEOUT", "180"))
+        request_timeout = int(os.environ.get("AFTERCARE_LLM_REQUEST_TIMEOUT", "180"))
     except ValueError:
         request_timeout = 180
     return max(10, request_timeout - 10)
@@ -171,11 +171,11 @@ _lock = threading.Lock()
 # ---- loading ----------------------------------------------------------------
 
 def _config_dir() -> str:
-    return os.environ.get("LOCOL_PLUGINS_CONFIG_LOCATION", "./config/plugins")
+    return os.environ.get("AFTERCARE_PLUGINS_CONFIG_LOCATION", "./config/plugins")
 
 
 def _secrets_dir() -> str:
-    return os.environ.get("LOCOL_PLUGINS_SECRETS_LOCATION", "../keys/plugins")
+    return os.environ.get("AFTERCARE_PLUGINS_SECRETS_LOCATION", "../keys/plugins")
 
 
 def _read_secret(filename, label: str, what: str, errors: list) -> Optional[Secret]:
@@ -186,7 +186,7 @@ def _read_secret(filename, label: str, what: str, errors: list) -> Optional[Secr
     try:
         path = resolve_within(_secrets_dir(), filename)
     except ValueError:
-        errors.append(f"{label}: {what} {filename!r} is outside LOCOL_PLUGINS_SECRETS_LOCATION")
+        errors.append(f"{label}: {what} {filename!r} is outside AFTERCARE_PLUGINS_SECRETS_LOCATION")
         return None
     try:
         with open(path, "rb") as f:
@@ -230,7 +230,7 @@ def _parse_llm_provider(raw, label: str, errors: list) -> Optional[LlmProvider]:
     timeout = raw.get("timeout_seconds", min(DEFAULT_LLM_TIMEOUT_SECONDS, ceiling))
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout <= ceiling:
         errors.append(f"{where}: timeout_seconds must be a number above 0 and at most {ceiling} "
-                      f"(LOCOL_LLM_REQUEST_TIMEOUT less 10)")
+                      f"(AFTERCARE_LLM_REQUEST_TIMEOUT less 10)")
         return None
     default_when_ready = raw.get("default_when_ready", False)
     if not isinstance(default_when_ready, bool):
@@ -412,7 +412,7 @@ def _read_config(errors: list) -> Optional[list]:
         with open(path, "r", encoding="utf-8") as f:
             document = yaml.safe_load(f)
     except (OSError, ValueError):
-        errors.append(f"{CONFIG_FILENAME} not found or unreadable in LOCOL_PLUGINS_CONFIG_LOCATION ({_config_dir()})")
+        errors.append(f"{CONFIG_FILENAME} not found or unreadable in AFTERCARE_PLUGINS_CONFIG_LOCATION ({_config_dir()})")
         return None
     except yaml.YAMLError as e:
         mark = getattr(e, "problem_mark", None)

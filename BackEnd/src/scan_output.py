@@ -33,8 +33,8 @@ MASKS_FILE_NAME = "scan_output_masks.yaml"
 
 
 def _masks_file() -> str:
-    # The same root the seed loaders use (LOCOL_CONFIG_LOCATION, default ./config).
-    location = os.environ.get("LOCOL_CONFIG_LOCATION", "./config")
+    # The same root the seed loaders use (AFTERCARE_CONFIG_LOCATION, default ./config).
+    location = os.environ.get("AFTERCARE_CONFIG_LOCATION", "./config")
     return os.path.join(location, "default", MASKS_FILE_NAME)
 
 # CSI sequences (colours, cursor moves), OSC sequences (titles, links), and lone escapes.

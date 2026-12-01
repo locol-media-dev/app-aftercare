@@ -74,55 +74,55 @@
 
   "c299a5584900d5b437a479dcd7c3d189_0": {
     "author": "Mike Pun",
-    "comment": "load_channels.load_yaml_files: directory is derived from the operator-set LOCOL_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
+    "comment": "load_channels.load_yaml_files: directory is derived from the operator-set AFTERCARE_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
     "created_at": "2026-08-05T00:00:00Z",
     "false_positive": true
   },
   "c299a5584900d5b437a479dcd7c3d189_1": {
     "author": "Mike Pun",
-    "comment": "load_channels.load_yaml_files: directory is derived from the operator-set LOCOL_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
+    "comment": "load_channels.load_yaml_files: directory is derived from the operator-set AFTERCARE_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
     "created_at": "2026-08-05T00:00:00Z",
     "false_positive": true
   },
   "c299a5584900d5b437a479dcd7c3d189_2": {
     "author": "Mike Pun",
-    "comment": "load_channels.load_yaml_files: directory is derived from the operator-set LOCOL_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
+    "comment": "load_channels.load_yaml_files: directory is derived from the operator-set AFTERCARE_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
     "created_at": "2026-08-05T00:00:00Z",
     "false_positive": true
   },
   "10f50316347fcdee9f0826a29c0b80f1_0": {
     "author": "Mike Pun",
-    "comment": "load_llms.load_yaml_files: directory is derived from the operator-set LOCOL_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
+    "comment": "load_llms.load_yaml_files: directory is derived from the operator-set AFTERCARE_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
     "created_at": "2026-08-05T00:00:00Z",
     "false_positive": true
   },
   "10f50316347fcdee9f0826a29c0b80f1_1": {
     "author": "Mike Pun",
-    "comment": "load_llms.load_yaml_files: directory is derived from the operator-set LOCOL_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
+    "comment": "load_llms.load_yaml_files: directory is derived from the operator-set AFTERCARE_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
     "created_at": "2026-08-05T00:00:00Z",
     "false_positive": true
   },
   "10f50316347fcdee9f0826a29c0b80f1_2": {
     "author": "Mike Pun",
-    "comment": "load_llms.load_yaml_files: directory is derived from the operator-set LOCOL_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
+    "comment": "load_llms.load_yaml_files: directory is derived from the operator-set AFTERCARE_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
     "created_at": "2026-08-05T00:00:00Z",
     "false_positive": true
   },
   "ff4f1b7ddfa25cb46dc20ccdbf696072_0": {
     "author": "Mike Pun",
-    "comment": "load_prompts.load_yaml_files: directory is derived from the operator-set LOCOL_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
+    "comment": "load_prompts.load_yaml_files: directory is derived from the operator-set AFTERCARE_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
     "created_at": "2026-08-05T00:00:00Z",
     "false_positive": true
   },
   "ff4f1b7ddfa25cb46dc20ccdbf696072_1": {
     "author": "Mike Pun",
-    "comment": "load_prompts.load_yaml_files: directory is derived from the operator-set LOCOL_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
+    "comment": "load_prompts.load_yaml_files: directory is derived from the operator-set AFTERCARE_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
     "created_at": "2026-08-05T00:00:00Z",
     "false_positive": true
   },
   "ff4f1b7ddfa25cb46dc20ccdbf696072_2": {
     "author": "Mike Pun",
-    "comment": "load_prompts.load_yaml_files: directory is derived from the operator-set LOCOL_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
+    "comment": "load_prompts.load_yaml_files: directory is derived from the operator-set AFTERCARE_CONFIG_LOCATION env var, and entries are containment-checked by safe_paths.list_yaml_files(). Not reachable from request input.",
     "created_at": "2026-08-05T00:00:00Z",
     "false_positive": true
   },

@@ -1,15 +1,15 @@
 # Cluster-internal address for the proxy:
-#   http://bifrost.locol-ai.svc.cluster.local:8080
+#   http://bifrost.aftercare.svc.cluster.local:8080
 #
 # ClusterIP by design — this Service is intentionally NOT fronted by an Ingress.
 # Port 8080 also serves the admin web UI, which would leak the provider
-# configuration if published. Use `kubectl -n locol-ai port-forward svc/bifrost
+# configuration if published. Use `kubectl -n aftercare port-forward svc/bifrost
 # 8080:8080` to reach the UI.
 apiVersion: v1
 kind: Service
 metadata:
   name: bifrost
-  namespace: locol-ai
+  namespace: aftercare
   labels:
     app: bifrost
 spec:

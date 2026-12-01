@@ -1,7 +1,7 @@
 # App survey (CORE-56): what an app is, where its code is, and where it runs.
 #
 # Not a project question set: `project_survey: false` keeps it out of the list a new
-# campaign project chooses from. My Apps renders it (Web/src/locol-lib/myApps.py), and
+# campaign project chooses from. My Apps renders it (Web/src/aftercare-lib/myApps.py), and
 # BackEnd validates the answers and builds each scan's target from them (apps.py).
 #
 # The option texts below are matched by BackEnd/src/apps.py. Change one there too.
@@ -130,7 +130,7 @@ where_it_runs:
       value: ["Only on my computer while I work on it", "On the internet", "Both"]
   owner_confirmed:
     question: "Do you own this app, or have written permission to test it?"
-    help: "Scanning a site you don't own can be illegal. Locol only runs passive checks unless you say Yes."
+    help: "Scanning a site you don't own can be illegal. App Aftercare only runs passive checks unless you say Yes."
     type: selectbox
     required: true
     conditional_on:

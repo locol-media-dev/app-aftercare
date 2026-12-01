@@ -1,6 +1,6 @@
 """🔌 Connect an AI assistant: create, list and revoke assistant tokens (CORE-34).
 
-Only exists when the deployment has LOCOL_MCP_ENABLED on: the page isn't registered
+Only exists when the deployment has AFTERCARE_MCP_ENABLED on: the page isn't registered
 and the sidebar has no button for it otherwise (`Sidebar.has_connect_assistant()`).
 
 A new token is shown exactly once, in the first code block after **Create token**,
@@ -20,7 +20,7 @@ from .streamlit_app import StreamlitPage
 #: Checkbox keys on the create form, by scope.
 SCOPE_KEYS = {"read": "token_scope_read", "write": "token_scope_write", "generate": "token_scope_generate"}
 EXPIRY_LABELS = {30: "30 days", 90: "90 days", 365: "1 year"}
-TOKEN_RE = re.compile(r"lca_[A-Za-z0-9_\-]{20,}")
+TOKEN_RE = re.compile(r"aca_[A-Za-z0-9_\-]{20,}")
 
 
 class ConnectAssistantPage(StreamlitPage):
@@ -114,4 +114,4 @@ class ConnectAssistantPage(StreamlitPage):
             has_text="Download the skill")
 
     def oauth_hint(self) -> Locator:
-        return self.main.info("approve it when Locol asks")
+        return self.main.info("approve it when App Aftercare asks")

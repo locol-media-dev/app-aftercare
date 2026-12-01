@@ -129,7 +129,7 @@ def test_held_token_is_refused_when_plugins_enabled(registered_user, jwt_keys, m
     holds.place_hold(user_id, "example_hold", "p", "")
     # Enabled after registering: with no plugins.yaml in place, registration itself
     # would be refused (fail closed). Only the per-request check is under test here.
-    monkeypatch.setenv("LOCOL_PLUGINS_ENABLED", "true")
+    monkeypatch.setenv("AFTERCARE_PLUGINS_ENABLED", "true")
 
     response = _get_projects(user_id)
     assert response.status_code == 403
@@ -140,7 +140,7 @@ def test_held_token_is_refused_when_plugins_enabled(registered_user, jwt_keys, m
 
 
 def test_hold_check_is_skipped_when_plugins_disabled(registered_user, jwt_keys, monkeypatch):
-    monkeypatch.delenv("LOCOL_PLUGINS_ENABLED", raising=False)
+    monkeypatch.delenv("AFTERCARE_PLUGINS_ENABLED", raising=False)
     user_id = registered_user()
     holds.place_hold(user_id, "example_hold", "p", "")
 

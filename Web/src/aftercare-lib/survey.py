@@ -9,8 +9,8 @@ import requests
 import yaml
 from apiClient import api_get, api_post
 from apiClient import (
-    LOCOL_API_URL,
-    LOCOL_WWW_URL,
+    AFTERCARE_API_URL,
+    AFTERCARE_WWW_URL,
     LLM_REQUEST_TIMEOUT,
     LLM_TIMEOUT_DESCRIPTION,
     get_api_headers,
@@ -163,7 +163,7 @@ def send_to_brainstorm_llm(survey_data, strategic_data=None):
         
         # Send POST request to LLM endpoint
         response = api_post(
-            f"{LOCOL_API_URL}/api/invoke-brainstorm-llm",
+            f"{AFTERCARE_API_URL}/api/invoke-brainstorm-llm",
             json=combined_data,
             headers=get_api_headers(),
             timeout=LLM_REQUEST_TIMEOUT
@@ -186,7 +186,7 @@ def send_to_brainstorm_llm(survey_data, strategic_data=None):
         return {
             "success": False,
             "error": "Connection refused",
-            "message": f"Could not connect to LLM server at {LOCOL_API_URL}. Please ensure the server is running."
+            "message": f"Could not connect to LLM server at {AFTERCARE_API_URL}. Please ensure the server is running."
         }
     except requests.exceptions.Timeout:
         return {
@@ -205,7 +205,7 @@ def get_saved_story_ideas():
     """Retrieve previously saved story ideas from the backend"""
     try:
         response = api_get(
-            f"{LOCOL_API_URL}/api/get-story-ideas",
+            f"{AFTERCARE_API_URL}/api/get-story-ideas",
             headers=get_api_headers(),
             timeout=10
         )
@@ -226,7 +226,7 @@ def send_to_story_creation_llm(survey_data):
             "timestamp": datetime.now().isoformat()
         }
         response = api_post(
-            f"{LOCOL_API_URL}/api/invoke-story-creation-llm",
+            f"{AFTERCARE_API_URL}/api/invoke-story-creation-llm",
             json=payload,
             headers=get_api_headers(),
             timeout=LLM_REQUEST_TIMEOUT
@@ -236,7 +236,7 @@ def send_to_story_creation_llm(survey_data):
         else:
             return {"success": False, "error": f"HTTP {response.status_code}: {response.text}", "message": "Failed to generate story ideas"}
     except requests.exceptions.ConnectionError:
-        return {"success": False, "error": "Connection refused", "message": f"Could not connect to server at {LOCOL_API_URL}."}
+        return {"success": False, "error": "Connection refused", "message": f"Could not connect to server at {AFTERCARE_API_URL}."}
     except requests.exceptions.Timeout:
         return {"success": False, "error": "Request timeout", "message": f"Request timed out after {LLM_TIMEOUT_DESCRIPTION}."}
     except Exception as e:
@@ -255,7 +255,7 @@ def create_story_project(idea):
     """
     try:
         response = api_post(
-            f"{LOCOL_API_URL}/api/projects",
+            f"{AFTERCARE_API_URL}/api/projects",
             json={"name": idea.get('title') or None, "question_set": "Generated Story",
                   "story_idea_id": idea.get('id')},
             headers=get_api_headers(),
@@ -276,27 +276,27 @@ def save_business_survey_data(survey_data):
             "survey_data": survey_data,
             "timestamp": datetime.now().isoformat()
         }
-        response = api_post(f"{LOCOL_API_URL}/api/save-business-survey", json=payload, headers=get_api_headers(), timeout=10)
+        response = api_post(f"{AFTERCARE_API_URL}/api/save-business-survey", json=payload, headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             return {"success": True, "message": "Business survey saved successfully!"}
         else:
             return {"success": False, "message": f"Save failed: HTTP {response.status_code}"}
     except requests.exceptions.ConnectionError:
-        return {"success": False, "message": f"Could not connect to server at {LOCOL_API_URL}"}
+        return {"success": False, "message": f"Could not connect to server at {AFTERCARE_API_URL}"}
     except Exception as e:
         return {"success": False, "message": f"Error saving business survey: {str(e)}"}
 
 def get_business_survey_data():
     """Get business survey data from the API"""
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/get-business-survey", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/get-business-survey", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             return response.json()
         else:
             st.error(f"Failed to fetch business survey data: HTTP {response.status_code}")
             return {}
     except requests.exceptions.ConnectionError:
-        st.error(f"Could not connect to server at {LOCOL_API_URL}")
+        st.error(f"Could not connect to server at {AFTERCARE_API_URL}")
         return {}
     except Exception as e:
         st.error(f"Error fetching business survey data: {str(e)}")

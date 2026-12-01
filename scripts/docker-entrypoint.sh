@@ -11,14 +11,14 @@
 #   keys/db_encryption.key                                 Fernet key for LLM keys at rest
 #   BackEnd/db/persistent_data.sqlite                      the shared accounts database
 #
-# CREATING THEM IS OPT-IN: set LOCOL_BOOTSTRAP=true. Left unset, this script only looks
+# CREATING THEM IS OPT-IN: set AFTERCARE_BOOTSTRAP=true. Left unset, this script only looks
 # and reports, and creates nothing.
 #
 # That default is deliberately the cautious one, because the two deployments want
 # opposite things:
 #
 #   - A single-host `docker compose up` (docs/deploy-compose.md) has nowhere else for
-#     these to come from, so the compose file sets LOCOL_BOOTSTRAP=true and an empty
+#     these to come from, so the compose file sets AFTERCARE_BOOTSTRAP=true and an empty
 #     ./data becomes a working install with no setup step.
 #   - A Kubernetes deployment (docs/deploy-k8s.md) provisions all of them outside the
 #     pod - the keys as Secrets, the database on a PVC - and must NOT have artifacts
@@ -53,8 +53,8 @@ APP_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 #
 # The fallbacks match the app's own defaults, which are relative to BackEnd's working
 # directory - so an image built without the ENV block still agrees with the services.
-KEYS_DIR="${LOCOL_JWT_KEYS_LOCATION:-$APP_ROOT/keys}"
-DB_KEY_DIR="${LOCOL_DB_ENCRYPTION_KEY_LOCATION:-$KEYS_DIR}"
+KEYS_DIR="${AFTERCARE_JWT_KEYS_LOCATION:-$APP_ROOT/keys}"
+DB_KEY_DIR="${AFTERCARE_DB_ENCRYPTION_KEY_LOCATION:-$KEYS_DIR}"
 
 # Fixed by MAIN_DB_PATH in BackEnd/src/db_manager.py, which is relative to the
 # `directory=/app/BackEnd` supervisord runs the BackEnd from. The per-user databases
@@ -137,7 +137,7 @@ run_repo_script() {
 # --- Is creating artifacts switched on? --------------------------------------
 
 BOOTSTRAP=0
-case "${LOCOL_BOOTSTRAP:-}" in
+case "${AFTERCARE_BOOTSTRAP:-}" in
     1|true|TRUE|True|yes|YES|on|ON) BOOTSTRAP=1 ;;
 esac
 
@@ -164,7 +164,7 @@ key_file_ok "$DB_KEY_PATH" && DB_KEY_PRESENT=1
 DB_PRESENT=0
 db_file_ok && DB_PRESENT=1
 
-echo "Locol Content AI: checking start-up artifacts"
+echo "App Aftercare: checking start-up artifacts"
 note "JWT keys:       $KEYS_DIR"
 note "DB encryption:  $DB_KEY_DIR"
 note "Users database: $APP_ROOT/BackEnd/db"
@@ -172,7 +172,7 @@ note "Users database: $APP_ROOT/BackEnd/db"
 # --- Report-only mode (the default) ------------------------------------------
 
 if [ "$BOOTSTRAP" -eq 0 ]; then
-    step "Creating artifacts is off (LOCOL_BOOTSTRAP is not set)"
+    step "Creating artifacts is off (AFTERCARE_BOOTSTRAP is not set)"
 
     if [ -z "$MISSING_KEYS" ]; then
         note "Session-token key pairs: present"
@@ -198,10 +198,10 @@ if [ "$BOOTSTRAP" -eq 0 ]; then
          configured', and BackEnd will log the path it could not read.
 
          Supply them the way your deployment is meant to:
-           Kubernetes - as the locol-ai-jwt-keys and locol-ai-db-key Secrets
+           Kubernetes - as the aftercare-jwt-keys and aftercare-db-key Secrets
                         (docs/deploy-k8s.md section 4). This is the correct place:
                         a key generated in the pod is lost on the next restart.
-           single host - set LOCOL_BOOTSTRAP=true to have this container generate
+           single host - set AFTERCARE_BOOTSTRAP=true to have this container generate
                         them into its mounted volumes (docs/deploy-compose.md)."
     fi
 
@@ -209,7 +209,7 @@ if [ "$BOOTSTRAP" -eq 0 ]; then
     exec "$@"
 fi
 
-# --- Creation mode (LOCOL_BOOTSTRAP is on) -----------------------------------
+# --- Creation mode (AFTERCARE_BOOTSTRAP is on) -----------------------------------
 
 step "Session-token key pairs (4 files in $KEYS_DIR)"
 

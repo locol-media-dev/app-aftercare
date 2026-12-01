@@ -5,7 +5,7 @@
 .DESCRIPTION
     Writes db_encryption.key into -OutDir. BackEnd's config_manager.py,
     load_llms.py, and llm.py all read this same key via the
-    LOCOL_DB_ENCRYPTION_KEY_LOCATION env var (see BackEnd/src/db_crypto.py).
+    AFTERCARE_DB_ENCRYPTION_KEY_LOCATION env var (see BackEnd/src/db_crypto.py).
 
     The key is 32 cryptographically random bytes in URL-safe base64 - the
     format cryptography.fernet.Fernet expects.

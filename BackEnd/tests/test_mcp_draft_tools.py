@@ -14,7 +14,7 @@ def fake_writer(monkeypatch):
     state = {"replies": [], "prompts": [], "fail_on": None}
 
     class FakeAgent:
-        llm_selected = {"id": "default", "name": "Locol AI Default"}
+        llm_selected = {"id": "default", "name": "App Aftercare Default"}
 
         async def invoke(self, messages):
             prompt = str(messages)

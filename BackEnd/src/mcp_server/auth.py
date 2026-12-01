@@ -17,19 +17,19 @@ import assistant_tokens
 from assistant_tokens import Principal
 
 
-class LocolAccessToken(AccessToken):
+class AftercareAccessToken(AccessToken):
     """The SDK's AccessToken plus who it is for. client_id holds the token id."""
     user_id: str
     source: str = "manual"
 
 
-class LocolTokenVerifier(TokenVerifier):
+class AftercareTokenVerifier(TokenVerifier):
     async def verify_token(self, token: str) -> Optional[AccessToken]:
         # A shared-database lookup: off the event loop, like every other DB call here.
         principal = await run_in_threadpool(assistant_tokens.resolve, token)
         if principal is None:
             return None
-        return LocolAccessToken(
+        return AftercareAccessToken(
             token="",  # never kept: nothing downstream needs the secret itself
             client_id=principal.token_id,
             scopes=sorted(principal.scopes),
@@ -44,7 +44,7 @@ def current_principal() -> Optional[Principal]:
     access = get_access_token()
     # Only our own token type, and only with a user: a call without one is refused rather
     # than run as "nobody" or some default user (CORE-45, CLAUDE.md §4.2).
-    if not isinstance(access, LocolAccessToken) or not access.user_id:
+    if not isinstance(access, AftercareAccessToken) or not access.user_id:
         return None
     return Principal(user_id=access.user_id, token_id=access.client_id,
                      scopes=frozenset(access.scopes), expires_at=access.expires_at,

@@ -367,9 +367,9 @@ class StreamlitPage:
 
         The first is the one at the top right of the title row; some screens add
         one beside a section heading. Each opens the guide in the shared
-        `locol-help` window, so click them under `context.expect_page()`.
+        `aftercare-help` window, so click them under `context.expect_page()`.
         """
-        return self.main.root.locator(".locol-help a")
+        return self.main.root.locator(".aftercare-help a")
 
     def help_link(self) -> Locator:
         return self.help_links().first

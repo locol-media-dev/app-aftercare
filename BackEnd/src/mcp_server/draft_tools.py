@@ -6,9 +6,9 @@ Content Editor's History pane and as the idea's draft in the web app, and its
 get_draft_history labels it without guessing.
 
 - generate_drafts reuses process_generate_project_items - the REST drafting path -
-  with the surveys loaded server-side, a few ideas per call (LOCOL_MCP_MAX_DRAFTS_PER_CALL,
+  with the surveys loaded server-side, a few ideas per call (AFTERCARE_MCP_MAX_DRAFTS_PER_CALL,
   default 3), and an MCP progress notification after each one. Ideas are drafted one
-  after another and each can take up to LOCOL_LLM_REQUEST_TIMEOUT, which is why the cap
+  after another and each can take up to AFTERCARE_LLM_REQUEST_TIMEOUT, which is why the cap
   is small: a call has to finish inside the ingress read timeout and the client's own.
 - revise_draft re-prompts the latest version the way the Content Editor does: an
   editor template for the idea's channel (or the one named), with {Content} the

@@ -4,7 +4,7 @@ The guide is the static page BackEnd serves at /www/help/ (CORE-17). Help must n
 open in the app's own tab: navigating away ends the Streamlit session, and with it any
 survey answers not yet saved and everything the insights page keeps in session state.
 
-So the link names a window, target="locol-help". The first click opens a new tab or
+So the link names a window, target="aftercare-help". The first click opens a new tab or
 window (the browser's choice); later clicks, from any screen or from the Content
 Editor, send that same window to the new section instead of piling up tabs.
 
@@ -25,17 +25,17 @@ from contextlib import contextmanager
 
 import streamlit as st
 
-from apiClient import LOCOL_WWW_URL
+from apiClient import AFTERCARE_WWW_URL
 from helpTopics import CONTENTS, HELP_TOPICS
 from pluginActions import action_buttons, load_actions
 
-HELP_WINDOW = "locol-help"
+HELP_WINDOW = "aftercare-help"
 HELP_LABEL = "Help (opens in a separate window)"
 
 _STYLE = """<style>
-  .locol-help-right { text-align: right; }
-  .locol-help-left { text-align: left; }
-  .locol-help a {
+  .aftercare-help-right { text-align: right; }
+  .aftercare-help-left { text-align: left; }
+  .aftercare-help a {
     display: inline-block;
     padding: 2px 12px;
     border: 1px solid rgba(128, 128, 128, 0.45);
@@ -45,7 +45,7 @@ _STYLE = """<style>
     text-decoration: none;
     white-space: nowrap;
   }
-  .locol-help a:hover, .locol-help a:focus-visible { border-color: #ff4500; color: #ff4500; }
+  .aftercare-help a:hover, .aftercare-help a:focus-visible { border-color: #ff4500; color: #ff4500; }
 </style>"""
 
 
@@ -61,7 +61,7 @@ def help_url(topic=None):
         anchor = topic
     else:
         raise KeyError(f"Unknown help topic {topic!r}; add it to helpTopics.py and the guide")
-    return f"{LOCOL_WWW_URL}/www/help/index.html#{anchor}"
+    return f"{AFTERCARE_WWW_URL}/www/help/index.html#{anchor}"
 
 
 def help_button(topic=None, label="❓ Help", align="right"):
@@ -70,7 +70,7 @@ def help_button(topic=None, label="❓ Help", align="right"):
     Right-aligned on a screen (top right of its title row); the sidebar passes "left".
     """
     st.markdown(
-        f'{_STYLE}<div class="locol-help locol-help-{align}"><a href="{html.escape(help_url(topic))}" '
+        f'{_STYLE}<div class="aftercare-help aftercare-help-{align}"><a href="{html.escape(help_url(topic))}" '
         f'target="{HELP_WINDOW}" rel="help" aria-label="{HELP_LABEL}" title="{HELP_LABEL}">'
         f"{html.escape(label)}</a></div>",
         unsafe_allow_html=True,

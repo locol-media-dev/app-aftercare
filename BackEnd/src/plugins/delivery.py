@@ -16,8 +16,8 @@ connection to a plugin, so the rules below hold everywhere:
 - Logs carry plugin, event, delivery id, outcome and elapsed time. Never the request
   body (it may hold a password or an email), the response body, or the signature.
 
-Signing happens here too, so a body cannot leave unsigned: X-Locol-Event,
-X-Locol-Delivery, X-Locol-Timestamp, X-Locol-Signature and X-Locol-Contract-Version
+Signing happens here too, so a body cannot leave unsigned: X-Aftercare-Event,
+X-Aftercare-Delivery, X-Aftercare-Timestamp, X-Aftercare-Signature and X-Aftercare-Contract-Version
 are set on every call (signing.py, contract.py).
 """
 
@@ -33,7 +33,7 @@ from plugins.registry import MAX_TIMEOUT_SECONDS, Plugin
 from plugins.signing import sign
 
 MAX_RESPONSE_BYTES = 64 * 1024
-USER_AGENT = f"locol-content-ai-plugins/{PLUGIN_CONTRACT_VERSION}"
+USER_AGENT = f"app-aftercare-plugins/{PLUGIN_CONTRACT_VERSION}"
 
 _client: Optional[httpx.Client] = None
 _client_lock = threading.Lock()
@@ -89,11 +89,11 @@ def deliver(plugin: Plugin, event: str, delivery_id: str, body: bytes,
     headers = {
         "Content-Type": "application/json",
         "User-Agent": USER_AGENT,
-        "X-Locol-Event": event,
-        "X-Locol-Delivery": delivery_id,
-        "X-Locol-Timestamp": str(timestamp),
-        "X-Locol-Signature": sign(plugin.signing_secret.reveal(), timestamp, body),
-        "X-Locol-Contract-Version": PLUGIN_CONTRACT_VERSION,
+        "X-Aftercare-Event": event,
+        "X-Aftercare-Delivery": delivery_id,
+        "X-Aftercare-Timestamp": str(timestamp),
+        "X-Aftercare-Signature": sign(plugin.signing_secret.reveal(), timestamp, body),
+        "X-Aftercare-Contract-Version": PLUGIN_CONTRACT_VERSION,
     }
 
     started = time.monotonic()

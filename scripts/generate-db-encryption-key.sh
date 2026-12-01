@@ -6,7 +6,7 @@
 #
 # Writes db_encryption.key into --out-dir. BackEnd's config_manager.py,
 # load_llms.py, and llm.py all read this same key via the
-# LOCOL_DB_ENCRYPTION_KEY_LOCATION env var (see BackEnd/src/db_crypto.py).
+# AFTERCARE_DB_ENCRYPTION_KEY_LOCATION env var (see BackEnd/src/db_crypto.py).
 #
 # WARNING: unlike the JWT keypair, this key protects data at rest, not just
 # sessions. Once any APIkey values have been encrypted under a given key,

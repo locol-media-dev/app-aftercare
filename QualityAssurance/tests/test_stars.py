@@ -1,7 +1,7 @@
 """Starred post ideas in the web app, and their agreement with MCP (CORE-44).
 
 The campaign each test works on is made over MCP without any AI call (conftest.campaign),
-so these need LOCOL_MCP_ENABLED but no LLM. Each test checks one direction of the
+so these need AFTERCARE_MCP_ENABLED but no LLM. Each test checks one direction of the
 promise that a star set anywhere shows everywhere: the idea card, the sidebar's ⭐ in
 place of 💡, the ⭐ Working on section, and get_overview over MCP.
 """

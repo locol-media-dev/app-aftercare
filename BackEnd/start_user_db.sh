@@ -15,7 +15,7 @@ PERSISTENT_DB="/app/BackEnd/db/persistent_data.sqlite"
 USER_DB_DIR="/app/BackEnd/db/users"
 # Set in the image's ENV; the fallback keeps this correct when the script is run
 # outside the container, where that ENV doesn't apply.
-USER_DB_PORT="${LOCOL_USER_DB_PORT:-8081}"
+USER_DB_PORT="${AFTERCARE_USER_DB_PORT:-8081}"
 
 # Check if persistent database exists
 if [ ! -f "$PERSISTENT_DB" ]; then

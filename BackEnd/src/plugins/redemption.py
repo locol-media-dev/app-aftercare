@@ -1,7 +1,7 @@
 """Redeemable hold links: a URL that lifts one hold when its owner opens it.
 
 A plugin marks a hold `"redeemable": true` in its sync decision (hooks.py). Core then
-mints a single-use token for it and puts `<LOCOL_WEB_URL>/?redeem=<token>` into the
+mints a single-use token for it and puts `<AFTERCARE_WEB_URL>/?redeem=<token>` into the
 `user.registered` event, delivered only to the plugin that owns the hold
 (events.build_envelope). The plugin emails it. When the person opens it, Web calls the
 public POST /api/holds/redeem, which lifts that one hold.
@@ -55,20 +55,20 @@ INVALID = Redemption(ok=False)
 
 
 def web_url() -> str:
-    """Web's public origin, from LOCOL_WEB_URL. Empty if unset."""
-    return os.environ.get("LOCOL_WEB_URL", "").strip().rstrip("/")
+    """Web's public origin, from AFTERCARE_WEB_URL. Empty if unset."""
+    return os.environ.get("AFTERCARE_WEB_URL", "").strip().rstrip("/")
 
 
 def web_url_problem() -> Optional[str]:
-    """Why LOCOL_WEB_URL cannot be used for links, or None. The registry reports it."""
+    """Why AFTERCARE_WEB_URL cannot be used for links, or None. The registry reports it."""
     url = web_url()
     if not url:
-        return "LOCOL_WEB_URL (Web's public address, used in redeem links) is required when plugins are enabled"
+        return "AFTERCARE_WEB_URL (Web's public address, used in redeem links) is required when plugins are enabled"
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname:
-        return f"LOCOL_WEB_URL {url!r} must be an http(s) URL such as https://app.example.com"
+        return f"AFTERCARE_WEB_URL {url!r} must be an http(s) URL such as https://app.example.com"
     if parts.query or parts.fragment:
-        return f"LOCOL_WEB_URL {url!r} must not carry a query string or fragment"
+        return f"AFTERCARE_WEB_URL {url!r} must not carry a query string or fragment"
     return None
 
 

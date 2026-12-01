@@ -15,7 +15,7 @@ from datetime import datetime
 import requests
 import streamlit as st
 
-from apiClient import LOCOL_API_URL, LOCOL_WWW_URL, api_get, api_put, get_api_headers
+from apiClient import AFTERCARE_API_URL, AFTERCARE_WWW_URL, api_get, api_put, get_api_headers
 from helpLinks import title_with_help
 from ideaStars import STAR_HELP, UNSTAR_HELP, idea_edit_in_progress, open_idea, set_idea_star, EDIT_IN_PROGRESS
 from plainText import escape_markdown
@@ -27,7 +27,7 @@ HEADERS = ["", "Idea", "Project", "Channel", "Draft", "Last worked on", ""]
 def _fetch_working_items():
     """{starred, recent, truncated}, or None when it can't be loaded."""
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/working-items", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/working-items", headers=get_api_headers(), timeout=10)
     except requests.exceptions.RequestException:
         return None
     if response.status_code != 200:
@@ -37,7 +37,7 @@ def _fetch_working_items():
 
 def _fetch_start_page():
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/start-page", headers=get_api_headers(), timeout=5)
+        response = api_get(f"{AFTERCARE_API_URL}/api/start-page", headers=get_api_headers(), timeout=5)
         if response.status_code == 200:
             return response.json().get("start_page", "home")
     except requests.exceptions.RequestException:
@@ -49,7 +49,7 @@ def _save_start_page():
     """on_change of the toggle: save at once, or put the toggle back and say so."""
     wanted = "hot_list" if st.session_state.get("hot_list_start_page") else "home"
     try:
-        response = api_put(f"{LOCOL_API_URL}/api/start-page", json={"start_page": wanted},
+        response = api_put(f"{AFTERCARE_API_URL}/api/start-page", json={"start_page": wanted},
                            headers=get_api_headers(), timeout=5)
         ok = response.status_code == 200
     except requests.exceptions.RequestException:
@@ -75,7 +75,7 @@ def _editor_url(project_id, idea_id):
     # The token rides in the URL fragment, never the query string - see the idea card
     # in projectSurvey.py for why.
     jwt_token = st.session_state.get("jwt_token", "")
-    return f"{LOCOL_WWW_URL}/www/index.html?project_id={project_id}&item_id={idea_id}#jwt={jwt_token}"
+    return f"{AFTERCARE_WWW_URL}/www/index.html?project_id={project_id}&item_id={idea_id}#jwt={jwt_token}"
 
 
 def _toggle(item, starred_now):
@@ -175,7 +175,7 @@ def hot_list_page():
 
     if not starred and not recent:
         if st.button("🎯 Go to Campaign Projects", key="hot_list_go_projects"):
-            st.switch_page("locol-lib/projectSurvey.py")
+            st.switch_page("aftercare-lib/projectSurvey.py")
 
 
 hot_list_page()

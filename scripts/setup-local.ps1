@@ -203,7 +203,7 @@ function Set-LlmField {
     return @($out)
 }
 
-Write-Host "Locol Content AI local setup" -ForegroundColor White
+Write-Host "App Aftercare local setup" -ForegroundColor White
 Write-Host "Repo root: $repoRoot" -ForegroundColor DarkGray
 
 # --- 1. Pre-flight -----------------------------------------------------------
@@ -389,7 +389,7 @@ if (-not (Test-Path -LiteralPath $llmYamlPath)) {
                 Write-Host "      1. .\run-web-debug.ps1, then open http://localhost:8501"
                 Write-Host "      2. Register an account"
                 Write-Host "      3. Sidebar '$([char]0x2699) Settings and Tools' -> '$([char]0x2699) Config Manager'"
-                Write-Host "      4. Tab 'LLMs' -> expand 'Locol AI Default' -> set 'API Key' -> 'Update'"
+                Write-Host "      4. Tab 'LLMs' -> expand 'App Aftercare Default' -> set 'API Key' -> 'Update'"
                 Write-Host ""
                 Write-Warning "llm.yaml is TRACKED BY GIT (unlike keys/, which is ignored). A key written here can be committed into your own repo, and it is seeded into every user's database rather than just yours."
                 Write-Host ""
@@ -428,7 +428,7 @@ if (-not (Test-Path -LiteralPath $llmYamlPath)) {
             $summary["LLM provider key"] = "written to llm.yaml ($newStyle)"
         } else {
             Write-Skip "llm.yaml still holds the placeholder. Set your key in the app:"
-            Write-Skip "  '$([char]0x2699) Config Manager' -> 'LLMs' -> 'Locol AI Default' -> 'API Key'"
+            Write-Skip "  '$([char]0x2699) Config Manager' -> 'LLMs' -> 'App Aftercare Default' -> 'API Key'"
             $summary["LLM provider key"] = "set it in the app (recommended)"
         }
     }
@@ -448,5 +448,5 @@ Write-Host "  .\run-web-debug.ps1"
 Write-Host ""
 Write-Host "Then open http://localhost:8501 and register an account."
 Write-Host "Set your LLM provider key there: '$([char]0x2699) Settings and Tools' -> '$([char]0x2699) Config Manager'"
-Write-Host "-> 'LLMs' -> 'Locol AI Default' -> 'API Key' -> 'Update'."
+Write-Host "-> 'LLMs' -> 'App Aftercare Default' -> 'API Key' -> 'Update'."
 Write-Host "See docs/deploy-local.md for ports, configuration and troubleshooting."

@@ -8,7 +8,7 @@ and sees the last use of.
 
 How it is kept safe:
 
-- **Stored as a hash.** `lca_` + 32 random bytes; only the SHA-256 is kept, the same
+- **Stored as a hash.** `aca_` + 32 random bytes; only the SHA-256 is kept, the same
   way redeem links are (plugins/redemption.py). bcrypt would add nothing for a 256-bit
   random secret, and a fast hash keeps the per-request lookup cheap. The token itself
   exists only in the one response that created it.
@@ -40,9 +40,9 @@ from fastapi import HTTPException
 import mcp_flags
 import shared_db
 
-TOKEN_PREFIX = "lca_"
+TOKEN_PREFIX = "aca_"
 TOKEN_BYTES = 32
-# A token is lca_ + 43 base64url characters. Anything much longer is not one of ours,
+# A token is aca_ + 43 base64url characters. Anything much longer is not one of ours,
 # and refusing it before hashing keeps a junk header from costing more than a compare.
 MAX_TOKEN_LENGTH = 200
 

@@ -3,6 +3,24 @@
 Versions follow semver: minor releases only add, major releases change or remove.
 Each entry names the core release it shipped in.
 
+## 2.0.0
+
+The product is renamed from Locol Content AI to App Aftercare (CORE-65). Only names
+change. Events, payloads, answers and the plugin service API are exactly as in 1.5.0.
+It's a major release because a 1.x plugin can't read 2.0 headers:
+
+- Headers: `X-Locol-Signature`, `X-Locol-Timestamp`, `X-Locol-Event`, `X-Locol-Delivery`
+  and `X-Locol-Contract-Version` are now `X-Aftercare-…`, with the same values and the
+  same signing.
+- `verify.py` reads the new headers and accepts major version 2.
+- The published test-only signing secret is now
+  `aftercare-plugin-contract-test-only-secret-never-deploy`, so every signed fixture is
+  regenerated.
+- Plugin env vars in the examples are `AFTERCARE_*` (were `LOCOL_*`).
+
+To upgrade a plugin, re-vendor `verify.py` and the fixtures, rename the headers it reads,
+and declare `contract: "^2.0"`.
+
 ## 1.5.0
 
 Additions only. Plugins built for 1.0 … 1.4 keep working, and a 1.4 scanner's runs

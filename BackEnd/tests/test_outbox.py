@@ -72,7 +72,7 @@ def test_enqueue_rolls_back_with_the_action(env):
 
 
 def test_enqueue_is_a_no_op_when_disabled(env, monkeypatch):
-    monkeypatch.delenv("LOCOL_PLUGINS_ENABLED")
+    monkeypatch.delenv("AFTERCARE_PLUGINS_ENABLED")
     assert emit() == 0
     assert rows(env["db"]) == []
 
@@ -127,7 +127,7 @@ def test_failure_backs_off_and_keeps_the_delivery_id(env):
 
 
 def test_dead_after_max_attempts(env, monkeypatch, capsys):
-    monkeypatch.setenv("LOCOL_PLUGINS_MAX_ATTEMPTS", "2")
+    monkeypatch.setenv("AFTERCARE_PLUGINS_MAX_ATTEMPTS", "2")
     env["outcome"]["first"] = "fail"
     emit()
     outbox.process_due()
@@ -172,7 +172,7 @@ def test_undecryptable_envelope_goes_dead(env):
 
 
 def test_purge_removes_old_finished_rows_only(env, monkeypatch):
-    monkeypatch.setenv("LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS", "30")
+    monkeypatch.setenv("AFTERCARE_PLUGINS_OUTBOX_RETENTION_DAYS", "30")
     env["outcome"]["second"] = "fail"
     emit()
     outbox.process_due()                      # first: delivered, second: pending

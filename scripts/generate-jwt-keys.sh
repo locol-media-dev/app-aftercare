@@ -15,7 +15,7 @@
 # Note the halves are held crosswise: each service has one private key and one
 # public key, so neither can both mint and read a token on its own. See
 # BackEnd/src/jwt_auth.py and Web/src/jwt_utils.py; both find this directory via
-# the LOCOL_JWT_KEYS_LOCATION env var.
+# the AFTERCARE_JWT_KEYS_LOCATION env var.
 #
 # Regenerating these pairs is cheap: it only invalidates existing sessions, so
 # users simply log in again.

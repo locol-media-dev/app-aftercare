@@ -1,6 +1,6 @@
-# Using Locol from your AI assistant (MCP)
+# Using App Aftercare from your AI assistant (MCP)
 
-Locol Content AI can be used from an AI assistant such as Claude through the
+App Aftercare can be used from an AI assistant such as Claude through the
 [Model Context Protocol](https://modelcontextprotocol.io) (MCP). The assistant can catch
 you up on your campaigns, help with your surveys, plan a series and draft posts, working
 as you, with the access you give it.
@@ -8,7 +8,7 @@ as you, with the access you give it.
 **Nothing is ever posted for you**, by the app or by an assistant. Every skill ends at a
 finished draft for you to copy to your channel.
 
-The MCP interface is off unless `LOCOL_MCP_ENABLED` is set. Docker Compose turns it on;
+The MCP interface is off unless `AFTERCARE_MCP_ENABLED` is set. Docker Compose turns it on;
 in Kubernetes the operator does ([deploy-k8s.md](./deploy-k8s.md)).
 
 ## What you can ask for
@@ -41,11 +41,11 @@ in Kubernetes the operator does ([deploy-k8s.md](./deploy-k8s.md)).
    `http://localhost:8000/api/mcp` on a Compose install.
 
 The page lists your tokens with when each was last used. **Revoke** stops a token at once.
-A user may hold up to 10 live tokens (`LOCOL_MCP_MAX_TOKENS_PER_USER`).
+A user may hold up to 10 live tokens (`AFTERCARE_MCP_MAX_TOKENS_PER_USER`).
 
 ### How tokens are kept
 
-- Tokens look like `lca_…`. Only a SHA-256 of each is stored, in the shared database
+- Tokens look like `aca_…`. Only a SHA-256 of each is stored, in the shared database
   ([assistant_tokens.py](../BackEnd/src/assistant_tokens.py)).
 - They are accepted at `/api/mcp` only, never by the REST API the web app uses.
 - Only a logged-in browser session can create or revoke them, so an assistant can't give
@@ -57,9 +57,9 @@ A user may hold up to 10 live tokens (`LOCOL_MCP_MAX_TOKENS_PER_USER`).
 
 | | |
 |---|---|
-| URL | `<LOCOL_API_URL>/api/mcp` |
+| URL | `<AFTERCARE_API_URL>/api/mcp` |
 | Transport | Streamable HTTP, **stateless**: no MCP session is kept between requests, so a restart between two calls costs the client nothing |
-| Auth | `Authorization: Bearer lca_…` only. No cookies, no query-string tokens, and session JWTs aren't accepted. Every failure is the same `401` |
+| Auth | `Authorization: Bearer aca_…` only. No cookies, no query-string tokens, and session JWTs aren't accepted. Every failure is the same `401` |
 | Code | [`BackEnd/src/mcp_server/`](../BackEnd/src/mcp_server/) |
 
 **Every tool runs as the token's user.** Each tool, prompt and resource goes through one
@@ -76,7 +76,7 @@ A guard test fails if anything in the catalogue skips the decorator.
 
 ### One assistant, one account
 
-An assistant token, or an OAuth connection, speaks for exactly one Locol user: the one
+An assistant token, or an OAuth connection, speaks for exactly one App Aftercare user: the one
 who created or approved it. Every call is about that user's data, whatever the
 assistant is asked to do. That is enforced in code, not left to the assistant
 (CORE-45):
@@ -104,19 +104,19 @@ the generating tools. If it calls one by name anyway, it's refused: "This assist
 doesn't have Generate access…".
 
 **Limits.**
-- Every call counts against `LOCOL_MCP_RATE_LIMIT` (120/minute per token).
+- Every call counts against `AFTERCARE_MCP_RATE_LIMIT` (120/minute per token).
 - Tools that reach an LLM also count against the same per-user limit as the REST route
-  they mirror (`LOCOL_LLM_RATE_LIMIT`, `LOCOL_LLM_BATCH_RATE_LIMIT`). The web app and the
+  they mirror (`AFTERCARE_LLM_RATE_LIMIT`, `AFTERCARE_LLM_BATCH_RATE_LIMIT`). The web app and the
   assistant share one budget.
 - The counters live in memory and reset on restart, like the REST ones.
 
-**Errors.** A failed call returns "Something went wrong on the Locol side. Try again in a
+**Errors.** A failed call returns "Something went wrong on the App Aftercare side. Try again in a
 moment. (ref 1a2b3c4d)". The detail goes to the server log under that reference. It never
 reaches the assistant. Messages written for the user, such as "No idea with that id.",
 are passed through as they are.
 
-**Host and Origin.** Requests must use one of our own hosts (from `LOCOL_API_URL` /
-`LOCOL_WWW_URL`, or localhost). A browser `Origin` from anywhere else is refused. That
+**Host and Origin.** Requests must use one of our own hosts (from `AFTERCARE_API_URL` /
+`AFTERCARE_WWW_URL`, or localhost). A browser `Origin` from anywhere else is refused. That
 keeps a web page from driving a local install's endpoint.
 
 **Logging.** One line per call: the tool name, token id (never the token), user id,
@@ -138,9 +138,9 @@ answers and drafts.
 | `get_draft_history` | Earlier versions, newest first, labelled generated, revised or saved by hand |
 | `list_voices` / `list_channels` | Saved voices; channels with their content types, guidance and max length |
 
-Resources, for clients that browse them: `locol://business-survey`, `locol://channels`,
-`locol://voices`, `locol://projects/{project_id}` and
-`locol://projects/{project_id}/ideas/{idea_id}/draft` (Markdown).
+Resources, for clients that browse them: `aftercare://business-survey`, `aftercare://channels`,
+`aftercare://voices`, `aftercare://projects/{project_id}` and
+`aftercare://projects/{project_id}/ideas/{idea_id}/draft` (Markdown).
 
 ### Business survey and story ideas
 
@@ -151,7 +151,7 @@ Resources, for clients that browse them: `locol://business-survey`, `locol://cha
 | `generate_story_ideas` | Generate (one AI call) | 3–5 story ideas from your **saved** survey. It replaces your current story ideas, so it refuses until called with `confirm_replace: true`. The survey must be complete. A failed or unreadable reply leaves your old ideas in place |
 
 The questions come from the same YAML files the web app uses
-(`LOCOL_QUESTION_SETS_LOCATION`, by default Web's own `question-sets/`).
+(`AFTERCARE_QUESTION_SETS_LOCATION`, by default Web's own `question-sets/`).
 
 ### Campaign projects
 
@@ -181,7 +181,7 @@ could each delete the other's new project.
 
 | Tool | Access | What it does |
 |---|---|---|
-| `generate_drafts` | Generate (one AI call per idea) | Drafts up to 3 ideas per call (`LOCOL_MCP_MAX_DRAFTS_PER_CALL`) from each channel's drafting template, in the project voice, and reports progress after each. One failure doesn't stop the rest. Counts once against the batch limit, like the web app's 🚀 Generate Content |
+| `generate_drafts` | Generate (one AI call per idea) | Drafts up to 3 ideas per call (`AFTERCARE_MCP_MAX_DRAFTS_PER_CALL`) from each channel's drafting template, in the project voice, and reports progress after each. One failure doesn't stop the rest. Counts once against the batch limit, like the web app's 🚀 Generate Content |
 | `revise_draft` | Generate (one AI call) | Re-prompts the latest draft with your instruction, as the Content Editor's re-prompt does: the channel's editor template, with `{Content}` set to the draft and `{Additional_Context}` to the instruction |
 | `save_draft` | Edit | Saves your own text as the newest version, without AI. Markdown, or HTML reduced to the same safe tags |
 
@@ -189,7 +189,7 @@ Every version lands in the Content Editor's **History** pane, and the idea card 
 newest. **Nothing is posted.**
 
 Why 3 per call: ideas are drafted one after another, and each can take up to
-`LOCOL_LLM_REQUEST_TIMEOUT` (180s). A call has to finish inside the ingress read timeout
+`AFTERCARE_LLM_REQUEST_TIMEOUT` (180s). A call has to finish inside the ingress read timeout
 (240s) and the assistant's own timeout. Raise the cap only together with those.
 
 ### Voices
@@ -229,7 +229,7 @@ committed skill is stale.
 
 ## 5. Trying it end to end
 
-A manual check against a Compose install (`LOCOL_MCP_ENABLED` is on there by default):
+A manual check against a Compose install (`AFTERCARE_MCP_ENABLED` is on there by default):
 
 1. In the web app, create a token with all three kinds of access on **🔌 Connect an AI
    assistant**. Add it to Claude Code with the command the page shows, or to another
@@ -252,12 +252,12 @@ A manual check against a Compose install (`LOCOL_MCP_ENABLED` is on there by def
 ## 6. Signing in with OAuth
 
 Some assistants can't be given a token. claude.ai custom connectors, for example, only
-connect by signing in. For those, an operator turns on `LOCOL_MCP_OAUTH_ENABLED`, which
-needs `LOCOL_WEB_URL` and, in Kubernetes, the `/oauth` and `/.well-known/oauth-*`
+connect by signing in. For those, an operator turns on `AFTERCARE_MCP_OAUTH_ENABLED`, which
+needs `AFTERCARE_WEB_URL` and, in Kubernetes, the `/oauth` and `/.well-known/oauth-*`
 ingress paths. Then:
 
-1. Add `<LOCOL_API_URL>/api/mcp` as a connector in the assistant.
-2. The assistant opens Locol's web app. Log in if you aren't already. A consent screen
+1. Add `<AFTERCARE_API_URL>/api/mcp` as a connector in the assistant.
+2. The assistant opens App Aftercare's web app. Log in if you aren't already. A consent screen
    shows the assistant's name, where it will return to, and what it will be able to do.
 3. **Allow** connects it. **Deny** refuses. Either way, press **Return to …** to go back
    to the assistant.
@@ -281,7 +281,7 @@ How it works ([mcp_oauth.py](../BackEnd/src/mcp_oauth.py)):
   `invalid_grant`.
 - **Registered clients have one owner.** A client registered at `/oauth/register` (one
   per assistant install) belongs to the first user who approves it. Anyone else sees
-  "This assistant was set up for a different Locol account. Connect it again from your
+  "This assistant was set up for a different App Aftercare account. Connect it again from your
   assistant." A client named by a metadata-document URL (claude.ai, for example) is the
   same URL for every user, so it has no owner. Each user who approves it gets a separate
   connection, and revoking one doesn't touch the others.

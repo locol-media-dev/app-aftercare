@@ -3,7 +3,7 @@
 A release produces two things:
 
 1. **An immutable container image** in GitHub Container Registry that a cluster can pull.
-2. **A Docker Compose package** attached to the release — `locol-content-ai-<version>.zip`
+2. **A Docker Compose package** attached to the release — `app-aftercare-<version>.zip`
    and `.tar.gz` — for people who want to run the app on one host rather than deploy it
    ([deploy-compose.md](deploy-compose.md)).
 
@@ -13,16 +13,39 @@ the image is built from the repo-root `Dockerfile` (the same image described in
 [deploy-k8s.md § 1](deploy-k8s.md#1-architecture-recap)), and the package is assembled
 from [`../deploy/compose/`](../deploy/compose).
 
-Package: **`ghcr.io/locol-media/locol-content-ai`**
+Package: **`ghcr.io/locol-media/app-aftercare`**
+
+## Upgrading from Locol Content AI (0.2.0)
+
+In 0.2.0 the product was renamed to **App Aftercare** (CORE-65). It's a clean break with
+no compatibility layer, so an install from 0.1.x needs these steps:
+
+- **Image:** `ghcr.io/locol-media/locol-content-ai` is now
+  `ghcr.io/locol-media/app-aftercare`. The release package is `app-aftercare-<version>`.
+- **Environment variables:** every `LOCOL_*` is now `AFTERCARE_*`, with the same names
+  otherwise. An old name is ignored silently, which means its default applies, so
+  rename them all in `.env`, the ConfigMap and any override.
+- **Kubernetes:** the namespace, Deployment, Service, ConfigMap, PVC and Secrets are
+  `aftercare…` instead of `locol-ai…`. Deploy into the new namespace, copy the volume's
+  data and the key Secrets across, then delete `locol-ai`.
+- **Compose:** the service and container are `aftercare`. Keep `./data`: the keys and
+  databases carry over.
+- **Assistant tokens:** they now start `aca_`. Old `lca_` tokens no longer work, so
+  issue new ones under **🔌 Connect an AI assistant**.
+- **Plugins:** the plugin contract is now 2.0.0 and its headers are `X-Aftercare-*`.
+  Every plugin needs a release built for `^2.0`.
+- **Existing accounts:** the marker LLM row is now called `App Aftercare Default`.
+  Accounts created before the rename keep a row called `Locol AI Default`, which Bifrost
+  provisioning no longer recognises. On the cloud edition, start those databases fresh.
 
 ## What publishes what
 
 | Trigger | Tags produced | Release assets |
 |---|---|---|
 | Push to `main` | `:edge`, `:main-<short-sha>` | — |
-| Release published, `v1.2.3` | `:1.2.3`, `:1.2`, `:1`, `:latest` | `locol-content-ai-1.2.3.{zip,tar.gz}` |
-| Release published, `v0.2.0` | `:0.2.0`, `:0.2`, `:latest` | `locol-content-ai-0.2.0.{zip,tar.gz}` |
-| Release published, `v1.0.0-rc.1` | `:1.0.0-rc.1`, and nothing else | `locol-content-ai-1.0.0-rc.1.{zip,tar.gz}` |
+| Release published, `v1.2.3` | `:1.2.3`, `:1.2`, `:1`, `:latest` | `app-aftercare-1.2.3.{zip,tar.gz}` |
+| Release published, `v0.2.0` | `:0.2.0`, `:0.2`, `:latest` | `app-aftercare-0.2.0.{zip,tar.gz}` |
+| Release published, `v1.0.0-rc.1` | `:1.0.0-rc.1`, and nothing else | `app-aftercare-1.0.0-rc.1.{zip,tar.gz}` |
 | `workflow_dispatch` | whatever the ref it runs from would produce | — |
 
 Three deliberate choices in that table:
@@ -43,14 +66,14 @@ exactly the thing someone should be able to download and try.
 ## The compose package
 
 The `package` job stages [`deploy/compose/`](../deploy/compose) into
-`locol-content-ai-<version>/`, adds `LICENSE`, `COPYRIGHT` and `THIRD-PARTY-NOTICES.md`
+`app-aftercare-<version>/`, adds `LICENSE`, `COPYRIGHT` and `THIRD-PARTY-NOTICES.md`
 (so the licence and notices travel with the package), and uploads a zip and a tarball
 to the release.
 
 Two things worth knowing about it:
 
 - **The packaged compose file is pinned** to `:<version>`, rewritten from the
-  `${LOCOL_IMAGE_TAG:-latest}` the repo copy carries. The job `grep`s to confirm the
+  `${AFTERCARE_IMAGE_TAG:-latest}` the repo copy carries. The job `grep`s to confirm the
   rewrite landed and fails if it did not — an archive that silently ran whatever
   `:latest` later became would defeat the point of downloading a version.
 - **It is a separate job** holding `contents: write`, which the build job deliberately
@@ -87,7 +110,7 @@ and uploads the package with `--clobber`.
 4. Confirm the tags landed:
 
    ```bash
-   docker buildx imagetools inspect ghcr.io/locol-media/locol-content-ai:0.2.0
+   docker buildx imagetools inspect ghcr.io/locol-media/app-aftercare:0.2.0
    ```
 
 5. Deploy it by pinning the tag in `k8s/03-deployment.yaml` and following
@@ -121,8 +144,8 @@ alongside the image:
 
 ```bash
 gh attestation verify \
-  oci://ghcr.io/locol-media/locol-content-ai:0.2.0 \
-  --repo locol-media/locol-content-ai
+  oci://ghcr.io/locol-media/app-aftercare:0.2.0 \
+  --repo locol-media/app-aftercare
 ```
 
 This proves the image was built by that workflow from this repo, which is worth
@@ -133,9 +156,9 @@ checking if an image shows up with a tag nobody remembers cutting.
 Version tags are immutable, so rollback is just re-pinning:
 
 ```bash
-kubectl set image deployment/locol-ai \
-  locol-ai=ghcr.io/locol-media/locol-content-ai:0.1.0 \
-  --namespace locol-ai
+kubectl set image deployment/aftercare \
+  aftercare=ghcr.io/locol-media/app-aftercare:0.1.0 \
+  --namespace aftercare
 ```
 
 Then make it durable by editing `image:` in `k8s/03-deployment.yaml` to match —
@@ -147,12 +170,12 @@ is a brief outage, not a rolling swap.
 
 Done once per repository, and not something the workflow can do for itself:
 
-1. The workflow must exist on `main` in `locol-media/locol-content-ai`. The image
+1. The workflow must exist on `main` in `locol-media/app-aftercare`. The image
    name comes from `${{ github.repository }}`, because `GITHUB_TOKEN` can only write
    to packages owned by the repo the workflow runs in — so running it from a fork
    publishes to the fork's own package, not upstream's.
 2. The first push creates the package, **private by default**. Set visibility under
-   repo → Packages → `locol-content-ai` → Package settings. Public is the simpler
+   repo → Packages → `app-aftercare` → Package settings. Public is the simpler
    choice and sits consistently with the GPLv3 source offer that goes with
    distributing the image (root `README.md`); private means every cluster needs a pull secret
    ([deploy-k8s.md](deploy-k8s.md#image-pull-secret-private-registries)).
@@ -170,6 +193,6 @@ afterwards — `uv sync --frozen` is the build step most sensitive to the resolv
 version, and both `uv.lock` files are lock-format revision 2:
 
 ```bash
-docker build -t locol-ai:check .
+docker build -t aftercare:check .
 cd BackEnd && uv run pytest tests/ -v
 ```

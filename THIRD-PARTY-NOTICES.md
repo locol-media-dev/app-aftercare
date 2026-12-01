@@ -1,6 +1,6 @@
 # Third-party notices
 
-Locol Content AI is licensed under the GNU General Public License v3.0 — see
+App Aftercare is licensed under the GNU General Public License v3.0 — see
 [LICENSE](./LICENSE) for the license text and [COPYRIGHT](./COPYRIGHT) for the
 project's own copyright notice. This file records the third-party components distributed
 **inside this repository** (vendored, not merely declared as dependencies), the

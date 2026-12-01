@@ -58,7 +58,7 @@ GOALS = [
 ]
 
 PAGE_1 = {
-    "business_name": "Locol Content AI",
+    "business_name": "App Aftercare",
     "business_description": (
         "I build a tool that helps people turn what they already know - their work, "
         "their expertise, their hobbies - into Reddit posts that a community actually "

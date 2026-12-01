@@ -89,7 +89,7 @@ def test_hot_list_shows_what_catch_me_up_shows(mcp, monkeypatch):
     to stay the same pair of lists get_overview hands an assistant."""
     from jwt_utils import create_jwt_token
 
-    monkeypatch.setenv("LOCOL_RECENT_ITEMS_LIMIT", "2")
+    monkeypatch.setenv("AFTERCARE_RECENT_ITEMS_LIMIT", "2")
     with db_manager.user_context(mcp.user_id):
         save_project_brainstorm_ideas("p1", [
             {"id": i, "title": f"Idea {i}", "description": "d", "content_type": "story",

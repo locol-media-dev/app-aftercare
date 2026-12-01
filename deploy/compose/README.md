@@ -1,4 +1,4 @@
-# Locol Content AI — Docker Compose
+# App Aftercare — Docker Compose
 
 An AI-assisted tool for telling your own story on the channels you already use, from "what do I even have to say?"
 through to a finished post. This package runs the whole thing — API, web UI and the
@@ -13,14 +13,14 @@ about 2 GB of disk. Nothing else: no Python, no clone, no setup script.
 If you are reading this inside an extracted release archive, skip ahead to
 [Start it](#start-it).
 
-Otherwise, download **`locol-content-ai-<version>.zip`** (Windows, macOS) or **`.tar.gz`**
+Otherwise, download **`app-aftercare-<version>.zip`** (Windows, macOS) or **`.tar.gz`**
 (Linux) from the [latest release][releases] — the package, not "Source code" — and
 extract it. On a server:
 
 ```bash
-gh release download --repo locol-media/locol-content-ai --pattern 'locol-content-ai-*.tar.gz'
-tar -xzf locol-content-ai-*.tar.gz
-cd locol-content-ai-*/
+gh release download --repo locol-media/app-aftercare --pattern 'app-aftercare-*.tar.gz'
+tar -xzf app-aftercare-*.tar.gz
+cd app-aftercare-*/
 ```
 
 ## Start it
@@ -46,7 +46,7 @@ Then tell it which model to use. Content generation needs this, and the package
 deliberately does not ask for a key up front:
 
 1. **⚙️ Settings and Tools** → **⚙️ Config Manager** → tab **🤖 LLMs**
-2. Expand **🤖 Locol AI Default**
+2. Expand **🤖 App Aftercare Default**
 3. Set **API Style** to your provider — `openai`, `gemini` or `claude`
 4. Set **Model** to a model name that provider offers, for example `gpt-4o-mini`,
    `gemini-2.0-flash` or `claude-sonnet-4-5`. The default row ships with no model, so
@@ -112,8 +112,8 @@ The common case is using the app from a *different* machine than the one running
 both URLs to the address your browser uses, because the app hands them to the browser:
 
 ```ini
-LOCOL_API_URL=http://192.168.1.10:8000
-LOCOL_WWW_URL=http://192.168.1.10:8000
+AFTERCARE_API_URL=http://192.168.1.10:8000
+AFTERCARE_WWW_URL=http://192.168.1.10:8000
 ```
 
 Both ports have to stay published for that: `:8501` serves the UI, and `:8000` serves the
@@ -129,13 +129,13 @@ This package pins the image to the release it came from — the `image:` line in
   extract the newer release, move `./data` (and `.env`, if you made one) into it, and run
   `docker compose up -d` there. You get that release's compose file and README as well.
 - **Edit the pin in place.** Change the version at the end of the `image:` line in
-  `docker-compose.yml`, for example to `ghcr.io/locol-media/locol-content-ai:0.3.0`, then:
+  `docker-compose.yml`, for example to `ghcr.io/locol-media/app-aftercare:0.3.0`, then:
 
   ```bash
   docker compose pull && docker compose up -d
   ```
 
-  `LOCOL_IMAGE_TAG` in `.env` does **not** do this here: it only applies to the
+  `AFTERCARE_IMAGE_TAG` in `.env` does **not** do this here: it only applies to the
   unpinned compose file in the repository.
 
 Your data survives: it is in `./data` on the host, not in the container. The entrypoint
@@ -156,8 +156,8 @@ with the older version — release tags never move.
   Docker Desktop on Windows and macOS handles this itself.
 
 - **`port is already allocated`** — something else holds 8501 or 8000. Change
-  `LOCOL_WEB_PORT` / `LOCOL_BACKEND_PORT` in `.env`, and if you change the second one,
-  set `LOCOL_API_URL` and `LOCOL_WWW_URL` to match.
+  `AFTERCARE_WEB_PORT` / `AFTERCARE_BACKEND_PORT` in `.env`, and if you change the second one,
+  set `AFTERCARE_API_URL` and `AFTERCARE_WWW_URL` to match.
 
 - **"found an incomplete set of session-token keys"** — some of the four `.pem` files in
   `data/keys` are gone. Nothing will overwrite the survivors, because a mismatched pair
@@ -170,7 +170,7 @@ with the older version — release tags never move.
   set up in, or was restored incompletely.
 
 - **The Content Editor opens blank, or saving a draft fails** — your browser cannot reach
-  `LOCOL_WWW_URL` / `LOCOL_API_URL`. From another machine these must not say `localhost`;
+  `AFTERCARE_WWW_URL` / `AFTERCARE_API_URL`. From another machine these must not say `localhost`;
   see [Configuration](#configuration).
 
 The full guide — what the entrypoint does, the reverse-proxy and Kubernetes paths, and
@@ -183,13 +183,13 @@ content with you in conversation. In the app, open **⚙️ Settings and Tools �
 🔌 Connect an AI assistant**, create a token, and paste the address and token it shows
 into your assistant. The token is shown once. It works only for your account, and you can
 revoke it there at any time. Nothing is ever posted for you. Set
-`LOCOL_MCP_ENABLED=false` in `.env` to turn it off. The [MCP guide][mcp] has the details.
+`AFTERCARE_MCP_ENABLED=false` in `.env` to turn it off. The [MCP guide][mcp] has the details.
 
 ## Security
 
 This stack has no TLS and no reverse proxy. That is fine on a machine you alone use; put
 it behind a proxy that terminates HTTPS before exposing it to anyone else, and keep its
-read timeout above `LOCOL_LLM_REQUEST_TIMEOUT`.
+read timeout above `AFTERCARE_LLM_REQUEST_TIMEOUT`.
 
 The database admin UI (sqlite-web, port 8080 inside the container) is intentionally not
 published — it has no login and can write to every account's data.
@@ -201,8 +201,8 @@ Copyright (C) 2026 Locol Media. GPLv3 — `LICENSE` is the license text and `COP
 the project's own notice. Third-party components keep their own licenses, listed in
 `THIRD-PARTY-NOTICES.md`.
 
-[releases]: https://github.com/locol-media/locol-content-ai/releases/latest
-[how-to-use]: https://github.com/locol-media/locol-content-ai/blob/main/docs/how-to-use.md
-[deploy-compose]: https://github.com/locol-media/locol-content-ai/blob/main/docs/deploy-compose.md
-[security]: https://github.com/locol-media/locol-content-ai/blob/main/docs/security-management.md
-[mcp]: https://github.com/locol-media/locol-content-ai/blob/main/docs/mcp.md
+[releases]: https://github.com/locol-media/app-aftercare/releases/latest
+[how-to-use]: https://github.com/locol-media/app-aftercare/blob/main/docs/how-to-use.md
+[deploy-compose]: https://github.com/locol-media/app-aftercare/blob/main/docs/deploy-compose.md
+[security]: https://github.com/locol-media/app-aftercare/blob/main/docs/security-management.md
+[mcp]: https://github.com/locol-media/app-aftercare/blob/main/docs/mcp.md

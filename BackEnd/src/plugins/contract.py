@@ -4,25 +4,25 @@ One version covers everything a plugin can depend on: the event catalogue, the
 envelope and signing, the decision response, redeem-link fields and the plugin
 service API (CORE-12). A minor bump only adds (events, optional fields, routes). A
 major bump changes or removes something. Every outbound delivery and every service
-API response carries it as X-Locol-Contract-Version.
+API response carries it as X-Aftercare-Contract-Version.
 
 Plugins live in separate repositories and are released on their own schedule, so each
-plugins.yaml entry declares the range it was built against (`contract: "^1.0"`), and
+plugins.yaml entry declares the range it was built against (`contract: "^2.0"`), and
 a plugin whose range this core does not satisfy is treated as misconfigured.
 
 Ranges use the npm/Cargo semver subset that plugin authors are likely to write, with
 no dependency: `^1.2`, `~1.2.3`, `1.2.3` (exact), and comparator lists such as
-`>=1.0, <2.0` (comma- or space-separated, all must hold).
+`>=2.0, <3.0` (comma- or space-separated, all must hold).
 """
 
 import re
 
-PLUGIN_CONTRACT_VERSION = "1.5.0"
+PLUGIN_CONTRACT_VERSION = "2.0.0"
 
 # The signing secret published with the conformance fixtures in plugin-contract/.
 # It is public by design, so a deployment configured with it is not secured at all;
 # registry.py refuses to load a plugin whose secret file contains it.
-TEST_ONLY_SIGNING_SECRET = "locol-plugin-contract-test-only-secret-never-deploy"
+TEST_ONLY_SIGNING_SECRET = "aftercare-plugin-contract-test-only-secret-never-deploy"
 
 _VERSION = re.compile(r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?$")
 _COMPARATOR = re.compile(r"^(>=|<=|>|<|=)?\s*(\S+)$")

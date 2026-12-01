@@ -1,6 +1,6 @@
 """🔌 Connect an AI assistant: create, list and revoke assistant tokens (CORE-34).
 
-Shown only when LOCOL_MCP_ENABLED is on. A new token is held in a local variable for
+Shown only when AFTERCARE_MCP_ENABLED is on. A new token is held in a local variable for
 the one run that created it and is never put in st.session_state, so a rerun - any
 click on this page - is enough to make it unrecoverable. That is the point: the page
 says it's shown once, and it is.
@@ -16,10 +16,10 @@ import requests
 import streamlit as st
 
 from apiClient import api_delete, api_get, api_post
-from apiClient import LOCOL_API_URL, MCP_OAUTH_ENABLED, get_api_headers
+from apiClient import AFTERCARE_API_URL, MCP_OAUTH_ENABLED, get_api_headers
 from plainText import escape_markdown
 
-MCP_URL = f"{LOCOL_API_URL.rstrip('/')}/api/mcp"
+MCP_URL = f"{AFTERCARE_API_URL.rstrip('/')}/api/mcp"
 
 SCOPE_LABELS = {
     "read": "Read: see your surveys, campaigns, ideas, drafts and voices",
@@ -37,7 +37,7 @@ def _when(ts):
 
 def _fetch_tokens():
     try:
-        response = api_get(f"{LOCOL_API_URL}/api/assistant-tokens", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/assistant-tokens", headers=get_api_headers(), timeout=10)
     except requests.exceptions.RequestException:
         st.error("Couldn't load your assistant tokens. Check your connection and reload.")
         return []
@@ -63,28 +63,28 @@ SKILL_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", 
 
 def _skill_bundle_zip():
     """The Agent Skill (examples/agent-skill/, CORE-42) as a zip, or None if absent."""
-    folder = os.path.join(SKILL_DIR, "locol-content-ai")
+    folder = os.path.join(SKILL_DIR, "app-aftercare")
     if not os.path.isdir(folder):
         return None
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for name in sorted(os.listdir(folder)):
-            archive.write(os.path.join(folder, name), f"locol-content-ai/{name}")
+            archive.write(os.path.join(folder, name), f"app-aftercare/{name}")
         for name in ("LICENSE", "NOTICE"):
             path = os.path.join(SKILL_DIR, name)
             if os.path.isfile(path):
-                archive.write(path, f"locol-content-ai/{name}")
+                archive.write(path, f"app-aftercare/{name}")
     return buffer.getvalue()
 
 
 def _client_snippets(token):
     claude_code = (
-        f'claude mcp add --transport http locol-content-ai {MCP_URL} '
+        f'claude mcp add --transport http app-aftercare {MCP_URL} '
         f'--header "Authorization: Bearer {token}"'
     )
     generic = json.dumps({
         "mcpServers": {
-            "locol-content-ai": {
+            "app-aftercare": {
                 "type": "http",
                 "url": MCP_URL,
                 "headers": {"Authorization": f"Bearer {token}"},
@@ -96,14 +96,14 @@ def _client_snippets(token):
 
 st.title("🔌 Connect an AI assistant")
 st.write(
-    "Let an AI assistant such as Claude work with your Locol content: catch you up, help "
+    "Let an AI assistant such as Claude work with your App Aftercare content: catch you up, help "
     "with your surveys, plan a campaign and draft posts. It works as you, with the access "
     "you give it. **Nothing is ever posted for you**, by the app or by an assistant."
 )
 if MCP_OAUTH_ENABLED:
     st.info(
         f"If your assistant connects by signing in (for example a claude.ai connector), "
-        f"just add **{MCP_URL}** there and approve it when Locol asks. You don't need a "
+        f"just add **{MCP_URL}** there and approve it when App Aftercare asks. You don't need a "
         f"token for that."
     )
 
@@ -118,7 +118,7 @@ with st.form("create_assistant_token", clear_on_submit=True):
 if submitted:
     try:
         response = api_post(
-            f"{LOCOL_API_URL}/api/assistant-tokens",
+            f"{AFTERCARE_API_URL}/api/assistant-tokens",
             json={"name": name, "scopes": chosen, "expires_days": EXPIRY_OPTIONS[expiry_label]},
             headers=get_api_headers(),
             timeout=10,
@@ -144,14 +144,14 @@ if submitted:
 
 st.subheader("Teach your assistant the steps")
 st.write(
-    "Download the Locol Content AI skill and add it to your assistant. It explains the "
+    "Download the App Aftercare skill and add it to your assistant. It explains the "
     "order of the steps, when to stop and ask you, and that nothing is ever posted. It "
     "works only with the connection above."
 )
 _skill_zip = _skill_bundle_zip()
 if _skill_zip is not None:
     st.download_button("⬇️ Download the skill (.zip)", data=_skill_zip,
-                       file_name="locol-content-ai-skill.zip", mime="application/zip")
+                       file_name="app-aftercare-skill.zip", mime="application/zip")
 else:
     st.caption("The skill isn't included in this installation.")
 
@@ -176,7 +176,7 @@ for token in tokens:
         if status == "active" and st.button("Revoke", key=f"revoke_{token['id']}", use_container_width=True):
             try:
                 response = api_delete(
-                    f"{LOCOL_API_URL}/api/assistant-tokens/{token['id']}",
+                    f"{AFTERCARE_API_URL}/api/assistant-tokens/{token['id']}",
                     headers=get_api_headers(), timeout=10,
                 )
             except requests.exceptions.RequestException:

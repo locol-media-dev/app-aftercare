@@ -113,7 +113,7 @@ def test_bad_llm_provider_blocks_like_any_config_error(plugins_config, block, fr
 
 
 def test_ceiling_follows_the_request_timeout(plugins_config, monkeypatch):
-    monkeypatch.setenv("LOCOL_LLM_REQUEST_TIMEOUT", "60")
+    monkeypatch.setenv("AFTERCARE_LLM_REQUEST_TIMEOUT", "60")
     state = plugins_config([provider_plugin()])
     assert any("at most 50" in e for e in state.errors), state.errors
 
@@ -134,7 +134,7 @@ def test_a_plugin_still_needs_subscriptions_or_a_provider(plugins_config):
 # ---- off by default -------------------------------------------------------------
 
 def test_plugins_off_means_default_and_no_calls(monkeypatch, user_db):
-    monkeypatch.delenv("LOCOL_PLUGINS_ENABLED", raising=False)
+    monkeypatch.delenv("AFTERCARE_PLUGINS_ENABLED", raising=False)
     registry.reset()
     calls = []
     monkeypatch.setattr(delivery, "deliver", lambda *a, **k: calls.append(a))

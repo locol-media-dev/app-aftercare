@@ -12,7 +12,7 @@ A background loop, started by main.py's lifespan only when plugins are enabled, 
 up due rows and sends them through delivery.deliver():
 
 - 2xx -> delivered. Anything else -> retried with backoff (30s, 2m, 10m, 1h, then
-  every 6h) up to LOCOL_PLUGINS_MAX_ATTEMPTS (default 8), then `dead` with an [ERROR].
+  every 6h) up to AFTERCARE_PLUGINS_MAX_ATTEMPTS (default 8), then `dead` with an [ERROR].
 - Delivery is at least once. A crash between the plugin's 2xx and the row update
   sends the event again after restart. delivery_id and the body are stored, so a
   retry is byte-identical apart from the signature timestamp, and plugins deduplicate
@@ -25,7 +25,7 @@ up due rows and sends them through delivery.deliver():
 What is stored: the envelope *without* sensitive fields (build_envelope is called
 without reveal_sensitive, and enqueue() checks again), Fernet-encrypted at rest
 because it holds emails and possibly a redeem link (db_crypto, CLAUDE.md §4.4).
-Delivered and dead rows are purged after LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS (default
+Delivered and dead rows are purged after AFTERCARE_PLUGINS_OUTBOX_RETENTION_DAYS (default
 30). That is also the window an operator has to requeue a dead row
 (scripts/plugin-outbox).
 
@@ -63,14 +63,14 @@ PENDING, DELIVERING, DELIVERED, DEAD = "pending", "delivering", "delivered", "de
 
 def max_attempts() -> int:
     try:
-        return max(1, int(os.environ.get("LOCOL_PLUGINS_MAX_ATTEMPTS", "8")))
+        return max(1, int(os.environ.get("AFTERCARE_PLUGINS_MAX_ATTEMPTS", "8")))
     except ValueError:
         return 8
 
 
 def retention_days() -> float:
     try:
-        return max(1.0, float(os.environ.get("LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS", "30")))
+        return max(1.0, float(os.environ.get("AFTERCARE_PLUGINS_OUTBOX_RETENTION_DAYS", "30")))
     except ValueError:
         return 30.0
 

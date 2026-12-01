@@ -17,7 +17,7 @@
     },
     "timeout_seconds": {
       "default": 120,
-      "description": "The llm.generate deadline. At most LOCOL_LLM_REQUEST_TIMEOUT less 10 seconds (170 by default).",
+      "description": "The llm.generate deadline. At most AFTERCARE_LLM_REQUEST_TIMEOUT less 10 seconds (170 by default).",
       "exclusiveMinimum": 0,
       "title": "Timeout Seconds",
       "type": "number"

@@ -37,7 +37,7 @@ class AssistantConsentPage(StreamlitPage):
         return self.main.info("An AI assistant is asking to connect")
 
     def expect_shown(self) -> None:
-        expect(self.main.text("wants to use your Locol Content AI account").first).to_be_visible(
+        expect(self.main.text("wants to use your App Aftercare account").first).to_be_visible(
             timeout=config.DEFAULT_TIMEOUT)
 
     def client_name(self) -> str:

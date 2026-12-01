@@ -1,6 +1,6 @@
-# Locol Content AI plugin contract
+# App Aftercare plugin contract
 
-This directory is everything a plugin needs to talk to Locol Content AI core,
+This directory is everything a plugin needs to talk to App Aftercare core,
 published as a versioned spec you can build and test against **without core's source**.
 
 It is licensed **Apache-2.0** ([LICENSE](./LICENSE), [NOTICE](./NOTICE)). The rest of
@@ -36,9 +36,9 @@ should reach:
 
 ```json
 {
-  "signing_secret": "locol-plugin-contract-test-only-secret-never-deploy",
+  "signing_secret": "aftercare-plugin-contract-test-only-secret-never-deploy",
   "verify_at": 1791590430,
-  "headers": { "X-Locol-Signature": "v1=…", "X-Locol-Timestamp": "…", "…": "…" },
+  "headers": { "X-Aftercare-Signature": "v1=…", "X-Aftercare-Timestamp": "…", "…": "…" },
   "body": "{\"event\":\"user.registered\",…}",
   "expect": { "signature_valid": true, "contract_compatible": true }
 }
@@ -56,7 +56,7 @@ a plugin configured with it.
 - **Transport.** A plugin may serve plain `http` when it runs as a Service in the same
   Kubernetes namespace as core. Anywhere else it must be `https`, unless the operator
   allow-lists the host. Plugin Services must not reuse names core reserves: Bifrost's
-  Service, or core's own (`locol-ai-service` by default).
+  Service, or core's own (`aftercare-service` by default).
 - **Signatures.** Verify every delivery (`verify.py`). Reject timestamps more than five
   minutes off.
 - **Delivery.** Sync calls must answer within the operator's timeout (at most 10s).
@@ -82,8 +82,8 @@ redeem-link fields and the service API.
   previous major for at least one minor release and log a warning for plugins still
   declaring it.
 
-Declare the range you support in your `plugins.yaml` entry (`contract: "^1.0"`). Core
-checks it at startup and on every delivery sends `X-Locol-Contract-Version`, which it
+Declare the range you support in your `plugins.yaml` entry (`contract: "^2.0"`). Core
+checks it at startup and on every delivery sends `X-Aftercare-Contract-Version`, which it
 also returns on service API responses.
 
 ## Contributing

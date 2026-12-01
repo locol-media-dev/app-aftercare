@@ -1,6 +1,6 @@
 """Path helpers for reading the YAML config directories.
 
-The config root comes from LOCOL_CONFIG_LOCATION (see config_manager.get_config_root),
+The config root comes from AFTERCARE_CONFIG_LOCATION (see config_manager.get_config_root),
 so it is operator-controlled rather than request-controlled. These helpers keep the
 reads confined to that root anyway, so a symlink or unexpected entry planted inside a
 config directory cannot pull in a file from elsewhere on the filesystem.

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Regenerate the Locol Content AI Agent Skill from the MCP workflows (CORE-42).
+"""Regenerate the App Aftercare Agent Skill from the MCP workflows (CORE-42).
 
 Usage:
     uv run --project BackEnd python scripts/build_agent_skill.py [--check]
 
-Writes examples/agent-skill/locol-content-ai/SKILL.md and reference.md from
+Writes examples/agent-skill/app-aftercare/SKILL.md and reference.md from
 BackEnd/src/mcp_server/workflows/*.md (the same text the MCP server offers as prompts)
 and from the server's tool catalogue. Generated and committed, like the help page, so
 the image build needs nothing extra; tests/test_mcp_workflows.py fails when the
@@ -15,7 +15,7 @@ import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT_DIR = os.path.join(ROOT, "examples", "agent-skill", "locol-content-ai")
+OUT_DIR = os.path.join(ROOT, "examples", "agent-skill", "app-aftercare")
 
 
 def build() -> dict:

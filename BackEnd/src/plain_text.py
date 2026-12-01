@@ -3,7 +3,7 @@
 These come from plugins (CORE-04) and are shown to people by Web (CORE-10), so they
 are data, never markup. This module only makes them safe to *store and carry*: one
 line, no control characters, bounded length. Escaping for display is Web's job
-(Web/src/locol-lib/plainText.py), because only the renderer knows its own syntax.
+(Web/src/aftercare-lib/plainText.py), because only the renderer knows its own syntax.
 """
 
 import re

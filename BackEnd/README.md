@@ -1,6 +1,6 @@
 # BackEnd
 
-The FastAPI service that powers Locol Content AI. It's the single source of truth for user accounts, per-user data, LLM configuration, and content generation — both the [Web](../Web) (Streamlit) app and the [FrontEnd](../FrontEnd) Content Editor talk to it as their API backend.
+The FastAPI service that powers App Aftercare. It's the single source of truth for user accounts, per-user data, LLM configuration, and content generation — both the [Web](../Web) (Streamlit) app and the [FrontEnd](../FrontEnd) Content Editor talk to it as their API backend.
 
 See the [root README](../README.md) for how this fits into the overall project, and [docs/deploy-k8s.md](../docs/deploy-k8s.md) for Kubernetes deployment.
 
@@ -15,25 +15,25 @@ Source lives in `src/`, grouped by concern:
 - `shared_db.py` — the one way to reach the shared database (`db/persistent_data.sqlite`): its path, connections with a busy timeout, and `init_shared_schema()` (users, account holds, plugin outbox, redeem tokens, assistant tokens and the OAuth tables), run at startup.
 - `holds.py` — account holds: named conditions (e.g. "email not verified") that keep an existing account out until lifted. Login reports them after a correct password; `ensure_user_context` refuses a held account's token (403 `account_on_hold`) when plugins are enabled.
 - `plain_text.py` — reduces untrusted short strings (plugin messages) to one bounded line.
-- `password_policy.py` — the registration password rule: configurable min/max length (`LOCOL_PASSWORD_MIN_LENGTH`/`_MAX_LENGTH`) plus bcrypt's fixed 72-byte limit.
+- `password_policy.py` — the registration password rule: configurable min/max length (`AFTERCARE_PASSWORD_MIN_LENGTH`/`_MAX_LENGTH`) plus bcrypt's fixed 72-byte limit.
 - `accounts.py` — deleting an account that never got in, on a plugin's request (CORE-15): only one held by that plugin, never logged in, never given a Bifrost key.
 - `sql_identifiers.py` — `quote_identifier()` and the `ALLOWED_TABLES` list every interpolated table name must be in. `safe_paths.py` keeps YAML config reads inside the config root.
 
-**AI assistants (MCP)** (inert unless `LOCOL_MCP_ENABLED`) — see [docs/mcp.md](../docs/mcp.md)
+**AI assistants (MCP)** (inert unless `AFTERCARE_MCP_ENABLED`) — see [docs/mcp.md](../docs/mcp.md)
 - `mcp_flags.py` — the MCP flags and limits, read on every request.
-- `assistant_tokens.py` — the assistant's credential: `lca_` tokens a user creates, scopes (read / write / generate) and revokes on Web's **🔌 Connect an AI assistant** page. Only a SHA-256 is stored, in the shared database.
+- `assistant_tokens.py` — the assistant's credential: `aca_` tokens a user creates, scopes (read / write / generate) and revokes on Web's **🔌 Connect an AI assistant** page. Only a SHA-256 is stored, in the shared database.
 - `mcp_server/` — the MCP server at `/api/mcp` (official MCP Python SDK, stateless Streamable HTTP):
   - `runtime.py` builds the server in the app's lifespan and routes `/api/mcp` to it;
   - `auth.py` turns a bearer token into the user it belongs to;
   - `context.py` holds `@user_tool`, which every tool, prompt and resource wears. It checks scope, holds and limits, **pins the call to the token's user** so nothing in it can reach another account (CORE-45), and turns failures into generic messages;
   - `read_tools.py`, `survey_tools.py`, `project_tools.py`, `idea_tools.py`, `draft_tools.py` and `voice_tools.py` hold the tools, with `lookups.py` for their shared reads;
   - `workflows.py` and `workflows/*.md` hold the guided workflows (MCP prompts), which also render the Agent Skill in [`examples/agent-skill/`](../examples/agent-skill/) (`scripts/build_agent_skill.py`).
-- `mcp_oauth.py` — OAuth 2.1 sign-in (authorization code + PKCE) for assistants that can't take a token (`LOCOL_MCP_OAUTH_ENABLED`). It issues ordinary assistant tokens. Each connection, and each client registered at `/oauth/register`, belongs to one user.
-- `question_sets.py` — reads the survey question sets (`LOCOL_QUESTION_SETS_LOCATION`) so the MCP survey tools can ask the same questions Web does.
+- `mcp_oauth.py` — OAuth 2.1 sign-in (authorization code + PKCE) for assistants that can't take a token (`AFTERCARE_MCP_OAUTH_ENABLED`). It issues ordinary assistant tokens. Each connection, and each client registered at `/oauth/register`, belongs to one user.
+- `question_sets.py` — reads the survey question sets (`AFTERCARE_QUESTION_SETS_LOCATION`) so the MCP survey tools can ask the same questions Web does.
 - `project_creation.py` — creating a campaign project as one inserted row (`POST /api/projects`), shared by Web and MCP, never by rewriting the list.
 - `html_markdown.py` — converts drafts between the editor's HTML and the Markdown an assistant reads and writes.
 
-**Plugins** (cloud only; inert unless `LOCOL_PLUGINS_ENABLED`) — see [docs/plugins.md](../docs/plugins.md)
+**Plugins** (cloud only; inert unless `AFTERCARE_PLUGINS_ENABLED`) — see [docs/plugins.md](../docs/plugins.md)
 - `plugins/registry.py` — loads and validates the operator's `plugins.yaml` and secrets; a bad config blocks registration, never crashes.
 - `plugins/egress.py`, `plugins/delivery.py` — which plugin URLs may be called, and the one client that calls them (signed, no redirects, short timeouts, no bodies in logs).
 - `plugins/events.py`, `plugins/signing.py` — the event catalogue, per-recipient envelopes, HMAC signatures.
@@ -55,7 +55,7 @@ Source lives in `src/`, grouped by concern:
 - `config_manager.py` — CRUD for a user's LLM/Channel/Prompt configs. LLM API keys are encrypted at rest and only ever returned to clients masked (last 4 characters visible).
 - `db_crypto.py` — Fernet encryption helpers used to store LLM API keys at rest. A value that won't decrypt is never assumed to be plaintext and never written back: `decrypt_value()` raises `UndecryptableValue`, and `decrypt_or_none()` returns `None` for callers that are only scanning for a marker prefix.
 - `load_channels.py`, `load_llms.py`, `load_prompts.py` — sync the default YAML config (see below) into a user's tables.
-- `bifrost_manager.py` — gives the LLM row named **`Locol AI Default`** a per-user [Bifrost](https://docs.getbifrost.ai/) virtual key, creating the customer and key if they don't exist and reusing them if they do, then repoints the row at the gateway (`APIstyle: openai`, `APIurl: <bifrost>/v1`, `APIkey:` the virtual key). Runs on registration and again from `db_manager.ensure_user_defaults_seeded()`, so it self-heals; once the row holds a key it costs one `SELECT`. Off unless `LOCOL_BIFROST_URL` is set; failures are logged (with a backoff) and never block a request. `load_llms.py` skips resyncing rows holding a virtual key so a config reload can't revert the routing.
+- `bifrost_manager.py` — gives the LLM row named **`App Aftercare Default`** a per-user [Bifrost](https://docs.getbifrost.ai/) virtual key, creating the customer and key if they don't exist and reusing them if they do, then repoints the row at the gateway (`APIstyle: openai`, `APIurl: <bifrost>/v1`, `APIkey:` the virtual key). Runs on registration and again from `db_manager.ensure_user_defaults_seeded()`, so it self-heals; once the row holds a key it costs one `SELECT`. Off unless `AFTERCARE_BIFROST_URL` is set; failures are logged (with a backoff) and never block a request. `load_llms.py` skips resyncing rows holding a virtual key so a config reload can't revert the routing.
 
   > The marker name couples the code to `config/default/llms/llm.yaml` — change one and you must change the other, or provisioning silently finds nothing.
 - `persist_data.py`, `persist_history.py` — generic dropdown/table persistence and LLM-invocation history.
@@ -84,44 +84,44 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
 
 | Env var | Default | Purpose |
 |---|---|---|
-| `LOCOL_BACKEND_PORT` | `8000` | Port this service listens on when started with `python src/main.py`. `Web` reads the same variable to build its default `LOCOL_API_URL`, so a local run only needs it set once. Launching via the uvicorn CLI instead (as `run-web-debug.ps1` does) uses `--port`. |
-| `LOCOL_USER_DB_PORT` | `8081` | Port `start_user_db.sh` serves a single user's database on. |
-| `LOCOL_CONFIG_LOCATION` | `./config` | Root directory for default YAML config (channels/LLMs/prompt templates). |
-| `LOCOL_CONFIG_PROFILE` | *(unset — `config/default/` only)* | Edition seed overlay. Records in `<LOCOL_CONFIG_LOCATION>/<profile>/{channels,llms,promptTemplates}/` are added to the default seed, and a record with the same `id` replaces the default one. Docker Compose sets `personal`, which adds example LLM rows, and the cloud leaves it unset. The name must match `^[a-z0-9-]{1,32}$`; anything else is logged and ignored. See `src/config_manager.py`. |
-| `LOCOL_JWT_KEYS_LOCATION` | `../keys` | Directory containing `enc_private_key.pem`, used to decrypt session tokens, and `public_key.pem`, used to verify the signature inside them. Both issued by `Web/`. |
-| `LOCOL_DB_ENCRYPTION_KEY_LOCATION` | `../keys` | Directory containing `db_encryption.key`, used to encrypt LLM API keys at rest. |
-| `LOCOL_BIFROST_ENABLED` | *(unset — falls back to `LOCOL_BIFROST_URL`)* | Whether users are routed through Bifrost. Unset means on if `LOCOL_BIFROST_URL` is set, which keeps older deployments and local runs behaving as before; `false` turns it off even with a URL set. Turning it off only stops new provisioning — users already provisioned keep routing through the gateway. |
-| `LOCOL_BIFROST_URL` | *(empty — feature off)* | Base URL of a [Bifrost](https://docs.getbifrost.ai/) LLM gateway; required whenever the flag above is on. Registration then provisions a Bifrost customer and virtual key per user and points their default LLM at the gateway — see `bifrost_manager.py`. |
-| `LOCOL_BIFROST_ADMIN_TOKEN` | unset | Bearer token for Bifrost's governance API. Only sent if set; Bifrost's admin API is unauthenticated by default. |
-| `LOCOL_BIFROST_DEFAULT_MODEL` | *(unset — falls back to the seeded row's own `model`)* | Model a provisioned LLM is pointed at, in Bifrost's `provider/model` form. The user's virtual key is scoped to exactly this provider and model, so the prefix is what decides which upstream serves a call; with neither this nor a `model:` on the row, provisioning is skipped. Changing it only affects users who register afterwards. |
-| `LOCOL_BIFROST_BUDGET_MAX_LIMIT` | *(empty — uncapped)* | Spend cap in **dollars** put on each virtual key at creation. |
-| `LOCOL_BIFROST_BUDGET_RESET_DURATION` | `1M` | Reset period for that cap — `30s`, `5m`, `1h`, `1d`, `1w`, `1M` or `1Q`. |
-| `LOCOL_BIFROST_TIMEOUT` | `5` | Seconds to wait on each governance call during registration. |
-| `LOCOL_BIFROST_RETRY_INTERVAL` | `300` | Seconds a user is left alone after a failed provisioning attempt, so a Bifrost outage doesn't add a timed-out call to every request. |
-| `LOCOL_CORS_ALLOW_ORIGINS` | *(empty — no origin allowed)* | Comma-separated origins allowed to call the API from a browser. Empty leaves the CORS middleware inert, which is the intended state: the Content Editor is served from `/www` by this same app, and `Web` calls the API server-side where CORS never applies. Only set it if `LOCOL_WWW_URL` and `LOCOL_API_URL` point at different hosts — see [docs/security-management.md §7](../docs/security-management.md#7-the-network-edge) first, since the empty allowlist is one of three things standing in for a CSRF token. |
+| `AFTERCARE_BACKEND_PORT` | `8000` | Port this service listens on when started with `python src/main.py`. `Web` reads the same variable to build its default `AFTERCARE_API_URL`, so a local run only needs it set once. Launching via the uvicorn CLI instead (as `run-web-debug.ps1` does) uses `--port`. |
+| `AFTERCARE_USER_DB_PORT` | `8081` | Port `start_user_db.sh` serves a single user's database on. |
+| `AFTERCARE_CONFIG_LOCATION` | `./config` | Root directory for default YAML config (channels/LLMs/prompt templates). |
+| `AFTERCARE_CONFIG_PROFILE` | *(unset — `config/default/` only)* | Edition seed overlay. Records in `<AFTERCARE_CONFIG_LOCATION>/<profile>/{channels,llms,promptTemplates}/` are added to the default seed, and a record with the same `id` replaces the default one. Docker Compose sets `personal`, which adds example LLM rows, and the cloud leaves it unset. The name must match `^[a-z0-9-]{1,32}$`; anything else is logged and ignored. See `src/config_manager.py`. |
+| `AFTERCARE_JWT_KEYS_LOCATION` | `../keys` | Directory containing `enc_private_key.pem`, used to decrypt session tokens, and `public_key.pem`, used to verify the signature inside them. Both issued by `Web/`. |
+| `AFTERCARE_DB_ENCRYPTION_KEY_LOCATION` | `../keys` | Directory containing `db_encryption.key`, used to encrypt LLM API keys at rest. |
+| `AFTERCARE_BIFROST_ENABLED` | *(unset — falls back to `AFTERCARE_BIFROST_URL`)* | Whether users are routed through Bifrost. Unset means on if `AFTERCARE_BIFROST_URL` is set, which keeps older deployments and local runs behaving as before; `false` turns it off even with a URL set. Turning it off only stops new provisioning — users already provisioned keep routing through the gateway. |
+| `AFTERCARE_BIFROST_URL` | *(empty — feature off)* | Base URL of a [Bifrost](https://docs.getbifrost.ai/) LLM gateway; required whenever the flag above is on. Registration then provisions a Bifrost customer and virtual key per user and points their default LLM at the gateway — see `bifrost_manager.py`. |
+| `AFTERCARE_BIFROST_ADMIN_TOKEN` | unset | Bearer token for Bifrost's governance API. Only sent if set; Bifrost's admin API is unauthenticated by default. |
+| `AFTERCARE_BIFROST_DEFAULT_MODEL` | *(unset — falls back to the seeded row's own `model`)* | Model a provisioned LLM is pointed at, in Bifrost's `provider/model` form. The user's virtual key is scoped to exactly this provider and model, so the prefix is what decides which upstream serves a call; with neither this nor a `model:` on the row, provisioning is skipped. Changing it only affects users who register afterwards. |
+| `AFTERCARE_BIFROST_BUDGET_MAX_LIMIT` | *(empty — uncapped)* | Spend cap in **dollars** put on each virtual key at creation. |
+| `AFTERCARE_BIFROST_BUDGET_RESET_DURATION` | `1M` | Reset period for that cap — `30s`, `5m`, `1h`, `1d`, `1w`, `1M` or `1Q`. |
+| `AFTERCARE_BIFROST_TIMEOUT` | `5` | Seconds to wait on each governance call during registration. |
+| `AFTERCARE_BIFROST_RETRY_INTERVAL` | `300` | Seconds a user is left alone after a failed provisioning attempt, so a Bifrost outage doesn't add a timed-out call to every request. |
+| `AFTERCARE_CORS_ALLOW_ORIGINS` | *(empty — no origin allowed)* | Comma-separated origins allowed to call the API from a browser. Empty leaves the CORS middleware inert, which is the intended state: the Content Editor is served from `/www` by this same app, and `Web` calls the API server-side where CORS never applies. Only set it if `AFTERCARE_WWW_URL` and `AFTERCARE_API_URL` point at different hosts — see [docs/security-management.md §7](../docs/security-management.md#7-the-network-edge) first, since the empty allowlist is one of three things standing in for a CSRF token. |
 | `DEBUG` | unset | Truthy values (`true`/`1`/`yes`) enable verbose LLM/agent logging. |
-| `LOCOL_PASSWORD_MIN_LENGTH` | `6` | Shortest password accepted at registration, in characters (after NFKC). Web reads it too, for the form hint. A deliberately low floor; the cloud password-policy plugin enforces more. See `src/password_policy.py`. |
-| `LOCOL_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. A fixed 72-byte limit (bcrypt) applies on top. Invalid values: both fall back to 6/64, with an `[ERROR]`. |
-| `LOCOL_QUESTION_SETS_LOCATION` | `../Web/question-sets` (from `BackEnd/`) | Where BackEnd reads the survey question sets, for the MCP survey tools. The default is the directory Web reads, which is also where k8s mounts the question-sets ConfigMap, so it rarely needs setting. See `src/question_sets.py`. |
-| `LOCOL_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list returns (**🔥 Hot List**, MCP "Catch me up"), 1–20. See `src/item_stars.py`. |
-| `LOCOL_LLM_RATE_LIMIT` | `20/minute` | Per-user ceiling on each route that calls an LLM (drafting, re-prompting, story and post ideas, voice analysis). MCP tools that reach an LLM share it. |
-| `LOCOL_LLM_BATCH_RATE_LIMIT` | `5/minute` | Per-user ceiling on `/api/generate-project-items`, which makes one LLM call per selected idea, and on MCP `generate_drafts`. |
-| `LOCOL_MCP_ENABLED` | *(unset — off)* | The MCP interface for AI assistants: `/api/mcp` and the assistant token routes, and Web's **🔌 Connect an AI assistant** page. Read by Web too. Compose turns it on. See [docs/mcp.md](../docs/mcp.md). |
-| `LOCOL_MCP_OAUTH_ENABLED` | *(unset — off)* | OAuth 2.1 sign-in for MCP clients that connect only that way (claude.ai connectors). Needs `LOCOL_MCP_ENABLED` and `LOCOL_WEB_URL`. Read by Web too, for the consent screen. See `src/mcp_oauth.py`. |
-| `LOCOL_MCP_MAX_TOKENS_PER_USER` | `10` | Live assistant tokens one user may hold. See `src/assistant_tokens.py`. |
-| `LOCOL_MCP_MAX_DRAFTS_PER_CALL` | `3` | Ideas one MCP `generate_drafts` call may draft. They run one after another, each up to `LOCOL_LLM_REQUEST_TIMEOUT`, so raise this only together with the ingress read timeout. |
-| `LOCOL_MCP_RATE_LIMIT` | `120/minute` | Ceiling on all MCP calls per assistant token. LLM tools also count against the per-user LLM limits, shared with their REST routes. See `src/mcp_server/context.py`. |
-| `LOCOL_PLUGINS_ENABLED` | *(unset — off)* | Webhook plugins. Everything below is ignored unless this is truthy. See [docs/plugins.md](../docs/plugins.md). |
-| `LOCOL_PLUGINS_CONFIG_LOCATION` | `./config/plugins` | Directory holding `plugins.yaml`. |
-| `LOCOL_PLUGINS_SECRETS_LOCATION` | `../keys/plugins` | Directory holding each plugin's signing secret / API token files. |
-| `LOCOL_WEB_URL` | *(required with plugins or MCP OAuth)* | Web's public origin, used in redeem links and as the OAuth consent page. Registration is refused while it's missing and plugins are on. |
-| `LOCOL_PLUGINS_SYNC_BUDGET_SECONDS` | `5` | Overall budget for one sync decision hook (max 9; must stay under Web's 10s register timeout). |
-| `LOCOL_PLUGINS_MAX_ATTEMPTS` | `8` | Async delivery attempts before a row is dead. |
-| `LOCOL_PLUGINS_OUTBOX_RETENTION_DAYS` | `30` | Days delivered and dead outbox rows (which hold emails) are kept. |
-| `LOCOL_PLUGINS_ALLOW_HTTP_HOSTS` | *(empty)* | Comma-separated hosts allowed over plain http besides Services in core's own namespace. |
-| `LOCOL_POD_NAMESPACE` | *(unset)* | Core's k8s namespace (downward API); plain http is allowed only to Services in it. |
-| `LOCOL_CLUSTER_DOMAIN` | `cluster.local` | Cluster DNS suffix for the same-namespace match. |
-| `LOCOL_SELF_SERVICE_NAME` | `locol-ai-service` | Core's own Service name, which plugins may never use. |
+| `AFTERCARE_PASSWORD_MIN_LENGTH` | `6` | Shortest password accepted at registration, in characters (after NFKC). Web reads it too, for the form hint. A deliberately low floor; the cloud password-policy plugin enforces more. See `src/password_policy.py`. |
+| `AFTERCARE_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. A fixed 72-byte limit (bcrypt) applies on top. Invalid values: both fall back to 6/64, with an `[ERROR]`. |
+| `AFTERCARE_QUESTION_SETS_LOCATION` | `../Web/question-sets` (from `BackEnd/`) | Where BackEnd reads the survey question sets, for the MCP survey tools. The default is the directory Web reads, which is also where k8s mounts the question-sets ConfigMap, so it rarely needs setting. See `src/question_sets.py`. |
+| `AFTERCARE_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list returns (**🔥 Hot List**, MCP "Catch me up"), 1–20. See `src/item_stars.py`. |
+| `AFTERCARE_LLM_RATE_LIMIT` | `20/minute` | Per-user ceiling on each route that calls an LLM (drafting, re-prompting, story and post ideas, voice analysis). MCP tools that reach an LLM share it. |
+| `AFTERCARE_LLM_BATCH_RATE_LIMIT` | `5/minute` | Per-user ceiling on `/api/generate-project-items`, which makes one LLM call per selected idea, and on MCP `generate_drafts`. |
+| `AFTERCARE_MCP_ENABLED` | *(unset — off)* | The MCP interface for AI assistants: `/api/mcp` and the assistant token routes, and Web's **🔌 Connect an AI assistant** page. Read by Web too. Compose turns it on. See [docs/mcp.md](../docs/mcp.md). |
+| `AFTERCARE_MCP_OAUTH_ENABLED` | *(unset — off)* | OAuth 2.1 sign-in for MCP clients that connect only that way (claude.ai connectors). Needs `AFTERCARE_MCP_ENABLED` and `AFTERCARE_WEB_URL`. Read by Web too, for the consent screen. See `src/mcp_oauth.py`. |
+| `AFTERCARE_MCP_MAX_TOKENS_PER_USER` | `10` | Live assistant tokens one user may hold. See `src/assistant_tokens.py`. |
+| `AFTERCARE_MCP_MAX_DRAFTS_PER_CALL` | `3` | Ideas one MCP `generate_drafts` call may draft. They run one after another, each up to `AFTERCARE_LLM_REQUEST_TIMEOUT`, so raise this only together with the ingress read timeout. |
+| `AFTERCARE_MCP_RATE_LIMIT` | `120/minute` | Ceiling on all MCP calls per assistant token. LLM tools also count against the per-user LLM limits, shared with their REST routes. See `src/mcp_server/context.py`. |
+| `AFTERCARE_PLUGINS_ENABLED` | *(unset — off)* | Webhook plugins. Everything below is ignored unless this is truthy. See [docs/plugins.md](../docs/plugins.md). |
+| `AFTERCARE_PLUGINS_CONFIG_LOCATION` | `./config/plugins` | Directory holding `plugins.yaml`. |
+| `AFTERCARE_PLUGINS_SECRETS_LOCATION` | `../keys/plugins` | Directory holding each plugin's signing secret / API token files. |
+| `AFTERCARE_WEB_URL` | *(required with plugins or MCP OAuth)* | Web's public origin, used in redeem links and as the OAuth consent page. Registration is refused while it's missing and plugins are on. |
+| `AFTERCARE_PLUGINS_SYNC_BUDGET_SECONDS` | `5` | Overall budget for one sync decision hook (max 9; must stay under Web's 10s register timeout). |
+| `AFTERCARE_PLUGINS_MAX_ATTEMPTS` | `8` | Async delivery attempts before a row is dead. |
+| `AFTERCARE_PLUGINS_OUTBOX_RETENTION_DAYS` | `30` | Days delivered and dead outbox rows (which hold emails) are kept. |
+| `AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS` | *(empty)* | Comma-separated hosts allowed over plain http besides Services in core's own namespace. |
+| `AFTERCARE_POD_NAMESPACE` | *(unset)* | Core's k8s namespace (downward API); plain http is allowed only to Services in it. |
+| `AFTERCARE_CLUSTER_DOMAIN` | `cluster.local` | Cluster DNS suffix for the same-namespace match. |
+| `AFTERCARE_SELF_SERVICE_NAME` | `aftercare-service` | Core's own Service name, which plugins may never use. |
 
 `config/default/` holds the seed data loaded into every new user's database on first registration:
 - `channels/channels.yaml` — the channels content can target. Each record has an
@@ -133,7 +133,7 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
   - `enabled` (default `true`).
 
   Unknown fields are ignored with a warning. See `src/channels.py`.
-- `llms/llm.yaml` — available LLM configs (id, name, `APIstyle`, API key, optional URL/model). It ships with a placeholder key. **Prefer setting your real key in the app** (register, then ⚙️ Config Manager → 🤖 LLMs → `Locol AI Default`), where it is encrypted at rest and belongs to one account — this file is tracked by git and seeds every user with the same key. See [docs/deploy-local.md §4.3](../docs/deploy-local.md#43-the-llm-provider-key).
+- `llms/llm.yaml` — available LLM configs (id, name, `APIstyle`, API key, optional URL/model). It ships with a placeholder key. **Prefer setting your real key in the app** (register, then ⚙️ Config Manager → 🤖 LLMs → `App Aftercare Default`), where it is encrypted at rest and belongs to one account — this file is tracked by git and seeds every user with the same key. See [docs/deploy-local.md §4.3](../docs/deploy-local.md#43-the-llm-provider-key).
 - `promptTemplates/*.yaml` — prompt templates used for content generation.
 
 ### Prompt template tags
@@ -196,11 +196,11 @@ A representative (non-exhaustive) list of endpoints:
 - **Voice/story tools:** `POST /api/findYourVoice`, `GET/POST/PUT/DELETE /api/voices`, `GET/PUT /api/projects/{project_id}/voice`, `GET /api/get-story-ideas`
 - **Choosing the LLM:** `GET/PUT /api/llm-selection`
 - **Plugin UI actions:** `GET /api/plugin-ui/actions`, `POST /api/plugin-ui/actions/{plugin}/{action_id}`
-- **AI assistants** (with `LOCOL_MCP_ENABLED`): `GET/POST /api/assistant-tokens`, `DELETE /api/assistant-tokens/{token_id}`, and the MCP endpoint `/api/mcp`, which takes an assistant token, not a session JWT
-- **OAuth** (with `LOCOL_MCP_OAUTH_ENABLED`): public `/.well-known/oauth-authorization-server`, `/oauth/authorize`, `/oauth/token`, `/oauth/register`, `/oauth/revoke`; and, for Web's consent screen, `GET /api/oauth/requests/{request_id}`, `POST /api/oauth/approve`
+- **AI assistants** (with `AFTERCARE_MCP_ENABLED`): `GET/POST /api/assistant-tokens`, `DELETE /api/assistant-tokens/{token_id}`, and the MCP endpoint `/api/mcp`, which takes an assistant token, not a session JWT
+- **OAuth** (with `AFTERCARE_MCP_OAUTH_ENABLED`): public `/.well-known/oauth-authorization-server`, `/oauth/authorize`, `/oauth/token`, `/oauth/register`, `/oauth/revoke`; and, for Web's consent screen, `GET /api/oauth/requests/{request_id}`, `POST /api/oauth/approve`
 
 Nearly all routes require a bearer JWT (see `Web/` for how tokens are issued). The MCP endpoint and the plugin service API each take their own token instead.
 
 ## Container / production
 
-The repo-root `Dockerfile` builds both `BackEnd` and `Web`, and `supervisord.conf` runs three processes: the Streamlit `Web` app (default port 8501), this FastAPI service (default 8000), and a `sqlite-web` admin UI (default 8080) over the shared database. Each takes its port from an env var (`LOCOL_WEB_PORT`, `LOCOL_BACKEND_PORT`, `LOCOL_SQLITE_WEB_PORT`) whose default is set in the `Dockerfile` — supervisord won't start if one is unset, so override them rather than clearing them. See [docs/deploy-k8s.md](../docs/deploy-k8s.md) for Kubernetes-specific setup.
+The repo-root `Dockerfile` builds both `BackEnd` and `Web`, and `supervisord.conf` runs three processes: the Streamlit `Web` app (default port 8501), this FastAPI service (default 8000), and a `sqlite-web` admin UI (default 8080) over the shared database. Each takes its port from an env var (`AFTERCARE_WEB_PORT`, `AFTERCARE_BACKEND_PORT`, `AFTERCARE_SQLITE_WEB_PORT`) whose default is set in the `Dockerfile` — supervisord won't start if one is unset, so override them rather than clearing them. See [docs/deploy-k8s.md](../docs/deploy-k8s.md) for Kubernetes-specific setup.

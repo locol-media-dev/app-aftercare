@@ -58,7 +58,7 @@ SUMMARY_VALUES=()
 
 usage() {
     cat <<'EOF'
-One-command local install for Locol Content AI.
+One-command local install for App Aftercare.
 
 Usage: ./scripts/setup-local.sh [options]
 
@@ -166,10 +166,10 @@ get_llm_field() {
 set_llm_field() {
     local field="$1" value="$2" tmp
     tmp="$(mktemp)"
-    LOCOL_FIELD="$field" LOCOL_VALUE="$value" awk '
+    AFTERCARE_FIELD="$field" AFTERCARE_VALUE="$value" awk '
         BEGIN {
-            field = ENVIRON["LOCOL_FIELD"]
-            value = ENVIRON["LOCOL_VALUE"]
+            field = ENVIRON["AFTERCARE_FIELD"]
+            value = ENVIRON["AFTERCARE_VALUE"]
             gsub(/\047/, "\047\047", value)
             quoted = field ": \047" value "\047"
             done = 0
@@ -188,7 +188,7 @@ set_llm_field() {
     rm -f "$tmp"
 }
 
-echo "Locol Content AI local setup"
+echo "App Aftercare local setup"
 echo "Repo root: $REPO_ROOT"
 
 # --- 1. Pre-flight -----------------------------------------------------------
@@ -364,7 +364,7 @@ else
             note "  1. Start both services, then open http://localhost:8501"
             note "  2. Register an account"
             note "  3. Sidebar 'Settings and Tools' -> 'Config Manager'"
-            note "  4. Tab 'LLMs' -> expand 'Locol AI Default' -> set 'API Key' -> 'Update'"
+            note "  4. Tab 'LLMs' -> expand 'App Aftercare Default' -> set 'API Key' -> 'Update'"
             echo
             warn "llm.yaml is TRACKED BY GIT (unlike keys/, which is ignored). A key written
          here can be committed into your own repo, and it is seeded into every
@@ -409,7 +409,7 @@ else
             record "LLM provider key" "written to llm.yaml ($API_STYLE)"
         else
             note "llm.yaml still holds the placeholder. Set your key in the app:"
-            note "  'Config Manager' -> 'LLMs' -> 'Locol AI Default' -> 'API Key'"
+            note "  'Config Manager' -> 'LLMs' -> 'App Aftercare Default' -> 'API Key'"
             record "LLM provider key" "set it in the app (recommended)"
         fi
     fi
@@ -436,6 +436,6 @@ Next: start both services, one per terminal, from the repo root
 
 Then open http://localhost:8501 and register an account.
 Set your LLM provider key there: 'Settings and Tools' -> 'Config Manager'
--> 'LLMs' -> 'Locol AI Default' -> 'API Key' -> 'Update'.
+-> 'LLMs' -> 'App Aftercare Default' -> 'API Key' -> 'Update'.
 See docs/deploy-local.md for ports, configuration and troubleshooting.
 EOF

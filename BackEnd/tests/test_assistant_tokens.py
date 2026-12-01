@@ -19,7 +19,7 @@ def _fresh_rate_limits():
 
 @pytest.fixture
 def mcp_on(monkeypatch):
-    monkeypatch.setenv("LOCOL_MCP_ENABLED", "true")
+    monkeypatch.setenv("AFTERCARE_MCP_ENABLED", "true")
 
 
 @pytest.fixture
@@ -35,7 +35,7 @@ def client(registered_user, jwt_keys, mcp_on):
 def test_create_resolve_revoke(registered_user, mcp_on):
     user_id = registered_user()
     created = assistant_tokens.create(user_id, "Claude on my laptop", ["read", "generate"], 30)
-    assert created["token"].startswith("lca_")
+    assert created["token"].startswith("aca_")
 
     principal = assistant_tokens.resolve(created["token"])
     assert principal.user_id == user_id
@@ -65,7 +65,7 @@ def test_expired_token_fails_and_is_listed_as_expired(registered_user, monkeypat
 
 def test_garbage_and_unknown_tokens_look_the_same(registered_user, mcp_on):
     registered_user()
-    for bad in (None, "", "not-a-token", "lca_" + "x" * 43, "lca_" + "x" * 500):
+    for bad in (None, "", "not-a-token", "aca_" + "x" * 43, "aca_" + "x" * 500):
         assert assistant_tokens.resolve(bad) is None
 
 
@@ -78,7 +78,7 @@ def test_inactive_user_is_refused(registered_user, mcp_on):
 
 
 def test_cap_on_live_tokens(registered_user, monkeypatch, mcp_on):
-    monkeypatch.setenv("LOCOL_MCP_MAX_TOKENS_PER_USER", "2")
+    monkeypatch.setenv("AFTERCARE_MCP_MAX_TOKENS_PER_USER", "2")
     user_id = registered_user()
     first = assistant_tokens.create(user_id, "a", ["read"], 30)
     assistant_tokens.create(user_id, "b", ["read"], 30)
@@ -142,7 +142,7 @@ def test_routes_round_trip(client):
 
 
 def test_routes_404_while_mcp_is_off(client, monkeypatch):
-    monkeypatch.delenv("LOCOL_MCP_ENABLED")
+    monkeypatch.delenv("AFTERCARE_MCP_ENABLED")
     assert client.get("/api/assistant-tokens").status_code == 404
     assert client.post("/api/assistant-tokens",
                        json={"name": "x", "scopes": ["read"], "expires_days": 90}).status_code == 404

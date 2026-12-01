@@ -1,4 +1,4 @@
-# Locol Content AI: tool reference
+# App Aftercare: tool reference
 
 Generated from the MCP server's catalogue (scripts/build_agent_skill.py). Access: Read, Edit (write) or Generate (uses AI credit).
 
