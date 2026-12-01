@@ -3,6 +3,86 @@
 Versions follow semver: minor releases only add, major releases change or remove.
 Each entry names the core release it shipped in.
 
+## 1.5.0
+
+Additions only. Plugins built for 1.0 … 1.4 keep working, and a 1.4 scanner's runs
+look exactly as they did.
+
+- **Scan progress** (CORE-62). `PUT /scans/{run_id}/status` takes three optional fields:
+  - `step`: what the scan is doing now, in plain words, at most 120 characters, for
+    example "Downloading the checks (first time only)";
+  - `progress`: 0–100, percent through the current step, only when the scanner can
+    really tell;
+  - `output` (below).
+
+  Report `status: running` again with a new `step` at each stage. A repeated `running`
+  doesn't move the status. A new label starts a timeline entry (core keeps the last
+  20), and resets `progress`. Send at most one status call every 5 s per running scan:
+  that's 12 a minute, under the 120/minute plugin limit.
+- **Scanner output** (CORE-62). `output` on the status call and on
+  `PUT /scans/{run_id}/result`:
+  - it's the scanner's console output so far, as plain text, and each call
+    **replaces** what's stored;
+  - core keeps the last 64 KB, strips ANSI and control characters, and masks common key
+    shapes;
+  - users see it as plain text under "Technical details", and CORE-63's reading quotes
+    its last 8 KB (with the app's paths and addresses removed) to the user's own LLM;
+  - more than 1 MB in one call is a 422.
+
+  **Mask secrets before sending.** The rule for findings (no secret values, no code
+  snippets) now covers `output` too. Core's masking is a backstop for the obvious
+  shapes, not a substitute.
+- **Plain words.** The `message` on a `failed` status and on a result is shown to people
+  who aren't technical. Say what went wrong, or what was checked, in a sentence:
+  "Nuclei had no checks to run: downloading them failed", not "exit code 1".
+
+## 1.4.0
+
+Additions only. Plugins built for 1.0 … 1.3 keep working.
+
+- **App scanners** (`plugins.yaml`: `app_scanner: {}` on a plugin entry, CORE-57): a
+  plugin can offer scanners that check the apps users describe in My Apps. Core names
+  none: each scanner's name, explanation, needs, option questions and defaults come
+  from the plugin. The block has no keys yet
+  (`schemas/plugins-yaml-app-scanner.schema.json`). An app_scanner plugin needs an
+  `api_token_file`, and may leave `subscriptions` out.
+- **Scanner calls.** Two envelope types core *sends to* an app_scanner plugin: sync
+  only, never in the outbox, not subscribable.
+  - **`scanner.catalogue` v1**, 3 s:
+    - `data` is `{user_id}`;
+    - the answer is `{scanners: [...]}` (`schemas/scanner-catalogue-answer.schema.json`),
+      up to 256 KB;
+    - core caches it for 5 minutes per user.
+  - **`scan.requested` v1**, 3 s:
+    - `data` is `{run_id, user_id, app_id, scanner, trigger, target, options}`;
+    - `target` is built from the app's saved App survey when the run is created:
+      `{code: {kind: local_path|git_url, value}?, urls: {local?, public?}, app_kind,
+      api_spec_url?, owner_confirmed}`. **It carries user data**: a folder path on the
+      owner's machine and the app's addresses. Use it for the scan; don't log it;
+    - the answer is `{accepted: true}` or `{accepted: false, code, message}`, with the
+      codes `busy`, `target_not_allowed`, `not_ready` and `invalid`
+      (`schemas/scan-requested-answer.schema.json`).
+- **Events, to the owning app_scanner plugin only** (async, outbox, implicit
+  subscription): `app.scanner.configured` v1 `{user_id, app_id, scanner, schedule}`,
+  `app.scanner.removed` v1 `{user_id, app_id, scanner}` and `app.deleted` v1
+  `{user_id, app_id}`. Ids and the schedule only, never answers, paths or addresses.
+- **Service API routes**, for app_scanner plugins (403 otherwise):
+  - `GET /app-scanner/schedules?limit=&cursor=`: every schedule that isn't Off for the
+    caller's scanners, paged, to rebuild timers after a restart;
+  - `POST /users/{user_id}/apps/{app_id}/scanners/{scanner}/scans`: a run for a due
+    schedule, answering `{run_id, target, options}` with the app's *current* target,
+    or 404 `not_scheduled`;
+  - `PUT /scans/{run_id}/status` `{status: running|skipped|failed|cancelled, message}`
+    (forward only; 409 `finished` once done);
+  - `PUT /scans/{run_id}/result` `{summary, findings, truncated, scanner_version, message?}`:
+    at most 500 findings (413 beyond), each `{severity, title, location, rule_id, fix,
+    reference_url?}`. **Never a secret value, a code snippet or response content.**
+
+  A run id that core didn't issue to the caller is a 404. These are the first service
+  API routes that write a user's own data, and they reach only that run's rows.
+- **Fixtures** in `fixtures/scanner/accepted/` and `fixtures/scanner/rejected/`, and a
+  delivery fixture per new envelope type.
+
 ## 1.3.0
 
 Additions only. Plugins built for 1.0, 1.1 or 1.2 keep working.

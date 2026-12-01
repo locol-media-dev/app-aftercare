@@ -12,6 +12,11 @@ A minimal webhook receiver that does everything a real plugin must, and nothing 
   model, and llm.generate by echoing the end of the prompt back, reversed. It's the
   quickest way to see a provider in Config Manager and drive generation with no
   model at all. Declare it with `llm_provider:` in plugins.yaml.
+- acts as a toy app scanner (contract 1.4, steps and output from 1.5): offers one
+  scanner, "hello", that needs nothing, accepts every scan, then reports `running`
+  with two steps and some output, and a result with one info
+  finding through the plugin service API. Declare it with `app_scanner: {}` and an
+  `api_token_file` in plugins.yaml, and set ECHO_CORE_API_URL and ECHO_API_TOKEN_FILE.
 
 It prints any redeem link it receives, which makes it the quickest way to walk the
 email-verification flow by hand without an email sender: register, copy the link from
@@ -29,11 +34,15 @@ Configuration (environment):
     ECHO_REDEEMABLE           true: ask core for a redeem link          (default true)
     ECHO_REJECT_MESSAGE       reason returned in reject mode
     ECHO_LLM_READY            false: answer llm.status as not ready      (default true)
+    ECHO_CORE_API_URL         core's base URL, for scan reports (e.g. http://locol-ai:8000)
+    ECHO_API_TOKEN_FILE       file holding the plugin's service API token
 """
 
 import html
 import json
 import os
+import threading
+import urllib.request
 from collections import OrderedDict
 from functools import lru_cache
 
@@ -96,6 +105,73 @@ def _llm_generate(data: dict) -> dict:
     return {"text": f"<p>{html.escape(tail[::-1])}</p>"}
 
 
+HELLO_SCANNER = {
+    "id": "hello",
+    "name": "Hello scanner (echo)",
+    "category": "Example",
+    "summary": "Finds one harmless info finding, to try My Apps without a real scanner.",
+    "explanation": "The echo plugin's toy scanner. It reads nothing and contacts nothing.\n\n"
+                   "It reports one info finding a moment after you run it.",
+    "not_checked": "It doesn't check anything at all.",
+    "needs": [],
+    "questions": [{"id": "greeting", "type": "selectbox", "question": "Which greeting?",
+                   "options": ["Hello", "Hi"]}],
+    "defaults": {"options": {"greeting": "Hello"}, "run_now": True, "schedule": {"kind": "off"}},
+}
+
+
+def _scanner_configured() -> bool:
+    return bool(os.environ.get("ECHO_CORE_API_URL")) and bool(os.environ.get("ECHO_API_TOKEN_FILE"))
+
+
+def _scanner_catalogue() -> dict:
+    if not _scanner_configured():
+        return {"scanners": [{**HELLO_SCANNER, "ready": False,
+                              "message": "Set ECHO_CORE_API_URL and ECHO_API_TOKEN_FILE to run it."}]}
+    return {"scanners": [{**HELLO_SCANNER, "ready": True}]}
+
+
+def _report(run_id: str, greeting: str) -> None:
+    """Report running, then one finding, through core's plugin service API."""
+    base = os.environ["ECHO_CORE_API_URL"].rstrip("/") + "/api/plugin/v1/scans/" + run_id
+    with open(os.environ["ECHO_API_TOKEN_FILE"], "r", encoding="utf-8") as f:
+        token = f.read().strip()
+
+    def put(path: str, body: dict) -> None:
+        request = urllib.request.Request(base + path, data=json.dumps(body).encode(), method="PUT",
+                                         headers={"Authorization": f"Bearer {token}",
+                                                  "Content-Type": "application/json"})
+        with urllib.request.urlopen(request, timeout=5) as response:
+            print(f"[echo] reported {path} for run {run_id}: {response.status}")
+    # Contract 1.5 (CORE-62): two plain-words steps and a little output before the result,
+    # so My Apps' progress, timeline and "Scanner output" have something to show.
+    output = ["echo: starting the hello scanner", "echo: looking at nothing in particular"]
+    try:
+        put("/status", {"status": "running", "message": "", "step": "Getting ready", "output": output[0]})
+        put("/status", {"status": "running", "message": "", "step": "Saying hello", "progress": 50,
+                        "output": "\n".join(output)})
+        output.append("echo: found 1 thing (it's only an example)")
+        put("/result", {"summary": {"info": 1}, "truncated": False, "scanner_version": "echo 1.0",
+                        "message": "Checked nothing: this is the example scanner.",
+                        "output": "\n".join(output),
+                        "findings": [{"severity": "info", "title": f"{greeting} from the echo scanner",
+                                      "location": "README.md:1", "rule_id": "echo-hello",
+                                      "fix": "Nothing to fix: this is an example."}]})
+    except Exception as e:  # an example: say so in the log and stop
+        print(f"[echo] couldn't report run {run_id}: {type(e).__name__}")
+
+
+def _scan(data: dict) -> dict:
+    """Never log the target: it holds a folder path on the owner's machine."""
+    if not _scanner_configured():
+        return {"accepted": False, "code": "not_ready", "message": "The echo scanner isn't set up."}
+    if data.get("scanner") != "hello":
+        return {"accepted": False, "code": "invalid"}
+    greeting = (data.get("options") or {}).get("greeting", "Hello")
+    threading.Thread(target=_report, args=(str(data.get("run_id")), str(greeting)[:20]), daemon=True).start()
+    return {"accepted": True}
+
+
 @app.post("/hook")
 async def hook(request: Request):
     body = await request.body()  # raw bytes: the signature covers exactly these
@@ -116,6 +192,14 @@ async def hook(request: Request):
     if event == "llm.generate":
         print(f"[echo] llm.generate {delivery_id} user={data.get('username')} model={data.get('model')}")
         return _llm_generate(data)
+
+    # Scanner calls (contract 1.4): core asks, the plugin answers. Not events.
+    if event == "scanner.catalogue":
+        print(f"[echo] scanner.catalogue {delivery_id}")
+        return _scanner_catalogue()
+    if event == "scan.requested":
+        print(f"[echo] scan.requested {delivery_id} run={data.get('run_id')} scanner={data.get('scanner')}")
+        return _scan(data)
 
     if event in SYNC_EVENTS:
         answer = _decision()

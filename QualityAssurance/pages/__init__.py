@@ -28,6 +28,7 @@ from .home_page import HomePage
 from .hot_list_page import HotListPage
 from .idea_card import IdeaCard, IdeaEditPanel
 from .login_page import LoginPage
+from .my_apps_page import MyAppsPage
 from .sidebar import Sidebar
 from .streamlit_app import StreamlitPage, StreamlitRegion
 
@@ -44,6 +45,7 @@ __all__ = [
     "IdeaCard",
     "IdeaEditPanel",
     "LoginPage",
+    "MyAppsPage",
     "Sidebar",
     "StreamlitPage",
     "StreamlitRegion",

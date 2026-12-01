@@ -122,7 +122,9 @@ def create_survey_page(survey, page_config):
         if cond:
             current_val = (survey.data.get(cond["field"], {}).get("value")
                            or get_existing_survey_value(cond["field"]))
-            if current_val != cond["value"]:
+            # `value` may be a list of values (CORE-56); any of them shows the question.
+            wanted = cond["value"]
+            if (current_val not in wanted) if isinstance(wanted, list) else (current_val != wanted):
                 continue
 
         q_text = question_label(field_def)

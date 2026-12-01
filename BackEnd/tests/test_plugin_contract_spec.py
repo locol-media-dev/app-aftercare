@@ -136,3 +136,29 @@ def test_echo_plugin_imports_nothing_from_core():
             for alias in (node.names if isinstance(node, ast.Import) else [None])
         }
         assert not (imported & (core_modules - {"verify", "app"})), (path, imported & core_modules)
+
+
+# ---- app scanners (contract 1.4) -------------------------------------------------
+
+def _scanner_model(name):
+    from plugins.contract_spec import ScannerCatalogueAnswer, ScanRequestedAnswer
+    return ScannerCatalogueAnswer if name.startswith("catalogue") else ScanRequestedAnswer
+
+
+@pytest.mark.parametrize("path", _fixtures("scanner/accepted"), ids=lambda p: p.name)
+def test_accepted_scanner_answers_parse(path):
+    from plugins import app_scanner
+    body = json.loads(path.read_text(encoding="utf-8"))
+    _scanner_model(path.name).model_validate(body)
+    if path.name.startswith("catalogue"):
+        # Core's own lenient parser keeps every scanner a published-valid answer lists.
+        parsed = [app_scanner._parse_scanner("example-plugin", s) for s in body["scanners"]]
+        assert all(parsed) and len(parsed) == len(body["scanners"])
+
+
+@pytest.mark.parametrize("path", _fixtures("scanner/rejected"), ids=lambda p: p.name)
+def test_rejected_scanner_answers_fail_the_published_shape(path):
+    from pydantic import ValidationError
+    body = json.loads(path.read_text(encoding="utf-8"))
+    with pytest.raises(ValidationError):
+        _scanner_model(path.name).model_validate(body)

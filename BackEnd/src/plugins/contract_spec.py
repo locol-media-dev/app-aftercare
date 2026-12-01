@@ -26,9 +26,12 @@ from pydantic import BaseModel, Field
 
 from plugins.contract import PLUGIN_CONTRACT_VERSION, TEST_ONLY_SIGNING_SECRET
 from plugins import ui_actions
+from plugins import app_scanner
 from plugins.events import (
-    CATALOGUE, HoldLifted, HoldLinkReissued, HoldRef, LlmGenerateRequested, LlmStatusRequested,
-    RegistrationRequested, UiActionSubmitted, UserDeleted, UserRegistered,
+    CATALOGUE, AppDeleted, AppScannerConfigured, AppScannerRemoved, AppUrls, CodeRef, HoldLifted,
+    HoldLinkReissued, HoldRef, LlmGenerateRequested, LlmStatusRequested, RegistrationRequested,
+    ScannerCatalogueRequested, ScanRequested, ScanSchedule, ScanTarget, UiActionSubmitted, UserDeleted,
+    UserRegistered,
 )
 from plugins.hooks import MAX_HOLDS_PER_PLUGIN, MAX_MESSAGES_PER_PLUGIN, MAX_REDEEM_TTL_HOURS
 from plugins.llm_provider import ERROR_CODES, MAX_MODELS, MAX_OUTPUT_CHARS, MODEL_LABEL_LIMIT
@@ -174,6 +177,70 @@ class LlmGenerateAnswer(BaseModel):
     error: Optional[LlmGenerateError] = None
 
 
+# App-scanner plugins (CORE-57, CORE-58, contract 1.4). app_scanner.py parses catalogue
+# answers leniently by hand (bad scanners and questions are dropped). These are the
+# published shapes.
+
+class AppScannerConfig(BaseModel):
+    """plugins.yaml: `app_scanner` on a plugin entry. Needs api_token_file. The plugin receives
+    app.scanner.configured, app.scanner.removed and app.deleted automatically, for its own
+    scanners only; they can't be subscribed to by hand."""
+    model_config = {"extra": "forbid", "json_schema_extra": {"examples": [{"app_scanner": {}}]}}
+
+
+class ScannerQuestionCondition(BaseModel):
+    field: str = Field(description="The id of an earlier question of the same scanner.")
+    value: str | list[str] = Field(description="Shown when that answer is this value (or one of these).")
+
+
+class ScannerQuestion(BaseModel):
+    """One of the scanner's own options, shown under its tick box. Core's question-set format."""
+    id: str = Field(pattern=r"^[a-z0-9_]{1,40}$", description="The key in `options` on scan.requested.")
+    type: Literal["text_input", "selectbox", "multiselect"] = "text_input"
+    question: str = Field(max_length=app_scanner.LIMITS["question"])
+    help: str = Field("", max_length=app_scanner.LIMITS["help"])
+    options: list[str] = Field(default_factory=list, max_length=app_scanner.MAX_OPTIONS,
+                               description="selectbox and multiselect only. Each at most 100 characters.")
+    required: bool = False
+    conditional_on: Optional[ScannerQuestionCondition] = None
+
+
+class ScannerDefaults(BaseModel):
+    options: dict = Field(default_factory=dict, description="Question id -> pre-filled answer.")
+    run_now: bool = Field(False, description="Pre-tick 'Run now when I save'.")
+    schedule: ScanSchedule = Field(default_factory=lambda: ScanSchedule(kind="off"))
+
+
+class ScannerDescription(BaseModel):
+    """One scanner, as a user is offered it. All text is plain text, shown escaped."""
+    id: str = Field(pattern=r"^[a-z0-9-]{1,40}$", description="Unique in this plugin. Core's id is <plugin>/<id>.")
+    name: str = Field(max_length=app_scanner.LIMITS["name"])
+    category: str = Field("Other", max_length=app_scanner.LIMITS["category"], description="e.g. Security.")
+    summary: str = Field("", max_length=app_scanner.LIMITS["summary"], description="One line beside the name.")
+    explanation: str = Field("", max_length=app_scanner.LIMITS["explanation"],
+                             description="What it checks, what it doesn't, how long it takes. Line breaks kept.")
+    not_checked: str = Field("", max_length=app_scanner.LIMITS["not_checked"],
+                             description="One line shown under a clean result, so nothing found isn't read as safe.")
+    needs: list[Literal["code", "url"]] = Field(default_factory=list,
+                                                description="code: a folder or git URL. url: a local or public address.")
+    questions: list[ScannerQuestion] = Field(default_factory=list, max_length=app_scanner.MAX_QUESTIONS)
+    defaults: ScannerDefaults = Field(default_factory=ScannerDefaults)
+    ready: bool = Field(True, description="false: shown, but it can't run. Say why in message.")
+    message: str = Field("", max_length=app_scanner.LIMITS["message"])
+
+
+class ScannerCatalogueAnswer(BaseModel):
+    """The answer to scanner.catalogue (HTTP 2xx, JSON). Core caches it for 5 minutes per user."""
+    scanners: list[ScannerDescription] = Field(max_length=app_scanner.MAX_SCANNERS)
+
+
+class ScanRequestedAnswer(BaseModel):
+    """The answer to scan.requested (HTTP 2xx, JSON), within 3 seconds. Then report through the API."""
+    accepted: bool
+    code: Optional[Literal[app_scanner.REFUSAL_CODES]] = Field(None, description="When not accepted.")
+    message: str = Field("", max_length=300, description="Plain text shown to the user when not accepted.")
+
+
 # ---- schemas ----------------------------------------------------------------
 
 def _dump(obj) -> str:
@@ -203,6 +270,9 @@ def _schemas() -> dict:
         "schemas/plugins-yaml-llm-provider.schema.json": LlmProviderConfig.model_json_schema(),
         "schemas/llm-status-answer.schema.json": LlmStatusAnswer.model_json_schema(),
         "schemas/llm-generate-answer.schema.json": LlmGenerateAnswer.model_json_schema(),
+        "schemas/plugins-yaml-app-scanner.schema.json": AppScannerConfig.model_json_schema(),
+        "schemas/scanner-catalogue-answer.schema.json": ScannerCatalogueAnswer.model_json_schema(),
+        "schemas/scan-requested-answer.schema.json": ScanRequestedAnswer.model_json_schema(),
     }
     for spec in CATALOGUE.values():
         files[f"schemas/events/{spec.name}.v{spec.version}.schema.json"] = _payload_schema(spec)
@@ -242,7 +312,9 @@ def _openapi(full: dict) -> str:
             "description": (
                 "Plugins call core back with `Authorization: Bearer <api token>`. Every "
                 "route is rate-limited per plugin (120/minute). Holds can only be acted "
-                "on by the plugin that owns them (403 otherwise)."
+                "on by the plugin that owns them (403 otherwise). The app-scanner routes "
+                "are for plugins that declare app_scanner (403 otherwise), and only for "
+                "runs core issued to the caller (404 otherwise)."
             ),
         },
         "paths": paths,
@@ -333,6 +405,25 @@ def _fixture_payloads() -> dict:
             prompt="Business Survey: {...}\n\nWrite a post introducing the series.",
             max_output_chars=MAX_OUTPUT_CHARS,
         ).model_dump(mode="json"),
+        "scanner.catalogue": ScannerCatalogueRequested(
+            user_id="0192f000-0000-7000-8000-000000000001").model_dump(mode="json"),
+        "scan.requested": ScanRequested(
+            run_id="0192f000-0000-7000-8000-0000000000cc", user_id="0192f000-0000-7000-8000-000000000001",
+            app_id="0192f000-0000-7000-8000-0000000000dd", scanner="example-scanner",
+            target=ScanTarget(code=CodeRef(kind="local_path", value="/home/you/code/my-app"),
+                              urls=AppUrls(local="http://localhost:3000", public="https://my-app.example.com"),
+                              app_kind="spa", owner_confirmed=True),
+            options={"depth": "Quick"},
+        ).model_dump(mode="json"),
+        "app.scanner.configured": AppScannerConfigured(
+            user_id="0192f000-0000-7000-8000-000000000001", app_id="0192f000-0000-7000-8000-0000000000dd",
+            scanner="example-scanner", schedule=ScanSchedule(kind="weekly", time="09:00", day="mon"),
+        ).model_dump(mode="json"),
+        "app.scanner.removed": AppScannerRemoved(
+            user_id="0192f000-0000-7000-8000-000000000001", app_id="0192f000-0000-7000-8000-0000000000dd",
+            scanner="example-scanner").model_dump(mode="json"),
+        "app.deleted": AppDeleted(user_id="0192f000-0000-7000-8000-000000000001",
+                                  app_id="0192f000-0000-7000-8000-0000000000dd").model_dump(mode="json"),
     }
 
 
@@ -403,6 +494,41 @@ def _fixtures() -> dict:
         files[f"fixtures/llm/accepted/{name}.json"] = _dump(body)
     for name, body in llm_rejected.items():
         files[f"fixtures/llm/rejected/{name}.json"] = _dump(body)
+
+    example_scanner = {
+        "id": "example-scanner", "name": "Example scanner", "category": "Security",
+        "summary": "Checks one thing about your app.",
+        "explanation": "What it checks.\n\nWhat it doesn't check, and how long it takes.",
+        "not_checked": "It doesn't look at anything else.",
+        "needs": ["url"],
+        "questions": [
+            {"id": "depth", "type": "selectbox", "question": "How deep?", "options": ["Quick", "Thorough"]},
+            {"id": "extra", "type": "text_input", "question": "Anything else?",
+             "conditional_on": {"field": "depth", "value": "Thorough"}},
+        ],
+        "defaults": {"options": {"depth": "Quick"}, "run_now": True,
+                     "schedule": {"kind": "weekly", "time": "09:00", "day": "mon"}},
+        "ready": True,
+    }
+    scanner_accepted = {
+        "catalogue-one-scanner": {"scanners": [example_scanner]},
+        "catalogue-not-ready": {"scanners": [{**example_scanner, "ready": False,
+                                              "message": "Start the scanner's helper container first."}]},
+        "catalogue-empty": {"scanners": []},
+        "scan-accepted": {"accepted": True},
+        "scan-refused-busy": {"accepted": False, "code": "busy",
+                              "message": "The scanner queue is full. Try again in a few minutes."},
+    }
+    scanner_rejected = {
+        "catalogue-missing-scanners": {"items": []},
+        "catalogue-bad-scanner-id": {"scanners": [{**example_scanner, "id": "Not Valid"}]},
+        "scan-missing-accepted": {"code": "busy"},
+        "scan-unknown-code": {"accepted": False, "code": "maybe"},
+    }
+    for name, body in scanner_accepted.items():
+        files[f"fixtures/scanner/accepted/{name}.json"] = _dump(body)
+    for name, body in scanner_rejected.items():
+        files[f"fixtures/scanner/rejected/{name}.json"] = _dump(body)
     return files
 
 

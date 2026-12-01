@@ -1,0 +1,9 @@
+{
+  "name": "qa-scan-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A tiny app for the QualityAssurance My Apps tests. It depends on an old lodash on purpose, so a code scanner has one known, fixable problem to find.",
+  "dependencies": {
+    "lodash": "4.17.20"
+  }
+}

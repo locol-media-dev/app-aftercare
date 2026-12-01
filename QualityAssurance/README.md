@@ -147,6 +147,7 @@ Two applications are covered:
 | `ConnectAssistantPage` | 🔌 Connect an AI assistant: create, list and revoke assistant tokens, download the skill (only with MCP on) | `/assistantTokens` |
 | `HotListPage` | 🔥 Hot List: ⭐ Starred and 🕒 Recently worked on tables, star toggles, Open, and the start-page toggle | `/hotList` |
 | `AssistantConsentPage` | The OAuth consent screen an assistant's sign-in lands on (only with MCP OAuth on) | `/?authorize=…` |
+| `MyAppsPage` | 🧩 My Apps: adding an app, its page (summary card, checks board, More checks), the 📄 run view and ⚙️ settings dialogs, 🗓 schedule, ✏️ edit and delete (only with an app-scanner plugin) | `/myApps` |
 
 `IdeaCard` also has `is_starred()` / `toggle_star()`, `Sidebar` has `go_to_hot_list()`,
 `working_on_items()` / `open_working_on()` for the starred ideas under **🔥 Hot List**, and `CampaignProjectsPage.open_idea_from_sidebar()`
@@ -214,6 +215,50 @@ account whose data you don't mind.
 **OAuth** additionally needs `LOCOL_MCP_OAUTH_ENABLED=true`, and `LOCOL_WEB_URL` set to the
 web app's address as the browser running the tests reaches it (`QA_WEB_URL`). Without
 them the `oauth` tests skip.
+
+## My Apps tests
+
+`tests/test_my_apps.py` (markers `scanners`, `writes`) runs a real check end to end
+(CORE-62 … CORE-64):
+1. Add an app, then check its summary card, Overall line and recommended checks.
+2. Turn on the recommended checks and wait for the code scanner to finish.
+3. Read its plain result line.
+4. Open 📄: What happened, the grouped findings, and Technical details with the
+   scanner's own output (masked).
+5. Change the schedule from 🗓, edit the app info, and turn the check off from ⚙️.
+6. Delete the app.
+
+The tests run in file order on that one app, because a scan takes a while. A test
+whose step before it failed skips.
+
+They need an install with an app-scanner plugin: in practice the Compose install
+with the open-source plugins. Without one they skip. The code scanner must be allowed
+to read the fixture folder, [`fixtures/scan-app`](./fixtures/scan-app), which pins an
+old `lodash` so there's always something to find. Put this checkout inside
+`APP_SCANNER_ROOT_1`, or set these:
+
+| Variable | Default | |
+|---|---|---|
+| `QA_SCAN_APP_FOLDER` | this checkout's `fixtures/scan-app` | the folder as the *host* sees it |
+| `QA_CODE_SCANNER` | `Trivy` | the code scanner's display name |
+| `QA_SCAN_TIMEOUT_S` | `900` | how long a scan may take (the first Trivy run downloads its database) |
+
+```bash
+QA_TIMEOUT_MS=60000 .venv/Scripts/python -m pytest -m scanners
+```
+
+**What happened** shows the AI reading when the QA account has a model, and core's own
+plain summary when it doesn't; the test accepts either. `test_reopening_shows_the_saved_reading`
+skips without a model.
+
+**Mind a single-owner model provider.** The Claude Code plugin serves one account, and
+pins the first one that asks unless `CLAUDE_PLUGIN_OWNER_USERNAME` names the owner. Set
+that on the install before running this suite as another account, or the QA account
+takes Claude Code away from the owner.
+
+**Running everything at once** can trip login's 10-a-minute limit, because the suite
+signs in for every test. Tests then error at setup ("Welcome back" not found). Run the
+markers separately, or rerun the errored tests.
 
 ## BackEnd unit tests
 

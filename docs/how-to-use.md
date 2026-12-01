@@ -31,7 +31,8 @@ was.
 - [7. Stage 3c — Generating the content](#7-stage-3c--generating-the-content)
 - [8. Stage 4 — The Content Editor](#8-stage-4--the-content-editor)
 - [9. Settings and tools](#9-settings-and-tools)
-- [10. Quick reference](#10-quick-reference)
+- [10. My Apps (when your installation has scanners)](#10-my-apps-when-your-installation-has-scanners)
+- [11. Quick reference](#11-quick-reference)
 
 ---
 
@@ -96,7 +97,9 @@ instead of this page each time you log in (see [Your Hot List](#hot-list)).
 
 ### The sidebar
 
-The sidebar is your real navigation and stays with you everywhere:
+The sidebar is your real navigation and stays with you everywhere. If your
+installation has scanners, it starts with **🧩 My Apps** (see [My Apps](#my-apps)),
+then a **Locol Content AI** heading with everything below:
 
 - **🏠 Home** — back to the stage overview.
 - **📝 Business Survey** — expands to the four survey pages, so you can jump straight
@@ -601,9 +604,98 @@ The details are in the MCP guide (`docs/mcp.md`).
 
 ---
 
+<a id="my-apps"></a>
+
+## 10. My Apps (when your installation has scanners)
+
+**🧩 My Apps** is for the apps you're building. Describe an app once, then turn on
+checks (scanners) that look at its code and its running site. It appears at the top of the
+sidebar only when your installation has a scanner plugin. Without one there's no My
+Apps, and nothing else changes.
+
+### Adding an app
+
+Click **➕** beside **🧩 My Apps** in the sidebar, or **➕ Add an app** on the page. The
+App survey has three short pages:
+
+1. **🧩 About the app.** Only the name is required. The rest (what it does, what it's
+   built with, the framework, the tool you build it with) helps you recognise it.
+2. **📁 Where the code is.** On this computer (give the full folder path), in a public
+   git repository (give its https address), or "I don't have the code". The folder
+   must be inside one the person who set up the scanners allowed.
+3. **🌐 Where it runs.** Only on your computer, on the internet, both, or not yet. Give
+   the local address (your dev server's address, often on port 3000 or 5173) and/or the public
+   https address. **On Linux, start your dev server on 0.0.0.0, not 127.0.0.1**, or
+   the scanners can't reach it. For a public address you're asked whether you own the
+   app or have written permission to test it. Scanning a site you don't own can be
+   illegal, and unless you say **Yes**, scanners only run passive checks.
+
+Click **💾 Save app**. The app's page opens.
+
+### The app's page
+
+Everything about one app is on one page, top to bottom.
+
+**The summary.** What the app does, what it's built with, where its code is and where it
+runs, then one **Overall** line across every check, for example "🟠 4 things to look at,
+1 of them serious · last checked today". **✏️ Edit app info** opens the survey again;
+**💾 Save** or **Cancel** brings you back. The next check uses whatever is saved then,
+folder and addresses included. **🗑️ Delete app**, at the bottom of the edit view,
+removes the app, its check settings and all its results.
+
+**Checks on this app.** One row per check that's turned on, grouped into **Checks your
+code** and **Checks your running app**, with what needs you first. Each row shows:
+
+- what the check looks at (hover for the full summary);
+- its **last result** in plain words: "✅ No problems found", "🔴 2 serious · 🟠 1 worth
+  fixing", "⚠️ Couldn't finish" (hover for why), "⏭️ Skipped: your app wasn't running",
+  or "⏳ Running 2 min · Downloading checks" with a progress bar when the check can tell;
+- **when it runs** ("Weekly · Mon 09:00") and when it runs next. Times are in the
+  installation's time zone, shown under the list;
+- four buttons: **▶** run it now (up to 20 an hour), **🗓** change when it runs, **📄** see
+  what happened, **⚙️** its settings, or turn it off.
+
+**▶ Run all** starts every check that's ready. With more than six checks on, **Show**
+filters the list to the ones that need attention, or the scheduled ones. The page
+refreshes by itself while a check runs.
+
+**More checks you can turn on** lists the checks that are off. **Turn on** asks whether
+to run it now. A check that needs something the app doesn't have, such as its code or
+an address, says what to add in ✏️ Edit app info. A new app starts with **✨ Turn on the
+recommended checks**, which turns on every check that fits it, with sensible settings,
+and starts them.
+
+### What happened (📄)
+
+**📄** opens the latest run of a check (choose an earlier one at the bottom, up to 20):
+
+1. **What happened**: what the check did, what the result means for your app, and what
+   to do next, in plain words. Your AI model writes it the first time you open the run.
+   That can take a minute or so, and a note says it's being written while you wait.
+   It's saved with the run, so it opens straight away after that; **↻ Ask again**
+   writes a fresh one. Only what's needed
+   is sent: your app's language and framework, the check's description and results, and
+   the end of its output, with your folder path and addresses replaced. Without an AI
+   model you get a short summary instead, with a link to Config Manager.
+2. **What it found**, grouped into **Serious**, **Worth fixing** and **Minor**. Each opens
+   to show **Where**, **What to do**, **💡 Explain this** (a plain explanation, and a
+   prompt to paste into the tool you build with), and **Read more** when there is one.
+   **🆕** marks something that wasn't there the last time.
+3. **Technical details**: each step and how long it took, the version, and the check's
+   own output (secrets hidden). It opens by itself when a check failed, because the
+   output usually says why.
+
+A clean result means that check found nothing at the levels it reports. It never means
+your app has no problems: What happened says what the check doesn't look at.
+
+In the sidebar, each app shows its worst open problem (✅ when its last checks were
+clean) and opens its page.
+
+---
+
 <a id="quick-reference"></a>
 
-## 10. Quick reference
+## 11. Quick reference
 
 | Stage | Where | What you press | What you get |
 |---|---|---|---|

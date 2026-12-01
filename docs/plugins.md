@@ -12,7 +12,9 @@ smallest working plugin is [`examples/plugins/echo/`](../examples/plugins/echo/)
 > install ships without it and behaves exactly as if this document did not exist.
 > The cloud deployment uses plugins for sign-up policy. A personal install can add
 > open-source plugins through a Compose override ([§16](#16-running-plugins-on-compose)).
-> The first is an LLM provider ([§15](#15-llm-providers)).
+> The first is an LLM provider ([§15](#15-llm-providers)). App scanners, which check
+> the apps users describe in My Apps, are the second kind ([§17](#17-app-scanners)).
+
 
 ---
 
@@ -34,6 +36,7 @@ smallest working plugin is [`examples/plugins/echo/`](../examples/plugins/echo/)
 14. [What this protects against — and what it doesn't](#14-what-this-protects-against--and-what-it-doesnt)
 15. [LLM providers](#15-llm-providers)
 16. [Running plugins on Compose](#16-running-plugins-on-compose)
+17. [App scanners](#17-app-scanners)
 
 ---
 
@@ -213,6 +216,9 @@ Every variable below is read by BackEnd only.
 | `user.hold.lifted` v1 | async | `user_id`, `username`, `email`, `hold`, `lifted_by: plugin\|redemption\|operator`, `remaining_holds` |
 | `user.deleted` v1 | async | `user_id`, `deleted_by`. An account was deleted (§9); purge what you keep about it. No username or email (contract 1.1) |
 | `ui.action.submitted` v1 | async, **declarer-only** | `submission_id`, `action`, `user_id`, `username`, `email`, `screen`, `values: {field: text}`. A user sent a plugin's UI action form ([UI actions](#ui-actions)). Delivered only to the plugin that declared the action. **Carries what the user typed**, verbatim and untrusted (contract 1.2) |
+| `app.scanner.configured` v1 | async, **to the owning app_scanner plugin** | `user_id`, `app_id`, `scanner`, `schedule`. Subscribed implicitly by `app_scanner` ([§17](#17-app-scanners), contract 1.4) |
+| `app.scanner.removed` v1 | async, **to the owning app_scanner plugin** | `user_id`, `app_id`, `scanner` (contract 1.4) |
+| `app.deleted` v1 | async, **to every app_scanner plugin** | `user_id`, `app_id` (contract 1.4) |
 | `user.hold.link_reissued` v1 | async, **owner-only** | `user_id`, `username`, `email`, `hold`, `redeem_links: {hold: url}`. The account owner asked for a fresh link from the login screen. Delivered only to the plugin owning `hold`; core minted the link (contract 1.1) |
 
 Every delivery is a `POST` with this body (JSON Schemas in
@@ -674,3 +680,108 @@ On Windows, use `;` as the separator, or set `COMPOSE_PATH_SEPARATOR=:`.
 - **Removing the override** (taking it out of `COMPOSE_FILE`) returns core to exactly
   how it was. A provider LLM someone had chosen then counts as deleted, and `default`
   is used.
+
+---
+
+## 17. App scanners
+
+Contract 1.4 (CORE-57, CORE-58). A plugin declared with `app_scanner: {}` offers
+**scanners** for the apps users describe in **🧩 My Apps** (CORE-56). Core knows
+*apps*, *scanners*, *runs* and *findings*, and nothing about any real scanner: a guard
+test (`tests/test_no_scanner_names.py`) fails if core's code names one. With no
+`app_scanner` plugin there is no My Apps page and no extra call.
+
+```yaml
+plugins:
+  - name: example-scanner
+    url: http://example-scanner:8080/hook
+    contract: "^1.4"
+    signing_secret_file: example-scanner.signing
+    api_token_file: example-scanner.token     # required: results come back through §9
+    app_scanner: {}                           # no keys yet
+```
+
+An app_scanner plugin may leave `subscriptions` out. It receives `app.scanner.configured`,
+`app.scanner.removed` and `app.deleted` automatically, each only for its own scanners;
+subscribing to them by hand is a config error.
+
+### The calls
+
+| Call | Timeout | `data` | Answer |
+|---|---|---|---|
+| `scanner.catalogue` v1 | 3 s, 256 KB | `user_id` | `{scanners: [{id, name, category, summary, explanation, not_checked, needs, questions, defaults, ready, message}]}`. Cached 5 minutes per user |
+| `scan.requested` v1 | 3 s | `run_id`, `user_id`, `app_id`, `scanner`, `trigger`, `target`, `options` | `{accepted: true}` or `{accepted: false, code: busy\|target_not_allowed\|not_ready\|invalid, message}` |
+
+- **A scanner's questions** use core's question-set format (`text_input`, `selectbox`,
+  `multiselect`, `conditional_on`), and Web renders them under the scanner's tick box.
+  `needs` (`code`, `url`) decides whether a scanner can be ticked for an app.
+- **`target` is built per run** from the app's saved App survey: `code` (a local folder
+  path, as typed, or a public git URL), `urls.local`, `urls.public`, `app_kind`,
+  `api_spec_url`, `owner_confirmed`. It's the one place a folder path or an app's
+  address leaves core, it goes only to the scanner's own plugin, and core doesn't log
+  it. A changed folder applies to the next run.
+- **Scans are asynchronous.** Answer `scan.requested` at once, then report:
+  `PUT /api/plugin/v1/scans/{run_id}/status` (`running`, `skipped`, `failed`,
+  `cancelled`) and `PUT /api/plugin/v1/scans/{run_id}/result` (`summary`, up to 500
+  `findings`, `truncated`, `scanner_version`, and an optional one-line `message`
+  shown with the result). A run is `failed` "No word from the
+  scanner" if nothing finishes it within 2 hours.
+- **Scheduled scans start on the plugin's side.** Core stores the schedule but has no
+  timer. When one is due, `POST /api/plugin/v1/users/{user_id}/apps/{app_id}/scanners/{scanner}/scans`
+  returns `{run_id, target, options}` with the current target, or 404 `not_scheduled`
+  (drop the timer). `GET /api/plugin/v1/app-scanner/schedules` lists every schedule
+  that isn't Off, to rebuild timers after a restart.
+
+### Findings
+
+`{severity: critical|high|medium|low|info, title ≤200, location ≤500, rule_id ≤100,
+fix ≤1000, reference_url (https only)}`. **Never a secret value, a code snippet or
+response content**: titles and locations already quote the scanned repo or site, and
+that is enough. Core fingerprints each finding (scanner, rule id, and the location
+without its line number or query string), merges duplicates as "(n places)", marks
+the ones that weren't in the previous successful run 🆕, and keeps the last 20 runs per
+app and scanner.
+
+### Progress, output and plain words (contract 1.5)
+
+The people reading a run aren't technical (CORE-62, CORE-64). Contract 1.5 lets a plugin
+say what's happening while a scan runs, and pass on what its scanner printed:
+
+- **Steps.** Report `running` again with `step`, a short plain label ("Downloading the
+  checks (first time only)", "Scanning"), at each stage. A new label starts a timeline
+  entry (core keeps 20). `progress` (0–100) fills a bar for the current step: send it
+  only when the scanner can really tell. A repeated `running` doesn't move the status.
+- **Output.** `output`, on the status and the result calls, is the scanner's console
+  output so far, as plain text, and each call replaces what's stored. Core keeps the
+  last 64 KB, strips control characters, and shows it under **Technical details**.
+  More than 1 MB in one call is a 422. Send at most one status call every 5 s per
+  running scan.
+- **Mask secrets before sending output.** The findings rule (no secret values, no code
+  snippets) covers output too. Core masks common key shapes again
+  (`BackEnd/config/default/scan_output_masks.yaml`) as a backstop only. Drop lines that
+  repeat findings with extracted values, as the Nuclei plugin does.
+- **Plain words.** `message` on a `failed` status, or on a result, is read by people who
+  aren't technical. Say what went wrong ("Nuclei had no checks to run: downloading them
+  failed"), or what was checked ("Checked 1 lockfile, 1 config file and the code for
+  secrets"), never "exit code 1".
+- **What core does with it.** The app page's row shows the step, elapsed time and bar.
+  Opening a finished run shows **What happened**: the user's own AI model reads the
+  catalogue text, the run's message, steps and counts, up to 50 findings (file names
+  only) and the last 8 KB of output. Core replaces the app's folder path and addresses
+  with placeholders before the call (CORE-63). So write `summary`, `explanation` and
+  `not_checked` for people: they're part of that prompt.
+- **A 1.4 plugin** sends none of these fields, and its runs look as they always did.
+
+### What this changes in the boundary
+
+- **The first per-user writes from a plugin.** A report names a run id; the shared
+  `scan_run_index` says whose run it is and which plugin it was issued to; that user
+  is pinned for the call (CORE-45) and only that run's rows change. Another plugin's
+  run is a 404.
+- **Findings are doubly untrusted** (a plugin's output, quoting a scanned repo or
+  site). Core caps them, Web shows them as plain text, and a reference is a link only
+  when it's https.
+- **The scanners themselves** (what runs, where, with which mounts and network) are the
+  plugin's responsibility. The open-source scanner plugins for Compose run each scan in
+  its own container; see their README.
+

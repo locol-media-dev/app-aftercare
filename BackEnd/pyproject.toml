@@ -47,6 +47,7 @@ dependencies = [
     # installed transitively until the plugin registry made it load-bearing.
     "pyyaml>=6.0.3",
     "slowapi>=0.1.10",
+    "tzdata>=2026.6",
 ]
 
 [dependency-groups]

@@ -1,0 +1,16 @@
+# Page titles for the App survey (app_survey.yaml, CORE-56).
+
+about_the_app:
+  title: "🧩 About the app"
+  description: "What the app is. Only the name is required."
+  order: 1
+
+where_the_code_is:
+  title: "📁 Where the code is"
+  description: "Where scanners can read the app's code."
+  order: 2
+
+where_it_runs:
+  title: "🌐 Where it runs"
+  description: "Where scanners can reach the running app."
+  order: 3

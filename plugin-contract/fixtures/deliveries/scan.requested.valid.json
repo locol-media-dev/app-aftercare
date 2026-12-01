@@ -1,0 +1,18 @@
+{
+  "body": "{\"event\":\"scan.requested\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000010\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"run_id\":\"0192f000-0000-7000-8000-0000000000cc\",\"user_id\":\"0192f000-0000-7000-8000-000000000001\",\"app_id\":\"0192f000-0000-7000-8000-0000000000dd\",\"scanner\":\"example-scanner\",\"trigger\":\"manual\",\"target\":{\"code\":{\"kind\":\"local_path\",\"value\":\"/home/you/code/my-app\"},\"urls\":{\"local\":\"http://localhost:3000\",\"public\":\"https://my-app.example.com\"},\"app_kind\":\"spa\",\"api_spec_url\":null,\"owner_confirmed\":true},\"options\":{\"depth\":\"Quick\"}}}",
+  "description": "A valid scan.requested delivery",
+  "expect": {
+    "contract_compatible": true,
+    "signature_valid": true
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Locol-Contract-Version": "1.5.0",
+    "X-Locol-Delivery": "00000000-0000-4000-8000-000000000010",
+    "X-Locol-Event": "scan.requested",
+    "X-Locol-Signature": "v1=50938000fd58b63dbab22864ed05e249b6d900d7a767610a88b66b8d46f48313",
+    "X-Locol-Timestamp": "1791590400"
+  },
+  "signing_secret": "locol-plugin-contract-test-only-secret-never-deploy",
+  "verify_at": 1791590430
+}

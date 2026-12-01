@@ -1,0 +1,155 @@
+{
+  "$defs": {
+    "AppUrls": {
+      "properties": {
+        "local": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "http(s) address on the owner's machine, e.g. http://localhost:3000.",
+          "title": "Local"
+        },
+        "public": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "https address on the internet.",
+          "title": "Public"
+        }
+      },
+      "title": "AppUrls",
+      "type": "object"
+    },
+    "CodeRef": {
+      "properties": {
+        "kind": {
+          "description": "local_path: a folder on the owner's machine, as they typed it. git_url: an https repository.",
+          "enum": [
+            "local_path",
+            "git_url"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "title": "CodeRef",
+      "type": "object"
+    },
+    "ScanTarget": {
+      "description": "What to scan, built from the app's saved App survey when the run is created (CORE-56).\n\nNever stored by core with the run: a changed folder or address applies to the next run.",
+      "properties": {
+        "api_spec_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Api Spec Url"
+        },
+        "app_kind": {
+          "default": "unknown",
+          "enum": [
+            "web",
+            "spa",
+            "api",
+            "unknown"
+          ],
+          "title": "App Kind",
+          "type": "string"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CodeRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Absent when the owner said they don't have the code."
+        },
+        "owner_confirmed": {
+          "default": false,
+          "description": "The owner said they own the public address or may test it. A statement, not proof. Active checks need it.",
+          "title": "Owner Confirmed",
+          "type": "boolean"
+        },
+        "urls": {
+          "$ref": "#/$defs/AppUrls"
+        }
+      },
+      "title": "ScanTarget",
+      "type": "object"
+    }
+  },
+  "description": "Scanner call: start a scan now (CORE-58). Answer within the timeout; report the\noutcome later through the plugin service API (/scans/{run_id}/status and /result).",
+  "properties": {
+    "app_id": {
+      "title": "App Id",
+      "type": "string"
+    },
+    "options": {
+      "additionalProperties": true,
+      "description": "The owner's answers to the scanner's own questions.",
+      "title": "Options",
+      "type": "object"
+    },
+    "run_id": {
+      "description": "UUID core issued for this run. Report against it.",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "scanner": {
+      "description": "One of the scanner ids this plugin listed in scanner.catalogue.",
+      "title": "Scanner",
+      "type": "string"
+    },
+    "target": {
+      "$ref": "#/$defs/ScanTarget"
+    },
+    "trigger": {
+      "const": "manual",
+      "default": "manual",
+      "title": "Trigger",
+      "type": "string"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "user_id",
+    "app_id",
+    "scanner",
+    "target"
+  ],
+  "title": "scan.requested v1 payload",
+  "type": "object"
+}

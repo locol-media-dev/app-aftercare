@@ -1,0 +1,19 @@
+{
+  "description": "A user deleted an app. Drop every timer and anything else kept for it.",
+  "properties": {
+    "app_id": {
+      "title": "App Id",
+      "type": "string"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "app_id"
+  ],
+  "title": "app.deleted v1 payload",
+  "type": "object"
+}

@@ -6,10 +6,14 @@ principal next to users, and a deliberately small one:
 
 - it never gets a user identity or a user token (Web is the only token minter,
   docs/jwt.md §4);
-- it touches the shared `users` and `account_holds` tables only: no per-user
-  database, no survey answers, drafts or LLM config (CLAUDE.md §4.2);
+- the hold routes touch the shared `users` and `account_holds` tables only: no
+  per-user database, no survey answers, drafts or LLM config (CLAUDE.md §4.2);
 - it may place, lift and mint redeem links only for holds listed in its own
   `owns_holds`. Anything else is a 403, logged.
+- one exception, for app_scanner plugins only (CORE-58): reporting on a scan run
+  core issued to *this* plugin writes that run's rows in its owner's database, with
+  that user pinned for the call (plugins/app_scanner.py). Nothing else per-user is
+  reachable, and a run id that isn't the caller's is a 404.
 
 Routes:
     GET    /holds/{hold}/users?limit=&cursor=          users holding `hold`, oldest first
@@ -18,6 +22,13 @@ Routes:
     DELETE /users/{user_id}/holds/{hold}                 lift it (emits user.hold.lifted)
     POST   /users/{user_id}/holds/{hold}/redeem-links    fresh redeem link ("resend")
     DELETE /users/{user_id}                              delete a never-admitted account (opt-in)
+
+  app_scanner plugins only (CORE-57, CORE-58; any other plugin gets 403):
+    GET    /app-scanner/schedules?limit=&cursor=         schedules for this plugin's scanners
+    POST   /users/{user_id}/apps/{app_id}/scanners/{scanner}/scans   a scheduled run
+    PUT    /scans/{run_id}/status   {status, message, step?, progress?, output?}
+                                     running (again, with a step: CORE-62) | skipped | failed | cancelled
+    PUT    /scans/{run_id}/result   {summary, findings, truncated, scanner_version, message, output?}
 
 The routes are always registered. With plugins disabled, or without a valid token,
 every one answers 401, so the route inventory (tests/test_route_auth.py) sees the
@@ -31,7 +42,7 @@ internet, so k8s/05-ingress.yaml denies /api/plugin/ there as well: token-protec
 *and* not exposed.
 """
 
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -41,7 +52,7 @@ from pydantic import BaseModel, Field
 import holds
 import plugins
 import shared_db
-from plugins import registry
+from plugins import app_scanner, registry
 from plugins.contract import PLUGIN_CONTRACT_VERSION
 from plugins.redemption import mint
 
@@ -155,6 +166,86 @@ class RedeemLink(BaseModel):
     hold: str
     url: str
     ttl_hours: int
+
+
+class ScheduledRunRequest(BaseModel):
+    trigger: Literal["schedule"] = "schedule"
+
+
+class ScheduledRun(BaseModel):
+    run_id: str
+    target: dict = Field(description="The app's current target (scan.requested's `target`).")
+    options: dict
+
+
+class ScheduleEntry(BaseModel):
+    user_id: str
+    app_id: str
+    scanner: str
+    schedule: dict = Field(description="{kind: daily|weekly, time: HH:MM, day?: mon..sun}, in the install's TZ.")
+
+
+class SchedulesPage(BaseModel):
+    schedules: list[ScheduleEntry]
+    next_cursor: Optional[str] = None
+
+
+OUTPUT_DESCRIPTION = ("Contract 1.5 (CORE-62). The scanner's console output so far, as plain text, with "
+                      "secrets already masked by the plugin. Each call replaces what's stored. Core keeps "
+                      "the last 64 KB, strips control characters, masks common key shapes again, and shows "
+                      "it only as plain text. More than 1 MB in one call is a 422.")
+
+
+class ScanStatusReport(BaseModel):
+    status: Literal["running", "skipped", "failed", "cancelled"]
+    message: str = Field("", max_length=1000, description="Plain text shown to the user (one line; 300 characters kept). "
+                                                          "For failed, say what went wrong in plain words.")
+    step: Optional[str] = Field(None, max_length=120,
+                                description="Contract 1.5 (CORE-62). What the scan is doing now, in plain words "
+                                            "(\"Downloading the checks (first time only)\"). Report `running` again "
+                                            "with a new step at each stage; a new label starts a timeline entry.")
+    progress: Optional[int] = Field(None, ge=0, le=100,
+                                    description="Contract 1.5. Percent through the current step, only when the "
+                                                "scanner can really tell.")
+    output: Optional[str] = Field(None, max_length=1024 * 1024, description=OUTPUT_DESCRIPTION)
+
+
+class Finding(BaseModel):
+    """One problem a scanner found. Never a secret value, a code snippet or response content."""
+    severity: Literal["critical", "high", "medium", "low", "info"]
+    title: str = Field(min_length=1, max_length=200)
+    location: str = Field("", max_length=500, description="file:line (relative to the app) or a URL.")
+    rule_id: str = Field("", max_length=100)
+    fix: str = Field("", max_length=1000, description="Plain text: what to do about it.")
+    reference_url: Optional[str] = Field(None, max_length=500, description="https only; anything else is dropped.")
+
+
+class SeveritySummary(BaseModel):
+    critical: int = Field(0, ge=0)
+    high: int = Field(0, ge=0)
+    medium: int = Field(0, ge=0)
+    low: int = Field(0, ge=0)
+    info: int = Field(0, ge=0)
+
+
+class ScanResultReport(BaseModel):
+    summary: SeveritySummary = Field(default_factory=SeveritySummary,
+                                     description="Counts over everything found, including any beyond the findings sent.")
+    findings: list[Finding] = Field(default_factory=list, description="At most 500; more is a 413.")
+    truncated: bool = False
+    scanner_version: str = Field("", max_length=100)
+    message: str = Field("", max_length=1000, description="Plain text note shown with the result, e.g. "
+                                                          "'No lockfiles found, so package checks were skipped.' "
+                                                          "Say what was checked, so a clean result can't read "
+                                                          "as 'all clear'.")
+    output: Optional[str] = Field(None, max_length=1024 * 1024, description=OUTPUT_DESCRIPTION)
+
+
+class ScanRun(BaseModel):
+    id: str
+    status: str
+    message: str
+    finished: bool
 
 
 # ---- data access (shared DB only) -------------------------------------------
@@ -284,5 +375,87 @@ def build_router(limiter) -> APIRouter:
             # Covers an unknown user too: either way there is no such hold to resend.
             raise _not_found("hold_not_present")
         return RedeemLink(user_id=user_id, hold=hold, url=url, ttl_hours=ttl)
+
+    # ---- app scanners (CORE-57, CORE-58) -------------------------------------
+
+    def _require_scanner(plugin: registry.Plugin) -> None:
+        if not plugin.app_scanner:
+            print(f"[PLUGINS] service api: {plugin.name} refused: not an app_scanner plugin")
+            raise HTTPException(status_code=403, detail="not_an_app_scanner",
+                                headers={CONTRACT_HEADER: PLUGIN_CONTRACT_VERSION})
+
+    def _conflict(detail: str) -> HTTPException:
+        return HTTPException(status_code=409, detail=detail, headers={CONTRACT_HEADER: PLUGIN_CONTRACT_VERSION})
+
+    def _run_answer(run: dict) -> ScanRun:
+        return ScanRun(id=run["id"], status=run["status"], message=run["message"], finished=run["finished"])
+
+    @router.get("/app-scanner/schedules", response_model=SchedulesPage)
+    @limit
+    async def list_scanner_schedules(
+        request: Request,
+        limit_: int = Query(200, alias="limit", ge=1, le=500),
+        cursor: Optional[str] = None,
+        plugin: registry.Plugin = Depends(ensure_plugin_client),
+    ):
+        """Every schedule that isn't Off for this plugin's scanners, to rebuild timers."""
+        _require_scanner(plugin)
+        try:
+            return await run_in_threadpool(app_scanner.list_schedules, plugin, limit_, cursor)
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=400, detail="invalid_cursor",
+                                headers={CONTRACT_HEADER: PLUGIN_CONTRACT_VERSION})
+
+    @router.post("/users/{user_id}/apps/{app_id}/scanners/{scanner}/scans", response_model=ScheduledRun)
+    @limit
+    async def create_scheduled_run(request: Request, user_id: str, app_id: str, scanner: str,
+                                   body: Optional[ScheduledRunRequest] = None,
+                                   plugin: registry.Plugin = Depends(ensure_plugin_client)):
+        """A run for a schedule that's due, with the app's current target. 404
+        not_scheduled when that scanner is off or unscheduled for the app: drop the timer."""
+        _require_scanner(plugin)
+        run = await run_in_threadpool(app_scanner.scheduled_run, plugin, user_id, app_id, scanner)
+        if run is None:
+            raise _not_found("not_scheduled")
+        return run
+
+    @router.put("/scans/{run_id}/status", response_model=ScanRun)
+    @limit
+    async def report_scan_status(request: Request, run_id: str, body: ScanStatusReport,
+                                 plugin: registry.Plugin = Depends(ensure_plugin_client)):
+        """Move a run forward. 404 if the run isn't this plugin's; 409 finished once it's done."""
+        _require_scanner(plugin)
+        import scans
+        try:
+            run = await run_in_threadpool(app_scanner.report_status, plugin, run_id, body.status, body.message,
+                                          body.step, body.progress, body.output)
+        except scans.RunFinished:
+            raise _conflict("finished")
+        except scans.InvalidTransition:
+            raise _conflict("invalid_status")
+        if run is None:
+            raise _not_found("run_not_found")
+        return _run_answer(run)
+
+    @router.put("/scans/{run_id}/result", response_model=ScanRun)
+    @limit
+    async def report_scan_result(request: Request, run_id: str, body: ScanResultReport,
+                                 plugin: registry.Plugin = Depends(ensure_plugin_client)):
+        """Finish a run as succeeded with its findings. 413 over 500 findings; 409 once finished."""
+        _require_scanner(plugin)
+        import scans
+        if len(body.findings) > scans.MAX_FINDINGS:
+            raise HTTPException(status_code=413, detail="too_many_findings",
+                                headers={CONTRACT_HEADER: PLUGIN_CONTRACT_VERSION})
+        findings = app_scanner.parse_findings(body.findings)
+        try:
+            run = await run_in_threadpool(app_scanner.report_result, plugin, run_id,
+                                          body.summary.model_dump(), findings, body.truncated,
+                                          body.scanner_version, body.message, body.output)
+        except scans.RunFinished:
+            raise _conflict("finished")
+        if run is None:
+            raise _not_found("run_not_found")
+        return _run_answer(run)
 
     return router

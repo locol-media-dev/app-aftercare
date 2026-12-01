@@ -1,0 +1,40 @@
+{
+  "description": "The answer to scan.requested (HTTP 2xx, JSON), within 3 seconds. Then report through the API.",
+  "properties": {
+    "accepted": {
+      "title": "Accepted",
+      "type": "boolean"
+    },
+    "code": {
+      "anyOf": [
+        {
+          "enum": [
+            "busy",
+            "target_not_allowed",
+            "not_ready",
+            "invalid"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "When not accepted.",
+      "title": "Code"
+    },
+    "message": {
+      "default": "",
+      "description": "Plain text shown to the user when not accepted.",
+      "maxLength": 300,
+      "title": "Message",
+      "type": "string"
+    }
+  },
+  "required": [
+    "accepted"
+  ],
+  "title": "ScanRequestedAnswer",
+  "type": "object"
+}

@@ -26,6 +26,7 @@ from session import NOTICE_KEY, clear_user_context, sign_out
 from projectState import select_project
 from ideaStars import EDIT_IN_PROGRESS, idea_edit_in_progress, open_idea
 from surveyPages import get_business_survey_pages
+from myAppsClient import app_badge, invalidate_sidebar_apps, open_app, sidebar_apps
 
 # Set page config at the module level (before any other streamlit commands)
 st.set_page_config(
@@ -1245,6 +1246,69 @@ def render_campaign_projects_nav(pg, project_survey_page):
                                     st.switch_page("locol-lib/projectSurvey.py")
 
 
+def render_my_apps_nav(pg, my_apps_page):
+    """Global sidebar: 🧩 My Apps, above the Locol Content AI separator (CORE-61).
+
+    One button per app (A–Z, with its worst open severity), opening that app's page
+    (CORE-64). Drawn only while an app-scanner plugin is declared.
+    """
+    with st.sidebar:
+        on_page = (pg.url_path == my_apps_page.url_path)
+        state = sidebar_apps()
+
+        header_col, add_col, refresh_col = st.columns([3, 1, 1])
+        with header_col:
+            st.markdown("**🧩 My Apps**")
+        with add_col:
+            if st.button("➕", key="nav_add_app", help="Add an app", use_container_width=True):
+                if _idea_edit_in_progress():
+                    st.warning(EDIT_IN_PROGRESS)
+                else:
+                    st.session_state.my_apps_adding = True
+                    st.session_state.pop("selected_app", None)
+                    if on_page:
+                        st.rerun()
+                    else:
+                        st.switch_page(my_apps_page)
+        with refresh_col:
+            if st.button("🔄", key="nav_refresh_apps", help="Refresh app list", use_container_width=True):
+                invalidate_sidebar_apps()
+                st.rerun()
+
+        if state.get("failed"):
+            return  # leave the list out rather than put an error in the sidebar
+        apps = state.get("apps") or []
+        if not apps:
+            st.caption("No apps yet. Add one with ➕")
+            return
+
+        # One link per app: its page shows the summary and every check at once (CORE-64),
+        # so there are no per-section links to expand any more.
+        for app in apps[:25]:
+            aid = app["id"]
+            label = f"{app_badge(app)} {app['name']}".strip()
+            if st.button(label, key=f"nav_app_{aid}", use_container_width=True):
+                _go_to_app(aid, on_page, my_apps_page)
+
+
+def _go_to_app(app_id, on_page, my_apps_page):
+    if _idea_edit_in_progress():
+        st.warning(EDIT_IN_PROGRESS)
+        return
+    open_app(app_id)
+    if on_page:
+        st.rerun()
+    else:
+        st.switch_page(my_apps_page)
+
+
+def render_section_separator(label):
+    """A rule and a heading that groups the sections below it (CORE-61)."""
+    with st.sidebar:
+        st.divider()
+        st.markdown(f"**{escape_markdown(label)}**")
+
+
 def render_settings_and_tools_nav(pg, config_manager_page, find_your_voice_page, connect_assistant_page=None):
     """Global sidebar: Settings and Tools (Config Manager, Find your voice, and Connect an
     AI assistant when MCP is on)."""
@@ -1303,15 +1367,28 @@ connect_assistant = (
     if MCP_ENABLED else None
 )
 
+# My Apps (CORE-56, CORE-61): only while an app-scanner plugin is declared, which
+# BackEnd's /api/apps says (cached for the session by myAppsClient). Without one, the
+# page isn't registered and the sidebar is exactly what it was.
+my_apps = (
+    st.Page("locol-lib/myApps.py", title="🧩 My Apps", icon="🧩")
+    if st.session_state.authenticated and sidebar_apps().get("available") else None
+)
+
 # Create navigation based on authentication status
 if st.session_state.authenticated:
     # Show full navigation for authenticated users
     pg = st.navigation({
+        **({"🧩 My Apps": [my_apps]} if my_apps else {}),
         "🏠 Main": [home, hot_list],
         "📋 Survey Tools": [business_survey, project_survey],
         "⚙️ Settings and Tools": [config_manager, find_your_voice]
                                  + ([connect_assistant] if connect_assistant else [])
     })
+    if my_apps:
+        # My Apps above everything Locol Content AI already had (CORE-61).
+        render_my_apps_nav(pg, my_apps)
+        render_section_separator("Locol Content AI")
     render_home_nav(pg, home)
     render_business_survey_nav(pg, business_survey)
     render_hot_list_nav(pg, hot_list, project_survey)

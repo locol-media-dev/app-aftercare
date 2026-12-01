@@ -1,0 +1,141 @@
+# App survey (CORE-56): what an app is, where its code is, and where it runs.
+#
+# Not a project question set: `project_survey: false` keeps it out of the list a new
+# campaign project chooses from. My Apps renders it (Web/src/locol-lib/myApps.py), and
+# BackEnd validates the answers and builds each scan's target from them (apps.py).
+#
+# The option texts below are matched by BackEnd/src/apps.py. Change one there too.
+# A first option starting "Select" is a placeholder: it counts as unanswered.
+
+name: "App survey"
+description: "Three short pages about an app you're building: what it is, where its code is, and where it runs."
+page_configs_file: "app_survey_config.yaml"
+project_survey: false
+
+about_the_app:
+  app_name:
+    question: "App name"
+    help: "A short name you'll recognise, e.g. 'Recipe planner'. Up to 80 characters, and different from your other apps."
+    type: text_input
+    required: true
+  app_description:
+    question: "What does it do?"
+    help: "One or two sentences. It's only for you; scanners don't use it."
+    type: text_area
+  built_with:
+    question: "What is it built with?"
+    help: "Pick every language the app uses."
+    type: multiselect
+    options:
+      - "JavaScript/TypeScript"
+      - "Python"
+      - "Go"
+      - "Java/Kotlin"
+      - "Ruby"
+      - "PHP"
+      - "Rust"
+      - "C#/.NET"
+      - "Other"
+  framework:
+    question: "Framework"
+    help: "For example Next.js, React, Vue, Django, FastAPI, Rails or Laravel."
+    type: text_input
+  builder:
+    question: "What did you build it with?"
+    help: "The tool you mostly build it with."
+    type: selectbox
+    options:
+      - "Select a tool"
+      - "Claude Code"
+      - "Cursor"
+      - "Lovable"
+      - "Bolt"
+      - "Replit"
+      - "v0"
+      - "Other"
+      - "By hand"
+
+where_the_code_is:
+  code_location:
+    question: "Where is the code?"
+    help: "Scanners that read code need either a folder on this computer or a public git repository."
+    type: selectbox
+    required: true
+    options:
+      - "On this computer"
+      - "In a public git repository"
+      - "I don't have the code"
+  code_path:
+    question: "Folder path on this computer"
+    help: "The full path, e.g. C:\\Users\\you\\code\\my-app or /home/you/code/my-app. The folder must be inside one your scanner set-up allows."
+    type: text_input
+    required: true
+    conditional_on:
+      field: code_location
+      value: "On this computer"
+  code_git_url:
+    question: "Git URL"
+    help: "The https address of a public repository, e.g. https://github.com/you/my-app."
+    type: text_input
+    required: true
+    conditional_on:
+      field: code_location
+      value: "In a public git repository"
+
+where_it_runs:
+  runs_where:
+    question: "Where does it run?"
+    help: "Scanners that test a running app need its address."
+    type: selectbox
+    required: true
+    options:
+      - "Only on my computer while I work on it"
+      - "On the internet"
+      - "Both"
+      - "Not running yet"
+  local_url:
+    question: "Local address"
+    help: "Usually http://localhost:3000 or http://localhost:5173. On Linux, start your dev server on 0.0.0.0, not 127.0.0.1, so the scanners can reach it."
+    type: text_input
+    required: true
+    conditional_on:
+      field: runs_where
+      value: ["Only on my computer while I work on it", "Both"]
+  public_url:
+    question: "Public address"
+    help: "The https address people use, e.g. https://my-app.example.com."
+    type: text_input
+    required: true
+    conditional_on:
+      field: runs_where
+      value: ["On the internet", "Both"]
+  app_kind:
+    question: "What kind of app is it?"
+    help: "Single-page apps need a scanner that clicks through in a real browser."
+    type: selectbox
+    conditional_on:
+      field: runs_where
+      value: ["Only on my computer while I work on it", "On the internet", "Both"]
+    options:
+      - "Select a kind"
+      - "Website or web app"
+      - "Single-page app (React, Vue, Svelte…)"
+      - "API only"
+  api_spec_url:
+    question: "API description URL"
+    help: "Optional. The address of your OpenAPI or Swagger file, if the app has one."
+    type: text_input
+    conditional_on:
+      field: runs_where
+      value: ["Only on my computer while I work on it", "On the internet", "Both"]
+  owner_confirmed:
+    question: "Do you own this app, or have written permission to test it?"
+    help: "Scanning a site you don't own can be illegal. Locol only runs passive checks unless you say Yes."
+    type: selectbox
+    required: true
+    conditional_on:
+      field: runs_where
+      value: ["On the internet", "Both"]
+    options:
+      - "No"
+      - "Yes, I own it or have written permission"

@@ -21,9 +21,13 @@ use. Changing it needs a rollout, like every other ConfigMap value.
         llm_provider:                            # optional: the plugin writes text (CORE-53)
           timeout_seconds: 170                   #   generation deadline (llm_timeout_ceiling())
           default_when_ready: true               #   may become users' default LLM when ready
+        app_scanner: {}                          # optional: the plugin scans users' apps (CORE-57)
 
-A plugin needs subscriptions, llm_provider, or both. A provider-only plugin has no
-subscriptions: core calls it (llm.status, llm.generate); it doesn't listen to events.
+A plugin needs subscriptions, llm_provider, app_scanner, or a mix. A provider-only
+plugin has no subscriptions: core calls it (llm.status, llm.generate); it doesn't listen
+to events. An app_scanner plugin is called (scanner.catalogue, scan.requested), needs an
+api_token_file to report results, and receives app.scanner.configured,
+app.scanner.removed and app.deleted automatically: they can't be subscribed to by hand.
 
 A config with *any* problem does not crash BackEnd. Each problem is logged as one
 [ERROR] line, login keeps working, and registration answers "temporarily
@@ -48,7 +52,7 @@ import yaml
 import plugins
 from plugins import contract, ui_actions
 from plugins.egress import EgressError, EgressSettings, check_url
-from plugins.events import ASYNC, CATALOGUE, MODES, SYNC
+from plugins.events import APP_SCANNER_EVENTS, ASYNC, CATALOGUE, MODES, SYNC
 from plugins.redemption import web_url_problem
 from safe_paths import resolve_within
 
@@ -61,11 +65,13 @@ _NAME = re.compile(r"^[a-z0-9-]{1,63}$")
 _HOLD = re.compile(r"^[a-z0-9_]{1,64}$")
 _PLUGIN_KEYS = {"name", "url", "contract", "signing_secret_file", "api_token_file",
                 "owns_holds", "sensitive_fields", "subscriptions", "may_delete_held_accounts",
-                "ui_actions", "llm_provider"}
+                "ui_actions", "llm_provider", "app_scanner"}
 _SUBSCRIPTION_KEYS = {"event", "mode", "timeout_seconds", "on_failure"}
 _LLM_PROVIDER_KEYS = {"timeout_seconds", "default_when_ready"}
 _ON_FAILURE = ("allow", "deny")
 DEFAULT_LLM_TIMEOUT_SECONDS = 120
+# How long core waits for an app_scanner plugin's async app.* deliveries.
+APP_SCANNER_EVENT_TIMEOUT_SECONDS = 5
 
 
 def llm_timeout_ceiling() -> int:
@@ -118,6 +124,11 @@ class LlmProvider:
 
 
 @dataclass(frozen=True)
+class AppScanner:
+    """The app_scanner block of a plugin entry (CORE-57). No keys in contract 1.4."""
+
+
+@dataclass(frozen=True)
 class Plugin:
     name: str
     url: str
@@ -133,6 +144,8 @@ class Plugin:
     ui_actions: tuple = ()
     # Set when the plugin writes text for users (CORE-53).
     llm_provider: Optional[LlmProvider] = None
+    # Set when the plugin offers scanners for users' apps (CORE-57).
+    app_scanner: Optional[AppScanner] = None
 
 
 class Subscriber(NamedTuple):
@@ -226,6 +239,19 @@ def _parse_llm_provider(raw, label: str, errors: list) -> Optional[LlmProvider]:
     return LlmProvider(float(timeout), default_when_ready)
 
 
+def _parse_app_scanner(raw, label: str, errors: list) -> Optional[AppScanner]:
+    if raw is None:
+        return None
+    where = f"{label}: app_scanner"
+    if not isinstance(raw, dict):
+        errors.append(f"{where} must be a mapping ({{}} for now)")
+        return None
+    if raw:
+        errors.append(f"{where} has unknown keys {sorted(raw)}")
+        return None
+    return AppScanner()
+
+
 def _parse_subscriptions(raw, label: str, errors: list, optional: bool = False) -> tuple:
     if optional and (raw is None or raw == []):
         return ()
@@ -249,6 +275,10 @@ def _parse_subscriptions(raw, label: str, errors: list, optional: bool = False) 
         if spec.provider_call:
             errors.append(f"{where}: {event} is a call core makes to an llm_provider plugin; "
                           f"declare llm_provider instead of subscribing to it")
+            continue
+        if spec.scanner_call or event in APP_SCANNER_EVENTS:
+            errors.append(f"{where}: {event} goes to app_scanner plugins automatically; "
+                          f"declare app_scanner instead of subscribing to it")
             continue
         if mode not in MODES:
             errors.append(f"{where}: mode must be one of {list(MODES)}")
@@ -325,9 +355,20 @@ def _parse_plugin(raw, index: int, settings: EgressSettings, errors: list, warni
     owns_holds = _string_list(raw.get("owns_holds"), label, "owns_holds", _HOLD, errors)
     sensitive = _string_list(raw.get("sensitive_fields"), label, "sensitive_fields", _HOLD, errors)
     llm_provider = _parse_llm_provider(raw.get("llm_provider"), label, errors)
-    # A provider-only plugin listens to no events, so subscriptions may be left out.
-    subscriptions = _parse_subscriptions(raw.get("subscriptions"), label, errors,
-                                         optional=raw.get("llm_provider") is not None)
+    app_scanner = _parse_app_scanner(raw.get("app_scanner"), label, errors)
+    # A provider-only or scanner-only plugin listens to no events of its own choosing,
+    # so subscriptions may be left out.
+    subscriptions = _parse_subscriptions(
+        raw.get("subscriptions"), label, errors,
+        optional=raw.get("llm_provider") is not None or raw.get("app_scanner") is not None)
+    if app_scanner is not None:
+        if not raw.get("api_token_file"):
+            errors.append(f"{label}: app_scanner needs an api_token_file: scanners report "
+                          f"their results through the plugin service API")
+        # The app.* events, to this plugin only (declarer_only), for its own scanners.
+        subscriptions = subscriptions + tuple(
+            Subscription(event, ASYNC, float(APP_SCANNER_EVENT_TIMEOUT_SECONDS), None)
+            for event in APP_SCANNER_EVENTS)
 
     if sensitive:
         # Sensitive fields travel only on sync calls, which are never stored. A plugin
@@ -361,7 +402,7 @@ def _parse_plugin(raw, index: int, settings: EgressSettings, errors: list, warni
         name=name, url=url.strip(), contract=range_spec, signing_secret=signing_secret,
         api_token=api_token, subscriptions=subscriptions, owns_holds=owns_holds,
         sensitive_fields=sensitive, may_delete_held_accounts=may_delete is True,
-        ui_actions=actions, llm_provider=llm_provider,
+        ui_actions=actions, llm_provider=llm_provider, app_scanner=app_scanner,
     )
 
 
@@ -435,8 +476,9 @@ def _log(state: RegistryState) -> None:
         if p.llm_provider:
             provider = (f"; llm provider ({p.llm_provider.timeout_seconds:g}s"
                         + (", default when ready)" if p.llm_provider.default_when_ready else ")"))
+        scanner = "; app scanner" if p.app_scanner else ""
         print(f"[PLUGINS] {p.name}: {subs or 'no subscriptions'}; owns holds: {holds}"
-              f"{sensitive}{deletes}{provider}")
+              f"{sensitive}{deletes}{provider}{scanner}")
         for action in p.ui_actions:
             print(f"[PLUGINS] {p.name}: ui action {action.id} ({action.label!r})")
     for warning in state.warnings:
@@ -506,6 +548,11 @@ def get_plugin(name: str) -> Optional[Plugin]:
 def get_llm_providers() -> list[Plugin]:
     """Plugins that declared llm_provider, in plugins.yaml order. Empty when plugins are off."""
     return [p for p in state().plugins if p.llm_provider]
+
+
+def get_app_scanners() -> list[Plugin]:
+    """Plugins that declared app_scanner, in plugins.yaml order. Empty when plugins are off."""
+    return [p for p in state().plugins if p.app_scanner]
 
 
 def get_ui_actions() -> list:

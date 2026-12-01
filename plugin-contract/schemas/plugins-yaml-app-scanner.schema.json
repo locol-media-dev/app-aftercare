@@ -1,0 +1,12 @@
+{
+  "additionalProperties": false,
+  "description": "plugins.yaml: `app_scanner` on a plugin entry. Needs api_token_file. The plugin receives\napp.scanner.configured, app.scanner.removed and app.deleted automatically, for its own\nscanners only; they can't be subscribed to by hand.",
+  "examples": [
+    {
+      "app_scanner": {}
+    }
+  ],
+  "properties": {},
+  "title": "AppScannerConfig",
+  "type": "object"
+}

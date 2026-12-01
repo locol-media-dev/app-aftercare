@@ -24,6 +24,12 @@ USER_CONTEXT_KEYS = [
     # same tab (CORE-47).
     'sidebar_nav_projects', 'sidebar_nav_ideas_cache', 'sidebar_nav_working_items',
     'nav_expanded_project',
+    # My Apps (CORE-56, CORE-61): app names and the selected app.
+    'sidebar_nav_apps', 'selected_app', 'my_apps_adding', 'my_apps_survey',
+    # The app page (CORE-64). The readings and explanations hold text about the user's
+    # app, so they go at logout like everything else here.
+    'my_apps_view_run', 'my_apps_settings', 'my_apps_editing', 'my_apps_board_live',
+    'my_apps_last_board', 'my_apps_readings', 'my_apps_finding_explanations', 'my_apps_board_filter',
     # Where to land after logging in, until home_page() acts on it (CORE-47).
     '_start_page_pending',
 ]

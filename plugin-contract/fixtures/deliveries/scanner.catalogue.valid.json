@@ -1,0 +1,18 @@
+{
+  "body": "{\"event\":\"scanner.catalogue\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000009\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"user_id\":\"0192f000-0000-7000-8000-000000000001\"}}",
+  "description": "A valid scanner.catalogue delivery",
+  "expect": {
+    "contract_compatible": true,
+    "signature_valid": true
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Locol-Contract-Version": "1.5.0",
+    "X-Locol-Delivery": "00000000-0000-4000-8000-000000000009",
+    "X-Locol-Event": "scanner.catalogue",
+    "X-Locol-Signature": "v1=59493008350221cbed0b3782cf5ec2d35c3a165ecdc4279b1cba325d1295d703",
+    "X-Locol-Timestamp": "1791590400"
+  },
+  "signing_secret": "locol-plugin-contract-test-only-secret-never-deploy",
+  "verify_at": 1791590430
+}

@@ -1,0 +1,14 @@
+{
+  "description": "Scanner call: which scanners does this plugin offer this user, and how are they set up?",
+  "properties": {
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id"
+  ],
+  "title": "scanner.catalogue v1 payload",
+  "type": "object"
+}

@@ -80,7 +80,9 @@ def deliver(plugin: Plugin, event: str, delivery_id: str, body: bytes,
 
     `max_timeout` and `max_bytes` stay at 10 s and 64 KB for every event. Only an
     llm.generate provider call (plugins/llm_provider.py) passes larger ones, because
-    writing a draft takes longer and returns more than a decision.
+    writing a draft takes longer and returns more than a decision, and a
+    scanner.catalogue call (plugins/app_scanner.py) a larger `max_bytes`, because it
+    carries each scanner's explanation and questions.
     """
     timeout = max(0.1, min(float(timeout_seconds), float(max_timeout)))
     timestamp = int(time.time())

@@ -1,0 +1,47 @@
+{
+  "scanners": [
+    {
+      "category": "Security",
+      "defaults": {
+        "options": {
+          "depth": "Quick"
+        },
+        "run_now": true,
+        "schedule": {
+          "day": "mon",
+          "kind": "weekly",
+          "time": "09:00"
+        }
+      },
+      "explanation": "What it checks.\n\nWhat it doesn't check, and how long it takes.",
+      "id": "example-scanner",
+      "name": "Example scanner",
+      "needs": [
+        "url"
+      ],
+      "not_checked": "It doesn't look at anything else.",
+      "questions": [
+        {
+          "id": "depth",
+          "options": [
+            "Quick",
+            "Thorough"
+          ],
+          "question": "How deep?",
+          "type": "selectbox"
+        },
+        {
+          "conditional_on": {
+            "field": "depth",
+            "value": "Thorough"
+          },
+          "id": "extra",
+          "question": "Anything else?",
+          "type": "text_input"
+        }
+      ],
+      "ready": true,
+      "summary": "Checks one thing about your app."
+    }
+  ]
+}

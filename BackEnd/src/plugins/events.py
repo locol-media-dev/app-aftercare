@@ -24,11 +24,17 @@ that carries user content must justify that in its own story. So far two do:
   plugin to write text, so it carries the prompt, and that holds survey answers and
   drafts. That is the call's purpose. It goes only to the provider the user's chosen
   LLM belongs to, only synchronously, and is never stored in the outbox or logged.
+- scan.requested (CORE-58), a *scanner call*. Core asks an app-scanner plugin to scan
+  one of a user's apps, so it carries that app's target: the code folder or git URL
+  and the app's addresses, built from the saved App survey. That is the call's
+  purpose. It goes only to the plugin that owns the scanner, only synchronously.
 Otherwise survey answers and drafts never travel. Every string here is untrusted data
 for the plugin (CLAUDE.md §4.6).
 
 Provider calls (`provider_call=True`) can't be subscribed to. They go to plugins that
-declare `llm_provider` in plugins.yaml (plugins/llm_provider.py).
+declare `llm_provider` in plugins.yaml (plugins/llm_provider.py). Scanner calls
+(`scanner_call=True`) go to plugins that declare `app_scanner` (plugins/app_scanner.py),
+which also receive the app.* events automatically, each only for their own scanners.
 """
 
 import uuid
@@ -137,6 +143,79 @@ class LlmGenerateRequested(BaseModel):
     max_output_chars: int = Field(description="Core discards an answer whose text is longer than this.")
 
 
+class ScannerCatalogueRequested(BaseModel):
+    """Scanner call: which scanners does this plugin offer this user, and how are they set up?"""
+    user_id: str
+
+
+class CodeRef(BaseModel):
+    kind: Literal["local_path", "git_url"] = Field(
+        description="local_path: a folder on the owner's machine, as they typed it. git_url: an https repository.")
+    value: str
+
+
+class AppUrls(BaseModel):
+    local: Optional[str] = Field(None, description="http(s) address on the owner's machine, e.g. http://localhost:3000.")
+    public: Optional[str] = Field(None, description="https address on the internet.")
+
+
+class ScanTarget(BaseModel):
+    """What to scan, built from the app's saved App survey when the run is created (CORE-56).
+
+    Never stored by core with the run: a changed folder or address applies to the next run.
+    """
+    code: Optional[CodeRef] = Field(None, description="Absent when the owner said they don't have the code.")
+    urls: AppUrls = Field(default_factory=AppUrls)
+    app_kind: Literal["web", "spa", "api", "unknown"] = "unknown"
+    api_spec_url: Optional[str] = None
+    owner_confirmed: bool = Field(False, description="The owner said they own the public address or may test it. "
+                                                     "A statement, not proof. Active checks need it.")
+
+
+class ScanRequested(BaseModel):
+    """Scanner call: start a scan now (CORE-58). Answer within the timeout; report the
+    outcome later through the plugin service API (/scans/{run_id}/status and /result)."""
+    run_id: str = Field(description="UUID core issued for this run. Report against it.")
+    user_id: str
+    app_id: str
+    scanner: str = Field(description="One of the scanner ids this plugin listed in scanner.catalogue.")
+    trigger: Literal["manual"] = "manual"
+    target: ScanTarget
+    options: dict = Field(default_factory=dict, description="The owner's answers to the scanner's own questions.")
+
+
+class ScanSchedule(BaseModel):
+    kind: Literal["off", "daily", "weekly"]
+    time: Optional[str] = Field(None, description="HH:MM, 24-hour, in the install's time zone. Absent when off.")
+    day: Optional[Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]] = Field(
+        None, description="weekly only.")
+
+
+class AppScannerConfigured(BaseModel):
+    """A user turned one of this plugin's scanners on for an app, or changed its schedule.
+
+    Ids and the schedule only: never the answers, paths or addresses. Ask for a
+    scheduled run when it's due (POST .../scans) and core returns the current target.
+    """
+    user_id: str
+    app_id: str
+    scanner: str
+    schedule: ScanSchedule
+
+
+class AppScannerRemoved(BaseModel):
+    """A user turned one of this plugin's scanners off for an app. Drop its timer."""
+    user_id: str
+    app_id: str
+    scanner: str
+
+
+class AppDeleted(BaseModel):
+    """A user deleted an app. Drop every timer and anything else kept for it."""
+    user_id: str
+    app_id: str
+
+
 # ---- catalogue --------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -155,6 +234,9 @@ class EventSpec:
     # A request core makes of an llm_provider plugin (CORE-53), not a lifecycle event.
     # It can't be subscribed to, and is sent only by plugins/llm_provider.py.
     provider_call: bool = False
+    # A request core makes of an app_scanner plugin (CORE-57/58), not a lifecycle event.
+    # It can't be subscribed to, and is sent only by plugins/app_scanner.py.
+    scanner_call: bool = False
 
 
 CATALOGUE: dict[str, EventSpec] = {
@@ -170,8 +252,19 @@ CATALOGUE: dict[str, EventSpec] = {
         EventSpec("ui.action.submitted", 1, frozenset({ASYNC}), UiActionSubmitted, declarer_only=True),
         EventSpec("llm.status", 1, frozenset({SYNC}), LlmStatusRequested, provider_call=True),
         EventSpec("llm.generate", 1, frozenset({SYNC}), LlmGenerateRequested, provider_call=True),
+        EventSpec("scanner.catalogue", 1, frozenset({SYNC}), ScannerCatalogueRequested, scanner_call=True),
+        EventSpec("scan.requested", 1, frozenset({SYNC}), ScanRequested, scanner_call=True),
+        # To the app_scanner plugin that owns the scanner, which subscribes implicitly
+        # (registry.py). Never to anyone else.
+        EventSpec("app.scanner.configured", 1, frozenset({ASYNC}), AppScannerConfigured, declarer_only=True),
+        EventSpec("app.scanner.removed", 1, frozenset({ASYNC}), AppScannerRemoved, declarer_only=True),
+        EventSpec("app.deleted", 1, frozenset({ASYNC}), AppDeleted, declarer_only=True),
     )
 }
+
+
+# Delivered automatically to every plugin that declares app_scanner (registry.py).
+APP_SCANNER_EVENTS = ("app.scanner.configured", "app.scanner.removed", "app.deleted")
 
 
 # ---- envelope ---------------------------------------------------------------

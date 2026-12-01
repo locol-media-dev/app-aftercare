@@ -1,0 +1,83 @@
+{
+  "$defs": {
+    "ScanSchedule": {
+      "properties": {
+        "day": {
+          "anyOf": [
+            {
+              "enum": [
+                "mon",
+                "tue",
+                "wed",
+                "thu",
+                "fri",
+                "sat",
+                "sun"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "weekly only.",
+          "title": "Day"
+        },
+        "kind": {
+          "enum": [
+            "off",
+            "daily",
+            "weekly"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "HH:MM, 24-hour, in the install's time zone. Absent when off.",
+          "title": "Time"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ScanSchedule",
+      "type": "object"
+    }
+  },
+  "description": "A user turned one of this plugin's scanners on for an app, or changed its schedule.\n\nIds and the schedule only: never the answers, paths or addresses. Ask for a\nscheduled run when it's due (POST .../scans) and core returns the current target.",
+  "properties": {
+    "app_id": {
+      "title": "App Id",
+      "type": "string"
+    },
+    "scanner": {
+      "title": "Scanner",
+      "type": "string"
+    },
+    "schedule": {
+      "$ref": "#/$defs/ScanSchedule"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "app_id",
+    "scanner",
+    "schedule"
+  ],
+  "title": "app.scanner.configured v1 payload",
+  "type": "object"
+}

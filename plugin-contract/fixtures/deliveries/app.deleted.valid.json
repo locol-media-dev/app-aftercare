@@ -1,0 +1,18 @@
+{
+  "body": "{\"event\":\"app.deleted\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000013\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"user_id\":\"0192f000-0000-7000-8000-000000000001\",\"app_id\":\"0192f000-0000-7000-8000-0000000000dd\"}}",
+  "description": "A valid app.deleted delivery",
+  "expect": {
+    "contract_compatible": true,
+    "signature_valid": true
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Locol-Contract-Version": "1.5.0",
+    "X-Locol-Delivery": "00000000-0000-4000-8000-000000000013",
+    "X-Locol-Event": "app.deleted",
+    "X-Locol-Signature": "v1=a32db529312fc6dde6ff3a3c968f7f68a44c489a2ac3af2955344aaf20263efa",
+    "X-Locol-Timestamp": "1791590400"
+  },
+  "signing_secret": "locol-plugin-contract-test-only-secret-never-deploy",
+  "verify_at": 1791590430
+}

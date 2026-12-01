@@ -19,6 +19,67 @@
         "title": "AccountDeleted",
         "type": "object"
       },
+      "Finding": {
+        "description": "One problem a scanner found. Never a secret value, a code snippet or response content.",
+        "properties": {
+          "fix": {
+            "default": "",
+            "description": "Plain text: what to do about it.",
+            "maxLength": 1000,
+            "title": "Fix",
+            "type": "string"
+          },
+          "location": {
+            "default": "",
+            "description": "file:line (relative to the app) or a URL.",
+            "maxLength": 500,
+            "title": "Location",
+            "type": "string"
+          },
+          "reference_url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "https only; anything else is dropped.",
+            "title": "Reference Url"
+          },
+          "rule_id": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "info"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "severity",
+          "title"
+        ],
+        "title": "Finding",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -231,6 +292,280 @@
         "title": "RedeemLinkRequest",
         "type": "object"
       },
+      "ScanResultReport": {
+        "properties": {
+          "findings": {
+            "description": "At most 500; more is a 413.",
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "message": {
+            "default": "",
+            "description": "Plain text note shown with the result, e.g. 'No lockfiles found, so package checks were skipped.' Say what was checked, so a clean result can't read as 'all clear'.",
+            "maxLength": 1000,
+            "title": "Message",
+            "type": "string"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "maxLength": 1048576,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Contract 1.5 (CORE-62). The scanner's console output so far, as plain text, with secrets already masked by the plugin. Each call replaces what's stored. Core keeps the last 64 KB, strips control characters, masks common key shapes again, and shows it only as plain text. More than 1 MB in one call is a 422.",
+            "title": "Output"
+          },
+          "scanner_version": {
+            "default": "",
+            "maxLength": 100,
+            "title": "Scanner Version",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SeveritySummary",
+            "description": "Counts over everything found, including any beyond the findings sent."
+          },
+          "truncated": {
+            "default": false,
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "title": "ScanResultReport",
+        "type": "object"
+      },
+      "ScanRun": {
+        "properties": {
+          "finished": {
+            "title": "Finished",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "message",
+          "finished"
+        ],
+        "title": "ScanRun",
+        "type": "object"
+      },
+      "ScanStatusReport": {
+        "properties": {
+          "message": {
+            "default": "",
+            "description": "Plain text shown to the user (one line; 300 characters kept). For failed, say what went wrong in plain words.",
+            "maxLength": 1000,
+            "title": "Message",
+            "type": "string"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "maxLength": 1048576,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Contract 1.5 (CORE-62). The scanner's console output so far, as plain text, with secrets already masked by the plugin. Each call replaces what's stored. Core keeps the last 64 KB, strips control characters, masks common key shapes again, and shows it only as plain text. More than 1 MB in one call is a 422.",
+            "title": "Output"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Contract 1.5. Percent through the current step, only when the scanner can really tell.",
+            "title": "Progress"
+          },
+          "status": {
+            "enum": [
+              "running",
+              "skipped",
+              "failed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Contract 1.5 (CORE-62). What the scan is doing now, in plain words (\"Downloading the checks (first time only)\"). Report `running` again with a new step at each stage; a new label starts a timeline entry.",
+            "title": "Step"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "ScanStatusReport",
+        "type": "object"
+      },
+      "ScheduleEntry": {
+        "properties": {
+          "app_id": {
+            "title": "App Id",
+            "type": "string"
+          },
+          "scanner": {
+            "title": "Scanner",
+            "type": "string"
+          },
+          "schedule": {
+            "additionalProperties": true,
+            "description": "{kind: daily|weekly, time: HH:MM, day?: mon..sun}, in the install's TZ.",
+            "title": "Schedule",
+            "type": "object"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "app_id",
+          "scanner",
+          "schedule"
+        ],
+        "title": "ScheduleEntry",
+        "type": "object"
+      },
+      "ScheduledRun": {
+        "properties": {
+          "options": {
+            "additionalProperties": true,
+            "title": "Options",
+            "type": "object"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "target": {
+            "additionalProperties": true,
+            "description": "The app's current target (scan.requested's `target`).",
+            "title": "Target",
+            "type": "object"
+          }
+        },
+        "required": [
+          "run_id",
+          "target",
+          "options"
+        ],
+        "title": "ScheduledRun",
+        "type": "object"
+      },
+      "ScheduledRunRequest": {
+        "properties": {
+          "trigger": {
+            "const": "schedule",
+            "default": "schedule",
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "title": "ScheduledRunRequest",
+        "type": "object"
+      },
+      "SchedulesPage": {
+        "properties": {
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "schedules": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleEntry"
+            },
+            "title": "Schedules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schedules"
+        ],
+        "title": "SchedulesPage",
+        "type": "object"
+      },
+      "SeveritySummary": {
+        "properties": {
+          "critical": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Critical",
+            "type": "integer"
+          },
+          "high": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "High",
+            "type": "integer"
+          },
+          "info": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Info",
+            "type": "integer"
+          },
+          "low": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Low",
+            "type": "integer"
+          },
+          "medium": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Medium",
+            "type": "integer"
+          }
+        },
+        "title": "SeveritySummary",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -280,12 +615,79 @@
     }
   },
   "info": {
-    "description": "Plugins call core back with `Authorization: Bearer <api token>`. Every route is rate-limited per plugin (120/minute). Holds can only be acted on by the plugin that owns them (403 otherwise).",
+    "description": "Plugins call core back with `Authorization: Bearer <api token>`. Every route is rate-limited per plugin (120/minute). Holds can only be acted on by the plugin that owns them (403 otherwise). The app-scanner routes are for plugins that declare app_scanner (403 otherwise), and only for runs core issued to the caller (404 otherwise).",
     "title": "Locol Content AI plugin service API",
-    "version": "1.3.0"
+    "version": "1.5.0"
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/plugin/v1/app-scanner/schedules": {
+      "get": {
+        "description": "Every schedule that isn't Off for this plugin's scanners, to rebuild timers.",
+        "operationId": "list_scanner_schedules_api_plugin_v1_app_scanner_schedules_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchedulesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Scanner Schedules",
+        "tags": [
+          "plugin service API"
+        ]
+      }
+    },
     "/api/plugin/v1/holds/{hold}/users": {
       "get": {
         "operationId": "list_held_users_api_plugin_v1_holds__hold__users_get",
@@ -356,6 +758,122 @@
           }
         ],
         "summary": "List Held Users",
+        "tags": [
+          "plugin service API"
+        ]
+      }
+    },
+    "/api/plugin/v1/scans/{run_id}/result": {
+      "put": {
+        "description": "Finish a run as succeeded with its findings. 413 over 500 findings; 409 once finished.",
+        "operationId": "report_scan_result_api_plugin_v1_scans__run_id__result_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanResultReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report Scan Result",
+        "tags": [
+          "plugin service API"
+        ]
+      }
+    },
+    "/api/plugin/v1/scans/{run_id}/status": {
+      "put": {
+        "description": "Move a run forward. 404 if the run isn't this plugin's; 409 finished once it's done.",
+        "operationId": "report_scan_status_api_plugin_v1_scans__run_id__status_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanStatusReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Report Scan Status",
         "tags": [
           "plugin service API"
         ]
@@ -449,6 +967,89 @@
           }
         ],
         "summary": "Get User",
+        "tags": [
+          "plugin service API"
+        ]
+      }
+    },
+    "/api/plugin/v1/users/{user_id}/apps/{app_id}/scanners/{scanner}/scans": {
+      "post": {
+        "description": "A run for a schedule that's due, with the app's current target. 404\nnot_scheduled when that scanner is off or unscheduled for the app: drop the timer.",
+        "operationId": "create_scheduled_run_api_plugin_v1_users__user_id__apps__app_id__scanners__scanner__scans_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "app_id",
+            "required": true,
+            "schema": {
+              "title": "App Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "scanner",
+            "required": true,
+            "schema": {
+              "title": "Scanner",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ScheduledRunRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduledRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Scheduled Run",
         "tags": [
           "plugin service API"
         ]

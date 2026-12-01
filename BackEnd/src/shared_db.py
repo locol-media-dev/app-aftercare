@@ -236,3 +236,42 @@ def init_shared_schema() -> None:
                 used_at REAL
             )
         """)
+        create_app_scanner_tables(conn)
+
+
+def create_app_scanner_tables(conn: sqlite3.Connection) -> None:
+    """The two shared tables behind app scanners (CORE-57, CORE-58). Idempotent.
+
+    Called from init_shared_schema() and lazily by plugins/app_scanner.py. Both hold ids
+    and times only: no survey answers, paths or addresses (those stay in the user's own
+    database).
+
+    - app_scanner_schedules: which (user, app, scanner) has a schedule that isn't Off,
+      so an app_scanner plugin can rebuild its timers without core opening every user's
+      file. Written in the same request as the per-user setting.
+    - scan_run_index: which user a scan run belongs to, so a plugin reporting on a run
+      by its id never names (or chooses) the user. Deleted with the run.
+    """
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS app_scanner_schedules (
+            user_id TEXT NOT NULL,
+            app_id TEXT NOT NULL,
+            plugin TEXT NOT NULL,
+            scanner TEXT NOT NULL,
+            schedule TEXT NOT NULL,
+            updated_at REAL NOT NULL,
+            PRIMARY KEY (user_id, app_id, plugin, scanner)
+        )
+    """)
+    conn.execute("""
+        CREATE INDEX IF NOT EXISTS app_scanner_schedules_by_plugin
+        ON app_scanner_schedules (plugin, user_id, app_id, scanner)
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS scan_run_index (
+            run_id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            plugin TEXT NOT NULL,
+            created_at REAL NOT NULL
+        )
+    """)

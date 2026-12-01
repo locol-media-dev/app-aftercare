@@ -1,0 +1,18 @@
+{
+  "body": "{\"event\":\"app.scanner.removed\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000012\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"user_id\":\"0192f000-0000-7000-8000-000000000001\",\"app_id\":\"0192f000-0000-7000-8000-0000000000dd\",\"scanner\":\"example-scanner\"}}",
+  "description": "A valid app.scanner.removed delivery",
+  "expect": {
+    "contract_compatible": true,
+    "signature_valid": true
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Locol-Contract-Version": "1.5.0",
+    "X-Locol-Delivery": "00000000-0000-4000-8000-000000000012",
+    "X-Locol-Event": "app.scanner.removed",
+    "X-Locol-Signature": "v1=b65859279400a5b6c52aa717f2b4da5d1d7fe166609cdcbcfe3bfec053cb4713",
+    "X-Locol-Timestamp": "1791590400"
+  },
+  "signing_secret": "locol-plugin-contract-test-only-secret-never-deploy",
+  "verify_at": 1791590430
+}

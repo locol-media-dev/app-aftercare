@@ -1,0 +1,272 @@
+{
+  "$defs": {
+    "ScanSchedule": {
+      "properties": {
+        "day": {
+          "anyOf": [
+            {
+              "enum": [
+                "mon",
+                "tue",
+                "wed",
+                "thu",
+                "fri",
+                "sat",
+                "sun"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "weekly only.",
+          "title": "Day"
+        },
+        "kind": {
+          "enum": [
+            "off",
+            "daily",
+            "weekly"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "HH:MM, 24-hour, in the install's time zone. Absent when off.",
+          "title": "Time"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ScanSchedule",
+      "type": "object"
+    },
+    "ScannerDefaults": {
+      "properties": {
+        "options": {
+          "additionalProperties": true,
+          "description": "Question id -> pre-filled answer.",
+          "title": "Options",
+          "type": "object"
+        },
+        "run_now": {
+          "default": false,
+          "description": "Pre-tick 'Run now when I save'.",
+          "title": "Run Now",
+          "type": "boolean"
+        },
+        "schedule": {
+          "$ref": "#/$defs/ScanSchedule"
+        }
+      },
+      "title": "ScannerDefaults",
+      "type": "object"
+    },
+    "ScannerDescription": {
+      "description": "One scanner, as a user is offered it. All text is plain text, shown escaped.",
+      "properties": {
+        "category": {
+          "default": "Other",
+          "description": "e.g. Security.",
+          "maxLength": 40,
+          "title": "Category",
+          "type": "string"
+        },
+        "defaults": {
+          "$ref": "#/$defs/ScannerDefaults"
+        },
+        "explanation": {
+          "default": "",
+          "description": "What it checks, what it doesn't, how long it takes. Line breaks kept.",
+          "maxLength": 2000,
+          "title": "Explanation",
+          "type": "string"
+        },
+        "id": {
+          "description": "Unique in this plugin. Core's id is <plugin>/<id>.",
+          "pattern": "^[a-z0-9-]{1,40}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "message": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Message",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 60,
+          "title": "Name",
+          "type": "string"
+        },
+        "needs": {
+          "description": "code: a folder or git URL. url: a local or public address.",
+          "items": {
+            "enum": [
+              "code",
+              "url"
+            ],
+            "type": "string"
+          },
+          "title": "Needs",
+          "type": "array"
+        },
+        "not_checked": {
+          "default": "",
+          "description": "One line shown under a clean result, so nothing found isn't read as safe.",
+          "maxLength": 300,
+          "title": "Not Checked",
+          "type": "string"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/ScannerQuestion"
+          },
+          "maxItems": 12,
+          "title": "Questions",
+          "type": "array"
+        },
+        "ready": {
+          "default": true,
+          "description": "false: shown, but it can't run. Say why in message.",
+          "title": "Ready",
+          "type": "boolean"
+        },
+        "summary": {
+          "default": "",
+          "description": "One line beside the name.",
+          "maxLength": 300,
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "ScannerDescription",
+      "type": "object"
+    },
+    "ScannerQuestion": {
+      "description": "One of the scanner's own options, shown under its tick box. Core's question-set format.",
+      "properties": {
+        "conditional_on": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScannerQuestionCondition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "help": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Help",
+          "type": "string"
+        },
+        "id": {
+          "description": "The key in `options` on scan.requested.",
+          "pattern": "^[a-z0-9_]{1,40}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "options": {
+          "description": "selectbox and multiselect only. Each at most 100 characters.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Options",
+          "type": "array"
+        },
+        "question": {
+          "maxLength": 200,
+          "title": "Question",
+          "type": "string"
+        },
+        "required": {
+          "default": false,
+          "title": "Required",
+          "type": "boolean"
+        },
+        "type": {
+          "default": "text_input",
+          "enum": [
+            "text_input",
+            "selectbox",
+            "multiselect"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "question"
+      ],
+      "title": "ScannerQuestion",
+      "type": "object"
+    },
+    "ScannerQuestionCondition": {
+      "properties": {
+        "field": {
+          "description": "The id of an earlier question of the same scanner.",
+          "title": "Field",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "description": "Shown when that answer is this value (or one of these).",
+          "title": "Value"
+        }
+      },
+      "required": [
+        "field",
+        "value"
+      ],
+      "title": "ScannerQuestionCondition",
+      "type": "object"
+    }
+  },
+  "description": "The answer to scanner.catalogue (HTTP 2xx, JSON). Core caches it for 5 minutes per user.",
+  "properties": {
+    "scanners": {
+      "items": {
+        "$ref": "#/$defs/ScannerDescription"
+      },
+      "maxItems": 20,
+      "title": "Scanners",
+      "type": "array"
+    }
+  },
+  "required": [
+    "scanners"
+  ],
+  "title": "ScannerCatalogueAnswer",
+  "type": "object"
+}

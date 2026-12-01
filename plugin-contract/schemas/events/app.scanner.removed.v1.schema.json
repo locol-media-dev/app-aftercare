@@ -1,0 +1,24 @@
+{
+  "description": "A user turned one of this plugin's scanners off for an app. Drop its timer.",
+  "properties": {
+    "app_id": {
+      "title": "App Id",
+      "type": "string"
+    },
+    "scanner": {
+      "title": "Scanner",
+      "type": "string"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "app_id",
+    "scanner"
+  ],
+  "title": "app.scanner.removed v1 payload",
+  "type": "object"
+}

@@ -28,6 +28,7 @@ HELP_TOPICS = {
     "hot-list": "Hot List",
     "settings": "Config Manager",
     "content-editor": "Content Editor (FrontEnd/src/index.html links here directly)",
+    "my-apps": "My Apps: the app page, its checks and what happened (CORE-56, CORE-64)",
 }
 
 # Where the sidebar's Help entry lands: the guide's own table of contents.

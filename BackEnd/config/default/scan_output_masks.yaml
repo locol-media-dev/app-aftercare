@@ -1,0 +1,28 @@
+# Key shapes core hides in scanner output before storing it, and again before scanner
+# text goes into a prompt (CORE-62, CORE-63).
+#
+# This is a backstop. The plugin must mask secrets itself before it sends any output
+# (docs/plugins.md §17): it knows what its scanner prints, and core can't. Keep this list
+# to high-confidence shapes, because anything that matches is replaced, and a pattern
+# that's too loose hides ordinary output the user needs to read.
+#
+# Each entry: a name (for tests and docs) and a Python regular expression. A pattern
+# with a group named `keep` keeps that part and hides the rest of the match, so
+# "password=hunter2" becomes "password=‹hidden›".
+masks:
+  - name: aws-access-key-id
+    pattern: '\b(?:AKIA|ASIA)[0-9A-Z]{16}\b'
+  - name: anthropic-key
+    pattern: '\bsk-ant-[A-Za-z0-9_\-]{20,}'
+  - name: openai-style-key
+    pattern: '\bsk-(?:proj-)?[A-Za-z0-9_\-]{20,}'
+  - name: github-token
+    pattern: '\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{20,}'
+  - name: slack-token
+    pattern: '\bxox[abposr]-[A-Za-z0-9\-]{10,}'
+  - name: google-api-key
+    pattern: '\bAIza[0-9A-Za-z_\-]{35}\b'
+  - name: private-key-block
+    pattern: '-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)'
+  - name: assigned-secret
+    pattern: '(?i)(?P<keep>\b(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)\b\s*[:=]\s*)["'']?[^\s"''<>]{4,}'

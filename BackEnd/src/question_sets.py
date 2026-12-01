@@ -31,6 +31,8 @@ from fastapi import HTTPException
 from safe_paths import resolve_within
 
 BUSINESS_FILE = "business_survey_questions.yaml"
+# The App survey (CORE-56). Not a project set (project_survey: false); apps.py uses it.
+APP_FILE = "app_survey.yaml"
 RESERVED_KEYS = {"name", "page_configs_file", "project_survey", "additional_instructions", "description"}
 MAX_TEXT_ANSWER = 5000
 
@@ -168,6 +170,11 @@ def business_set() -> QuestionSet:
     return _build(BUSINESS_FILE, _read(BUSINESS_FILE))
 
 
+def app_set() -> QuestionSet:
+    """The App survey My Apps asks (CORE-56)."""
+    return _build(APP_FILE, _read(APP_FILE))
+
+
 # ---- answers ---------------------------------------------------------------
 
 def is_blank(value) -> bool:
@@ -181,11 +188,20 @@ def is_blank(value) -> bool:
     return False
 
 
-def _applies(question: Question, answers: dict) -> bool:
-    cond = question.conditional_on
+def condition_holds(cond: Optional[dict], answers: dict) -> bool:
+    """Whether a question's conditional_on is met. `value` may be one value or a list of
+    them (CORE-56: "Both" shows the local and the public address questions alike)."""
     if not cond:
         return True
-    return answers.get(cond.get("field")) == cond.get("value")
+    wanted = cond.get("value")
+    actual = answers.get(cond.get("field"))
+    if isinstance(wanted, list):
+        return actual in wanted
+    return actual == wanted
+
+
+def _applies(question: Question, answers: dict) -> bool:
+    return condition_holds(question.conditional_on, answers)
 
 
 def unanswered(qset: QuestionSet, answers: dict) -> Dict[str, List[str]]:
