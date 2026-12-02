@@ -1,0 +1,6 @@
+# A Compose override for the example plugin. Fixture only.
+services:
+  example-provider:
+    image: example/example-provider:1.0.0
+    expose:
+      - "8080"

@@ -1,0 +1,5 @@
+plugins:
+  - name: example-minimal
+    url: http://example-minimal:8080/hook
+    contract: "^2.0"
+    signing_secret_file: example-minimal.signing

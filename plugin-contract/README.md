@@ -24,6 +24,7 @@ The full guide, covering configuration, failure policy and network rules, is
 | `fixtures/deliveries/*.json` | Signed sample deliveries: valid, bad signature, stale timestamp, wrong contract version | generated |
 | `fixtures/decisions/{accepted,rejected}/*.json` | Decision bodies core accepts, and ones it treats as a failed call | generated |
 | `verify.py` | Reference signature and version check (standard library only) | by hand |
+| `install/` | The install manifest (`aftercare-install.yaml`) for Compose installs: schema, fixtures and rules ([install/README.md](./install/README.md)) | by hand |
 
 "Generated" files come from core's own models and code
 (`BackEnd/src/plugins/contract_spec.py`). A test fails if they drift, so they always

@@ -70,10 +70,39 @@ docker compose up -d
 
 ## 3. Start it
 
+Run the installer in the package folder:
+- Windows: `powershell -ExecutionPolicy Bypass -File install.ps1`;
+- Linux, Mac: `bash install.sh`.
+
+Or, for core alone, do it by hand:
+
 ```bash
 docker compose up -d
 docker compose logs -f
 ```
+
+**What the installer does** (CORE-66):
+1. It checks Docker and Compose.
+2. It writes `.env`: the two ports, and the three URLs, from a "used from another
+   computer?" question.
+3. For each `plugins/<folder>/aftercare-install.yaml`
+   ([plugin-contract/install/](../plugin-contract/install/README.md)):
+   - it asks whether to install the plugin, then asks the plugin's own questions;
+   - it adds the plugin's override to `COMPOSE_FILE`;
+   - it writes the merged `data/plugins-config/plugins.yaml` and
+     `data/docker-compose.plugins.yml` ([plugins.md §16](./plugins.md#16-running-plugins-on-compose)).
+4. It pulls the image, builds plugin images that must be built locally, runs
+   `docker compose up -d --remove-orphans`, and waits for `healthy`.
+5. It runs each plugin's `after_start` script (a sign-in, for example) and prints a
+   summary.
+
+Points to know:
+- **The YAML work runs in this release's own image** (`scripts/compose_install.py`), so
+  the host needs nothing but Docker.
+- **A re-run is a refresh.** Answers are read back from `.env`; `-Reconfigure` /
+  `--reconfigure` asks again. It never deletes anything in `data/`; it rewrites only
+  the two generated files. `-Yes` / `--yes` runs unattended, `-LocalImages` /
+  `--local-images` skips pulls, and `-Plugins a,b` / `-NoPlugins` choose plugins.
 
 Then open `http://localhost:8501`, register an account, and choose a model in
 **⚙️ Config Manager → 🤖 LLMs**. A new account here comes with ready-to-fill example
@@ -215,9 +244,17 @@ uvx sqlite-web data/db/persistent_data.sqlite
 
 ## 8. Upgrading
 
-The archive's pinned tag means upgrades are deliberate. Either download the newer release
-package and move your `./data` (and `.env`) across, or edit the version on the `image:`
-line of the archive's `docker-compose.yml` and pull:
+The archive's pinned tag means upgrades are deliberate. You can do it in one of two ways.
+
+**Download the newer package** and run its installer with the old folder:
+`install.ps1 -From <old folder>` / `install.sh --from <old folder>`.
+- It stops the old stack, moves `./data` and `.env` across, and installs.
+- It refuses if the new folder already holds data. If the old stack won't stop, it
+  moves nothing.
+- Plugin state that lives in `./data` (a plugin's sign-in, for example) moves with it.
+
+**Or edit the version** on the `image:` line of the archive's `docker-compose.yml` and
+pull:
 
 ```bash
 docker compose pull && docker compose up -d

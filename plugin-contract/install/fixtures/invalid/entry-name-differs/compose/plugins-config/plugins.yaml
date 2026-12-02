@@ -1,0 +1,5 @@
+plugins:
+  - name: example-other
+    url: http://example-provider:8080/hook
+    contract: "^2.0"
+    signing_secret_file: example-other.signing

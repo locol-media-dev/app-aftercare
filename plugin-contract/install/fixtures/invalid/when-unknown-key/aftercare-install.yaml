@@ -1,0 +1,20 @@
+install_manifest: 1
+name: example-provider
+summary: "Writes drafts with an example model service."
+compose_override: compose/docker-compose.example-provider.yml
+plugins_yaml_entry: compose/plugins-config/plugins.yaml
+http_host: example-provider
+build: local
+questions:
+  - key: EXAMPLE_MODE
+    prompt: "Which mode should it run in?"
+    default: fast
+    choices: [fast, careful]
+  - key: EXAMPLE_FOLDER
+    prompt: "A folder it may read (Enter: none)"
+    default: ""
+    platforms: [linux, mac]
+    when: {key: EXAMPLE_OTHER, equals: careful}
+after_start:
+  ps1: setup/after-start.ps1
+  sh: setup/after-start.sh

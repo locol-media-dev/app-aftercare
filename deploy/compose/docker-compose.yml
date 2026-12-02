@@ -6,9 +6,11 @@
 # https://github.com/locol-media/app-aftercare/blob/main/docs/deploy-compose.md
 #
 # One image runs all three processes under supervisord (FastAPI, Streamlit, sqlite-web).
-# There is nothing to build and no setup script: on the first start the container's
-# entrypoint generates the session-token key pairs, the database encryption key and the
-# accounts database into ./data, and skips all of it on every start after that.
+# There is nothing to build: on the first start the container's entrypoint generates the
+# session-token key pairs, the database encryption key and the accounts database into
+# ./data, and skips all of it on every start after that. The release package's
+# install.ps1 / install.sh is optional for core alone: it asks the .env questions and
+# runs this. It's what adds plugins (plugins/), via COMPOSE_FILE.
 #
 # Copy .env.example to .env to change the image tag, the published ports or the URLs.
 # Every ${...} below has a working default, so no .env at all is fine. Compose reads

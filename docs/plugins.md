@@ -666,6 +666,22 @@ To pick it up without typing `-f`, add it to `COMPOSE_FILE` in `.env`:
 `COMPOSE_FILE=docker-compose.yml:plugins/example-provider/compose/docker-compose.example.yml`.
 On Windows, use `;` as the separator, or set `COMPOSE_PATH_SEPARATOR=:`.
 
+**The installer does all of this** for a plugin folder that carries an install manifest,
+`aftercare-install.yaml` (CORE-66, CORE-67;
+[plugin-contract/install/](../plugin-contract/install/README.md)).
+- Put the folder in the package's `plugins/` and run `install.ps1` / `install.sh`.
+- It adds each chosen plugin's override to `COMPOSE_FILE` (with
+  `COMPOSE_PATH_SEPARATOR=:`).
+- It merges every chosen plugin's entry into `data/plugins-config/plugins.yaml`.
+- It writes `data/docker-compose.plugins.yml`, last in `COMPOSE_FILE`. That file mounts
+  the merged config at `/plugins-config` and names every plugin's service in
+  `AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS`. Being last, it replaces each plugin's own
+  single-entry mount and host list. This is the "one file" rule below, done for you.
+- It builds or pulls the plugin's images and runs its `after_start` script once the
+  stack is healthy.
+
+Core's installer names no plugin. It finds them by that file name.
+
 - **Plain http needs naming.** Compose has no namespace, so nothing counts as
   same-namespace (§10). `AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS` must name the plugin's service.
   Loopback is still refused.

@@ -3,6 +3,19 @@
 Versions follow semver: minor releases only add, major releases change or remove.
 Each entry names the core release it shipped in.
 
+## Install manifest 1 (contract stays 2.0.0)
+
+Additions only, and outside the runtime contract: events, answers, headers and the
+plugin service API are unchanged, so `VERSION` stays 2.0.0.
+
+- `install/`: the **install manifest**, `aftercare-install.yaml` (CORE-67). A plugin
+  folder carrying one can be installed by core's Compose installer (CORE-66). It
+  declares the plugin's override, its `plugins.yaml` entry, its service name, its `.env`
+  questions and an optional `after_start` script. It has a schema, valid and invalid
+  fixtures, and a README with the rules a schema can't express.
+- Versioned on its own (`install_manifest: 1`), because it describes installation, not
+  the wire.
+
 ## 2.0.0
 
 The product is renamed from Locol Content AI to App Aftercare (CORE-65). Only names

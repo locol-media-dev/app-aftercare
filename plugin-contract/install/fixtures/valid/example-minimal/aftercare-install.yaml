@@ -1,0 +1,7 @@
+install_manifest: 1
+name: example-minimal
+summary: "The smallest valid manifest: no questions, nothing to run afterwards."
+compose_override: compose/docker-compose.example-minimal.yml
+plugins_yaml_entry: compose/plugins-config/plugins.yaml
+http_host: example-minimal
+build: pull

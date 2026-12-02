@@ -6,7 +6,7 @@ Content Editor — as one container on one machine.
 
 You need **Docker** with the Compose plugin ([Docker
 Desktop](https://docs.docker.com/desktop/) on Windows or macOS already includes it) and
-about 2 GB of disk. Nothing else: no Python, no clone, no setup script.
+about 2 GB of disk. Nothing else: no Python, no clone.
 
 ## Get it
 
@@ -25,27 +25,44 @@ cd app-aftercare-*/
 
 ## Start it
 
-From the extracted folder:
+Run the installer from the extracted folder:
 
-```bash
-docker compose up -d
-```
+- **Windows** (PowerShell):
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File install.ps1
+  ```
+- **Linux, Mac:**
+  ```bash
+  bash install.sh
+  ```
 
-The first start pulls the image (a few minutes) and then creates the files the app needs
-to run — the session-token key pairs, the database encryption key, and the accounts
-database — into `./data`. Watch it happen:
+It checks Docker and asks a few questions, each with a default (press Enter to accept
+it):
+- the ports to use;
+- whether you'll use App Aftercare from another computer.
 
-```bash
-docker compose logs -f
-```
+If the folder has a `plugins/` folder (a download "with plugins"), it also offers each
+plugin and asks that plugin's questions. Then it downloads the image (a few minutes the
+first time), starts everything, and waits until App Aftercare is ready. The first start
+creates the files the app needs in `./data`: the session-token key pairs, the database
+encryption key and the accounts database.
 
-When the log settles, open **<http://localhost:8501>** and register an account. Accounts
-are local to this install; the first one you create is yours.
+When it says so, open **<http://localhost:8501>** and register an account. Accounts are
+local to this install; the first one you create is yours.
+
+**Running the installer again is safe.** It keeps your answers (in `.env`) and your data,
+gets the images again, restarts, and checks each plugin. Useful options:
+- `-Reconfigure` / `--reconfigure`: ask every question again;
+- `-Yes` / `--yes`: no questions, defaults throughout;
+- `-NoPlugins` / `--no-plugins`: core only.
+
+**Without the installer:** `docker compose up -d` in this folder does the same core-only
+start, using the defaults in `docker-compose.yml`. Watch it with `docker compose logs -f`.
 
 Then tell it which model to use. Content generation needs this, and the package
 deliberately does not ask for a key up front:
 
-1. **⚙️ Settings and Tools** → **⚙️ Config Manager** → tab **🤖 LLMs**
+1. **Settings and Tools** → **⚙️ Config Manager** → tab **🤖 LLMs**
 2. Expand **🤖 App Aftercare Default**
 3. Set **API Style** to your provider — `openai`, `gemini` or `claude`
 4. Set **Model** to a model name that provider offers, for example `gpt-4o-mini`,
@@ -125,9 +142,20 @@ This package pins the image to the release it came from — the `image:` line in
 `docker-compose.yml` names an exact version — so an upgrade is deliberate, and
 `docker compose pull` on its own changes nothing. Two ways to move up:
 
-- **Take the newer package (recommended).** Stop this one with `docker compose down`,
-  extract the newer release, move `./data` (and `.env`, if you made one) into it, and run
-  `docker compose up -d` there. You get that release's compose file and README as well.
+- **Take the newer package (recommended).** Extract the newer release next to this one
+  and run its installer with this folder's path:
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File install.ps1 -From ..\app-aftercare-0.2.0
+  ```
+  ```bash
+  bash install.sh --from ../app-aftercare-0.2.0
+  ```
+
+  It stops this install, moves `./data` and `.env` across (plugin sign-ins included, as
+  they live in `./data`), and starts the new one with your answers. You get that
+  release's compose file, README and plugins as well. By hand, it's: `docker compose
+  down` here, move `./data` and `.env` into the new folder, `docker compose up -d` there.
 - **Edit the pin in place.** Change the version at the end of the `image:` line in
   `docker-compose.yml`, for example to `ghcr.io/locol-media/app-aftercare:0.3.0`, then:
 
@@ -179,7 +207,7 @@ the configuration reference — is [docs/deploy-compose.md][deploy-compose].
 ## Connect an AI assistant
 
 This install has the MCP interface on, so an assistant such as Claude can work on your
-content with you in conversation. In the app, open **⚙️ Settings and Tools →
+content with you in conversation. In the app, open **Settings and Tools →
 🔌 Connect an AI assistant**, create a token, and paste the address and token it shows
 into your assistant. The token is shown once. It works only for your account, and you can
 revoke it there at any time. Nothing is ever posted for you. Set

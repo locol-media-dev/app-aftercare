@@ -70,8 +70,14 @@ The `package` job stages [`deploy/compose/`](../deploy/compose) into
 (so the licence and notices travel with the package), and uploads a zip and a tarball
 to the release.
 
-Two things worth knowing about it:
+Three things worth knowing about it:
 
+- **It ships the installer** (`install.ps1`, `install.sh`; CORE-66, CORE-68). The job
+  fails if either is missing or `bash -n` rejects `install.sh`, and marks `install.sh`
+  executable in the tarball. The installer's YAML work runs in this release's own image
+  (`/app/scripts/compose_install.py`), so the two are always the same version. Core's
+  package never contains `plugins/`: the "with plugins" download is built by the plugin
+  repository from this package.
 - **The packaged compose file is pinned** to `:<version>`, rewritten from the
   `${AFTERCARE_IMAGE_TAG:-latest}` the repo copy carries. The job `grep`s to confirm the
   rewrite landed and fails if it did not — an archive that silently ran whatever

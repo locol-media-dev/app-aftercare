@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/locol-media/app-aftercare/plugin-contract/install/install-manifest.schema.json",
+  "title": "aftercare-install.yaml (install manifest 1)",
+  "description": "How a plugin joins a Docker Compose install of App Aftercare. Core's installer (deploy/compose/install.ps1, install.sh) reads plugins/<folder>/aftercare-install.yaml. Paths are relative to the plugin's folder and may not leave it. Rules a schema can't express are listed in README.md next to this file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "install_manifest",
+    "name",
+    "summary",
+    "compose_override",
+    "plugins_yaml_entry",
+    "http_host",
+    "build"
+  ],
+  "properties": {
+    "install_manifest": {
+      "const": 1,
+      "description": "This format's version. Separate from the runtime contract's version."
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,63}$",
+      "description": "Must equal the name in plugins_yaml_entry."
+    },
+    "summary": {
+      "$ref": "#/$defs/line",
+      "description": "One sentence, shown before the installer asks whether to install the plugin."
+    },
+    "compose_override": {
+      "$ref": "#/$defs/path",
+      "description": "The plugin's Compose override file."
+    },
+    "plugins_yaml_entry": {
+      "$ref": "#/$defs/path",
+      "description": "A plugins.yaml holding exactly this plugin's one entry. Its url's host must be http_host, and its contract range must accept the installing core's contract version."
+    },
+    "http_host": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,63}$",
+      "not": {
+        "const": "aftercare"
+      },
+      "description": "The plugin's Compose service name, added to AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS."
+    },
+    "build": {
+      "enum": [
+        "local",
+        "pull"
+      ],
+      "description": "local: the installer builds the plugin's images on this computer. pull: it pulls them."
+    },
+    "questions": {
+      "type": "array",
+      "description": "Asked in order. Each answer is written to .env under its key.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "prompt"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^(?!AFTERCARE_|COMPOSE_)[A-Z][A-Z0-9_]*$"
+          },
+          "prompt": {
+            "$ref": "#/$defs/line"
+          },
+          "default": {
+            "type": [
+              "string",
+              "number"
+            ],
+            "description": "Used when the answer is empty. Default empty."
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/line"
+            }
+          },
+          "platforms": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "enum": [
+                "windows",
+                "linux",
+                "mac"
+              ]
+            },
+            "description": "Ask only on these. Default all."
+          },
+          "when": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "equals"
+            ],
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "equals": {
+                "type": [
+                  "string",
+                  "number"
+                ]
+              }
+            },
+            "description": "Ask only if an earlier question in this manifest was answered with this value."
+          }
+        }
+      }
+    },
+    "after_start": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ps1",
+        "sh"
+      ],
+      "description": "Scripts the installer runs once the stack is up: ps1 on Windows, sh elsewhere. See README.md for their contract.",
+      "properties": {
+        "ps1": {
+          "$ref": "#/$defs/path"
+        },
+        "sh": {
+          "$ref": "#/$defs/path"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\t\\n\\r\\u001f]*$"
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?![/\\\\])(?![A-Za-z]:)(?!(.*[/\\\\])?\\.\\.([/\\\\]|$)).+$"
+    }
+  }
+}

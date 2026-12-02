@@ -164,6 +164,14 @@ jobs:
           cp deploy/compose/docker-compose.yml "$NAME/"
           cp deploy/compose/.env.example "$NAME/"
           cp deploy/compose/README.md "$NAME/"
+          # The installer (CORE-66, CORE-68). The package is the thing people run, so a
+          # release without it, or with a script bash can't parse, must not ship.
+          for script in install.ps1 install.sh; do
+            test -f "deploy/compose/$script" || { echo "Error: deploy/compose/$script is missing." >&2; exit 1; }
+            cp "deploy/compose/$script" "$NAME/"
+          done
+          bash -n "$NAME/install.sh"
+          chmod +x "$NAME/install.sh"
           # The archive is a distribution of a GPLv3 work, so the licence, copyright
           # notice and third-party notices ship with it - see THIRD-PARTY-NOTICES.md.
           cp LICENSE COPYRIGHT THIRD-PARTY-NOTICES.md "$NAME/"
@@ -239,13 +247,19 @@ jobs:
           {
             printf '%s\n\n' "$MARKER"
             printf '## Install\n\n'
-            printf 'Download **`%s.zip`** below — not the source code — extract it, and:\n\n' "$NAME"
-            printf '```bash\n'
-            printf 'docker compose up -d\n'
+            printf 'Download **`%s.zip`** below — not the source code — extract it, and run\n' "$NAME"
+            printf 'the installer in that folder. Windows (PowerShell):\n\n'
+            printf '```powershell\n'
+            printf 'powershell -ExecutionPolicy Bypass -File install.ps1\n'
             printf '```\n\n'
-            printf 'Then open <http://localhost:8501> and register an account. The container\n'
-            printf 'creates its own keys and database on the first start, so there is nothing\n'
-            printf 'else to set up — see the `README.md` inside the archive, or\n'
+            printf 'Linux, Mac:\n\n'
+            printf '```bash\n'
+            printf 'bash install.sh\n'
+            printf '```\n\n'
+            printf 'It asks a few questions (Enter accepts each default), starts App Aftercare and\n'
+            printf 'tells you when to open <http://localhost:8501>. `docker compose up -d` also works\n'
+            printf 'without it. Upgrading? Pass the old folder: `-From` / `--from`. See the\n'
+            printf '`README.md` inside the archive, or\n'
             printf '[docs/deploy-compose.md](https://github.com/%s/blob/main/docs/deploy-compose.md).\n\n' "$REPO"
             printf 'That archive pins the image to `%s:%s`.\n\n' "$IMAGE" "$VERSION"
             printf -- '---\n\n'
