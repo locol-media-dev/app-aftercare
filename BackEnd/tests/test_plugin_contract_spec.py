@@ -141,7 +141,9 @@ def test_echo_plugin_imports_nothing_from_core():
 # ---- app scanners (contract 1.4) -------------------------------------------------
 
 def _scanner_model(name):
-    from plugins.contract_spec import ScannerCatalogueAnswer, ScanRequestedAnswer
+    from plugins.contract_spec import ScannerCatalogueAnswer, ScannerFoldersAnswer, ScanRequestedAnswer
+    if name.startswith("folders"):
+        return ScannerFoldersAnswer
     return ScannerCatalogueAnswer if name.startswith("catalogue") else ScanRequestedAnswer
 
 
@@ -154,6 +156,9 @@ def test_accepted_scanner_answers_parse(path):
         # Core's own lenient parser keeps every scanner a published-valid answer lists.
         parsed = [app_scanner._parse_scanner("example-plugin", s) for s in body["scanners"]]
         assert all(parsed) and len(parsed) == len(body["scanners"])
+    if path.name.startswith("folders"):
+        # ...and every folder a published-valid scanner.folders answer lists (CORE-70).
+        assert len(app_scanner._parse_folders(body)["folders"]) == len(body["folders"])
 
 
 @pytest.mark.parametrize("path", _fixtures("scanner/rejected"), ids=lambda p: p.name)

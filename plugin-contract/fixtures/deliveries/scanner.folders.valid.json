@@ -1,0 +1,18 @@
+{
+  "body": "{\"event\":\"scanner.folders\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000011\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"user_id\":\"0192f000-0000-7000-8000-000000000001\",\"path\":\"/home/you/code\"}}",
+  "description": "A valid scanner.folders delivery",
+  "expect": {
+    "contract_compatible": true,
+    "signature_valid": true
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Aftercare-Contract-Version": "2.1.0",
+    "X-Aftercare-Delivery": "00000000-0000-4000-8000-000000000011",
+    "X-Aftercare-Event": "scanner.folders",
+    "X-Aftercare-Signature": "v1=5b60731a671b1affbfcfc22e48ef7c7c8428cfaf573acb59d2b184b23a33685d",
+    "X-Aftercare-Timestamp": "1791590400"
+  },
+  "signing_secret": "aftercare-plugin-contract-test-only-secret-never-deploy",
+  "verify_at": 1791590430
+}

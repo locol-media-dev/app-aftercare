@@ -141,21 +141,24 @@ generated content for an idea. See <a href="#8-stage-4--the-content-editor">sect
 instead of this page each time you log in (see <a href="#hot-list">Your Hot List</a>).</p>
 <a class="help-anchor" id="sidebar"></a>
 <h3 id="the-sidebar">The sidebar</h3>
-<p>The sidebar is your real navigation and stays with you everywhere. If your
-installation has scanners, it starts with <strong>🧩 My Apps</strong> (see <a href="#my-apps">My Apps</a>),
-then a <strong>App Aftercare</strong> heading with everything below:</p>
+<p>The sidebar is your real navigation and stays with you everywhere. From the top:</p>
 <ul>
 <li><strong>🏠 Home</strong> — back to the stage overview.</li>
-<li><strong>📝 Business Survey</strong> — expands to the four survey pages, so you can jump straight
-to one.</li>
 <li><strong>🔥 Hot List</strong> — opens your Hot List: the ideas you've starred and the ones you
 worked on last (see <a href="#hot-list">Your Hot List</a>). Under it, every idea you've starred,
 from all your projects, as &quot;⭐ idea · project&quot;. Click one to jump straight to it.</li>
-<li><strong>📁 Campaign Projects</strong> — lists your projects; each expands to show its <strong>💡 ideas</strong>
-(<strong>⭐</strong> for the ones you've starred).
-Two small buttons sit beside the heading: <strong>➕</strong> to add a new project and <strong>🔄</strong> to
-refresh the list.</li>
-<li><strong>⚙️ Settings and Tools</strong> — <strong>⚙️ Config Manager</strong> and <strong>🎤 Find your voice</strong>.</li>
+<li><strong>App Management</strong> — <strong>🧩 My Apps</strong> (see <a href="#my-apps">My Apps</a>). This heading is there
+only if your installation has scanners.</li>
+<li><strong>Content Management</strong>:
+<ul>
+<li><strong>📝 Business Survey</strong> — expands to the four survey pages, so you can jump straight
+to one.</li>
+<li><strong>📁 Campaign Projects</strong> — lists your projects; each expands to show its
+<strong>💡 ideas</strong> (<strong>⭐</strong> for the ones you've starred). Two small buttons sit beside the
+heading: <strong>➕</strong> to add a new project and <strong>🔄</strong> to refresh the list.</li>
+</ul>
+</li>
+<li><strong>Settings and Tools</strong> — <strong>⚙️ Config Manager</strong> and <strong>🎤 Find your voice</strong>.</li>
 <li><strong>❓ Help</strong> — opens this guide in its own window. The <strong>❓ Help</strong> button on each
 screen opens it at the section about that screen.</li>
 <li><strong>Buttons added by your provider.</strong> Some installations add buttons beside <strong>❓ Help</strong>,
@@ -672,7 +675,7 @@ window without disturbing the draft.</p>
 <a class="help-anchor" id="settings"></a>
 <p class="back"><a href="#table-of-contents">Back to contents</a></p>
 <h2 id="9-settings-and-tools">9. Settings and tools</h2>
-<p><strong>⚙️ Settings and Tools → ⚙️ Config Manager</strong> opens the <strong>⚙️ Configuration Manager</strong>
+<p><strong>Settings and Tools → ⚙️ Config Manager</strong> opens the <strong>⚙️ Configuration Manager</strong>
 with three tabs:</p>
 <ul>
 <li>
@@ -752,7 +755,12 @@ App survey has three short pages:</p>
 built with, the framework, the tool you build it with) helps you recognise it.</li>
 <li><strong>📁 Where the code is.</strong> On this computer (give the full folder path), in a public
 git repository (give its https address), or &quot;I don't have the code&quot;. The folder
-must be inside one the person who set up the scanners allowed.</li>
+must be inside one the person who set up the scanners allowed. Type its path, or
+click <strong>📁 Browse…</strong>. That opens the allowed folders: click a folder to open it,
+<strong>⬆️ Up</strong> to go back, and <strong>✅ Use this folder</strong> to fill in its path. It lists only
+folders a scan can read, so a few are hidden: dot-folders like <code>.git</code>, and
+<code>node_modules</code>. Your browser's own folder picker can't be used for this, because
+browsers never tell a web page where a folder is on your computer.</li>
 <li><strong>🌐 Where it runs.</strong> Only on your computer, on the internet, both, or not yet. Give
 the local address (your dev server's address, often on port 3000 or 5173) and/or the public
 https address. <strong>On Linux, start your dev server on 0.0.0.0, not 127.0.0.1</strong>, or
@@ -792,21 +800,41 @@ and starts them.</p>
 <h3 id="what-happened-">What happened (📄)</h3>
 <p><strong>📄</strong> opens the latest run of a check (choose an earlier one at the bottom, up to 20):</p>
 <ol>
-<li><strong>What happened</strong>: what the check did, what the result means for your app, and what
-to do next, in plain words. Your AI model writes it the first time you open the run.
+<li>
+<p><strong>What happened</strong>: what the check did, what the result means for your app, and what
+to do next, in plain words. It ends with <strong>Paste into your AI agent to fix</strong>: one
+instruction, with a copy button, for the tool you build with (Claude Code, Cursor,
+Lovable and so on). It lists what was found and asks the agent to check each problem
+is real before fixing it, and to say what it changed. When there's nothing for an
+agent to do, it says so instead. Your AI model writes it the first time you open the run.
 That can take a minute or so, and a note says it's being written while you wait.
 It's saved with the run, so it opens straight away after that; <strong>↻ Ask again</strong>
 writes a fresh one. Only what's needed
 is sent: your app's language and framework, the check's description and results, and
 the end of its output, with your folder path and addresses replaced. Without an AI
-model you get a short summary instead, with a link to Config Manager.</li>
-<li><strong>What it found</strong>, grouped into <strong>Serious</strong>, <strong>Worth fixing</strong> and <strong>Minor</strong>. Each opens
+model you get a short summary instead, with a link to Config Manager.</p>
+<p>When the same check has finished before, What happened starts with what changed since
+then: how many problems are <strong>new</strong>, how many are <strong>still there</strong>, and how many are
+<strong>no longer reported</strong>. New ones come first, in the explanation and in the paste
+block. &quot;No longer reported&quot; doesn't always mean fixed: a problem also drops off when
+a file is moved or renamed, or a setting changed, and What happened says when the
+settings or the scanner's version changed between the two checks. The comparison is
+with the last check of the same kind that finished; failed runs are skipped. A
+problem counts as the same one when it has the same rule in the same file (the line
+number can change).</p>
+</li>
+<li>
+<p><strong>What it found</strong>, grouped into <strong>Serious</strong>, <strong>Worth fixing</strong> and <strong>Minor</strong>. Each opens
 to show <strong>Where</strong>, <strong>What to do</strong>, <strong>💡 Explain this</strong> (a plain explanation, and a
 prompt to paste into the tool you build with), and <strong>Read more</strong> when there is one.
-<strong>🆕</strong> marks something that wasn't there the last time.</li>
-<li><strong>Technical details</strong>: each step and how long it took, the version, and the check's
+<strong>🆕</strong> marks something that wasn't there the last time (the same comparison What
+happened uses).</p>
+</li>
+<li>
+<p><strong>Technical details</strong>: each step and how long it took, the version, and the check's
 own output (secrets hidden). It opens by itself when a check failed, because the
-output usually says why.</li>
+output usually says why.</p>
+</li>
 </ol>
 <p>A clean result means that check found nothing at the levels it reports. It never means
 your app has no problems: What happened says what the check doesn't look at.</p>

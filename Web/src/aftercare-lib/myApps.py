@@ -39,6 +39,7 @@ import requests
 import streamlit as st
 
 from apiClient import AFTERCARE_API_URL, api_delete, api_get, api_post, api_put, get_api_headers
+from folderPicker import open_folder_picker
 from helpLinks import title_with_help
 from htmlSanitize import sanitize_generated_html
 from myAppsClient import app_badge, fetch_apps, invalidate_sidebar_apps, open_app
@@ -164,7 +165,8 @@ def _render_survey(saved, key_prefix):
         st.subheader(page["title"])
         if page.get("description"):
             st.caption(page["description"])
-        render_questions(page["questions"], saved, key_prefix, values)
+        render_questions(page["questions"], saved, key_prefix, values,
+                         finders={"folders": open_folder_picker})  # 📁 Browse… (CORE-70)
     return values
 
 
@@ -666,7 +668,7 @@ def _render_reading(run):
         reading = result if ok else {"error": " ".join(result)}
         readings[run["id"]] = reading
     if reading.get("text"):
-        st.markdown(sanitize_generated_html(reading["text"]), unsafe_allow_html=True)
+        _render_ai_html(reading["text"])   # with "Paste into your AI agent to fix" as a copy block
         by = f"Written by {reading.get('llm_label') or 'your AI model'}"
         if reading.get("created_at"):
             by += f" on {_list_when(reading['created_at'])}"
@@ -740,12 +742,19 @@ def _render_finding_explanation(explained):
     if explained.get("error"):
         st.warning(escape_markdown(explained["error"]))
         return
-    text = explained.get("text") or ""
-    prompts = _PRE.findall(text)
-    st.markdown(sanitize_generated_html(_PRE.sub("", text)), unsafe_allow_html=True)
-    for block in prompts:
-        # The paste-ready prompt: plain text with a copy button, never rendered.
-        st.code(html.unescape(re.sub(r"<[^>]+>", "", block)).strip(), language=None)
+    _render_ai_html(explained.get("text") or "")
+
+
+def _render_ai_html(text: str) -> None:
+    """An AI reading (What happened, Explain this): the HTML sanitised, and each <pre>
+    paste-ready prompt as plain text with a copy button, never rendered. A prompt sits
+    where the model put it, so it stays under its own heading."""
+    parts = _PRE.split(text)   # one capture group: [html, prompt, html, prompt, ..., html]
+    for i, part in enumerate(parts):
+        if i % 2:
+            st.code(html.unescape(re.sub(r"<[^>]+>", "", part)).strip(), language=None)
+        elif part.strip():
+            st.markdown(sanitize_generated_html(part), unsafe_allow_html=True)
 
 
 def _render_technical(run):

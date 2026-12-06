@@ -10,6 +10,8 @@ The calls core makes (signed sync POSTs of the usual envelope, events.py):
 - scanner.catalogue {user_id} -> {scanners: [...]}                       3 s, 256 KB
 - scan.requested    {run_id, user_id, app_id, scanner, trigger, target, options}
                     -> {accepted: true} | {accepted: false, code, message}  3 s
+- scanner.folders   {user_id, path?} -> {folders: [{name, path}], parent, truncated, message}
+                    3 s, 256 KB (contract 2.1, CORE-70: 📁 Browse… in the App survey)
 
 and the async events each app_scanner plugin receives for its own scanners only
 (declarer_only, subscribed implicitly by registry.py): app.scanner.configured,
@@ -51,7 +53,7 @@ from plain_text import clean_message
 from plugins import delivery, outbox, registry
 from plugins.events import (
     AppDeleted, AppScannerConfigured, AppScannerRemoved, ScanRequested, ScannerCatalogueRequested,
-    ScanSchedule, ScanTarget, build_envelope,
+    ScannerFoldersRequested, ScanSchedule, ScanTarget, build_envelope,
 )
 
 CATALOGUE_CALL = "scanner.catalogue"
@@ -61,6 +63,13 @@ CATALOGUE_TTL_SECONDS = 300
 CATALOGUE_MAX_BYTES = 256 * 1024
 SCAN_TIMEOUT_SECONDS = 3
 SCAN_MAX_BYTES = 16 * 1024
+FOLDERS_CALL = "scanner.folders"
+FOLDERS_TIMEOUT_SECONDS = 3
+FOLDERS_MAX_BYTES = 256 * 1024
+MAX_FOLDERS = 500
+FOLDER_NAME_LIMIT = 255
+FOLDER_PATH_LIMIT = 500   # apps.PATH_LIMIT: a picked folder must be a savable answer
+NO_FOLDERS = "Browsing isn't available. Type the folder's full path instead."
 
 MAX_SCANNERS = 20
 MAX_QUESTIONS = 12
@@ -289,6 +298,89 @@ def catalogue_for(user_id: str) -> list:
 
 def find_scanner(user_id: str, scanner_full_id: str) -> Optional[dict]:
     return next((s for s in catalogue_for(user_id) if s["id"] == scanner_full_id), None)
+
+
+# ---- folders (📁 Browse…, CORE-70) -------------------------------------------------
+
+def _clean_folder_path(value) -> Optional[str]:
+    """A plugin-supplied folder path that would pass the App survey's own check, or None."""
+    import apps
+    if not isinstance(value, str) or _CONTROL.search(value):
+        return None
+    value = value.strip()
+    if not value or len(value) > FOLDER_PATH_LIMIT or apps.bad_folder_path(value):
+        return None
+    return value
+
+
+def _parse_folders(answer: dict) -> Optional[dict]:
+    """A plugin's scanner.folders answer, cleaned, or None when it didn't give one (a
+    plugin built for contract 2.0 answers {ok: true} to a call it doesn't know)."""
+    if not isinstance(answer.get("folders"), list):
+        return None
+    folders, seen = [], set()
+    for raw in answer["folders"]:
+        if len(folders) >= MAX_FOLDERS:
+            break
+        if not isinstance(raw, dict):
+            continue
+        path = _clean_folder_path(raw.get("path"))
+        if path is None or path in seen:
+            continue
+        seen.add(path)
+        folders.append({"name": clean_message(raw.get("name"), FOLDER_NAME_LIMIT) or path, "path": path})
+    return {
+        "folders": folders,
+        "parent": _clean_folder_path(answer.get("parent")),
+        "truncated": answer.get("truncated") is True or len(answer["folders"]) > MAX_FOLDERS,
+        "message": clean_message(answer.get("message"), LIMITS["message"]),
+    }
+
+
+def browse_folders(user_id: str, path: Optional[str]) -> dict:
+    """📁 Browse…: folders the owner may pick for an app's code. Never raises.
+
+        {path, folders: [{name, path}], parent, truncated, message, available}
+
+    - No path: every app_scanner plugin's allowed roots, merged.
+    - A path: the folders directly inside it, from the first plugin that can list it.
+
+    Core can't see the owner's disk (CORE-56), so it passes the path through and checks
+    only the *form* of what comes back: each path must be one the App survey would
+    accept. Whether a picked folder may be scanned is still decided per run by the
+    plugin. Not cached: a folder made a moment ago should show up.
+    """
+    import apps
+    path = (path or "").strip() or None
+    out = {"path": path, "folders": [], "parent": None, "truncated": False, "message": "", "available": False}
+    if path:
+        problem = apps.bad_folder_path(path)
+        if problem:
+            return {**out, "available": True, "message": problem}
+    request = ScannerFoldersRequested(user_id=user_id, path=path)
+    messages = []
+    for plugin in registry.get_app_scanners():
+        answer = _call(plugin, FOLDERS_CALL, request, FOLDERS_TIMEOUT_SECONDS, FOLDERS_MAX_BYTES)
+        parsed = _parse_folders(answer) if answer is not None else None
+        if parsed is None:
+            continue
+        out["available"] = True
+        if parsed["message"]:
+            messages.append(parsed["message"])
+        if path:
+            # An empty folder is an answer; a message with nothing listed is a refusal,
+            # and another plugin may know the path.
+            if parsed["folders"] or not parsed["message"]:
+                return {**out, **parsed, "path": path}
+            continue
+        seen = {f["path"] for f in out["folders"]}
+        out["folders"] += [f for f in parsed["folders"] if f["path"] not in seen][:MAX_FOLDERS - len(out["folders"])]
+        out["truncated"] = out["truncated"] or parsed["truncated"]
+    if not out["available"]:
+        out["message"] = NO_FOLDERS
+    elif path or not out["folders"]:
+        out["message"] = messages[-1] if messages else ""
+    return out
 
 
 # ---- options --------------------------------------------------------------------
@@ -615,7 +707,8 @@ def _unindex(run_ids) -> None:
         sconn.executemany("DELETE FROM scan_run_index WHERE run_id = ?", [(r,) for r in run_ids])
 
 
-def _new_run(user_id: str, app_id: str, scanner_full_id: str, trigger: str) -> str:
+def _new_run(user_id: str, app_id: str, scanner_full_id: str, trigger: str,
+             options: Optional[dict] = None) -> str:
     """Index first, then the per-user row: an index row with no run is a harmless 404."""
     import apps
     import scans
@@ -623,7 +716,7 @@ def _new_run(user_id: str, app_id: str, scanner_full_id: str, trigger: str) -> s
     _index_run(run_id, user_id, split_id(scanner_full_id)[0])
     conn = apps._connect()
     try:
-        scans.create_run(conn, run_id, app_id, scanner_full_id, trigger)
+        scans.create_run(conn, run_id, app_id, scanner_full_id, trigger, options)
         conn.commit()
     finally:
         conn.close()
@@ -671,7 +764,7 @@ def start_run(user_id: str, app_id: str, scanner_full_id: str) -> dict:
         raise HTTPException(status_code=409, detail=blocked)
 
     plugin = registry.get_plugin(scanner["plugin"])
-    run_id = _new_run(user_id, app_id, scanner_full_id, "manual")
+    run_id = _new_run(user_id, app_id, scanner_full_id, "manual", setting["options"])
     request = ScanRequested(run_id=run_id, user_id=user_id, app_id=app_id, scanner=scanner["scanner"],
                             target=ScanTarget(**target), options=setting["options"])
     answer = _call(plugin, SCAN_CALL, request, SCAN_TIMEOUT_SECONDS, SCAN_MAX_BYTES) if plugin else None
@@ -714,7 +807,7 @@ def scheduled_run(plugin, user_id: str, app_id: str, scanner_id: str) -> Optiona
             conn.close()
         if setting is None or not setting["enabled"] or not _schedule_on(setting["schedule"]):
             return None
-        run_id = _new_run(user_id, app_id, scanner_full_id, "schedule")
+        run_id = _new_run(user_id, app_id, scanner_full_id, "schedule", setting["options"])
         target = ScanTarget(**apps.build_target(answers)).model_dump(mode="json")
     return {"run_id": run_id, "target": target, "options": setting["options"]}
 

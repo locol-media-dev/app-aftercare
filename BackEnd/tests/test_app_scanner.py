@@ -54,6 +54,7 @@ class FakeScanner:
                          "schedule": {"kind": "weekly", "time": "09:00", "day": "mon"}},
         }]}
         self.scan = {"accepted": True}
+        self.folders = {"folders": [{"name": "C:\\Users\\you\\code", "path": "C:\\Users\\you\\code"}]}
         self.fail = False
         self.calls = []
 
@@ -62,7 +63,7 @@ class FakeScanner:
         self.calls.append({"event": event, "envelope": envelope, **kwargs})
         if self.fail:
             return DeliveryResult(False, None, b"", "timeout", 1)
-        answer = self.catalogue if event == "scanner.catalogue" else self.scan
+        answer = {"scanner.catalogue": self.catalogue, "scanner.folders": self.folders}.get(event, self.scan)
         return DeliveryResult(True, 200, json.dumps(answer).encode(), None, 1)
 
     def scans(self):
@@ -478,3 +479,73 @@ def test_fingerprints_ignore_what_moves(a, b):
 def test_fingerprints_differ_by_rule_and_scanner():
     assert scans.fingerprint("s", "R1", "a.py") != scans.fingerprint("s", "R2", "a.py")
     assert scans.fingerprint("s", "R1", "a.py") != scans.fingerprint("t", "R1", "a.py")
+
+
+# ---- 📁 Browse… (scanner.folders, contract 2.1, CORE-70) ----------------------------------
+
+def test_folders_lists_the_plugins_roots(http, scanner):
+    response = http.get("/api/app-folders")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["available"] is True and body["path"] is None
+    assert body["folders"] == [{"name": "C:\\Users\\you\\code", "path": "C:\\Users\\you\\code"}]
+    call = [c for c in scanner.calls if c["event"] == "scanner.folders"][-1]
+    assert call["envelope"]["data"] == {"user_id": scanner.user_id, "path": None}
+
+
+def test_folders_passes_the_path_and_drops_paths_the_survey_would_refuse(http, scanner):
+    scanner.folders = {"folders": [
+        {"name": "app-a", "path": "C:\\Users\\you\\code\\app-a"},
+        {"name": "relative", "path": "code/app-b"},
+        {"name": "escape", "path": "C:\\Users\\you\\..\\secret"},
+        {"name": "control", "path": "C:\\Users\\you\\code\\a\x07b"},
+        {"name": "*bold* [x](https://e.example)", "path": "C:\\Users\\you\\code\\odd"},
+        "not an object",
+    ], "parent": "C:\\Users\\you", "truncated": False}
+    body = http.get("/api/app-folders", params={"path": "C:\\Users\\you\\code"}).json()
+    assert [f["path"] for f in body["folders"]] == ["C:\\Users\\you\\code\\app-a",
+                                                   "C:\\Users\\you\\code\\odd"]
+    assert body["parent"] == "C:\\Users\\you" and body["path"] == "C:\\Users\\you\\code"
+    call = [c for c in scanner.calls if c["event"] == "scanner.folders"][-1]
+    assert call["envelope"]["data"]["path"] == "C:\\Users\\you\\code"
+
+
+def test_folders_refuses_a_bad_path_without_asking_the_plugin(http, scanner):
+    body = http.get("/api/app-folders", params={"path": "code/../etc"}).json()
+    assert body["folders"] == [] and "full path" in body["message"]
+    assert not [c for c in scanner.calls if c["event"] == "scanner.folders"]
+
+
+def test_folders_caps_the_list(http, scanner):
+    scanner.folders = {"folders": [{"name": f"f{i}", "path": f"/home/you/code/f{i}"}
+                                   for i in range(app_scanner.MAX_FOLDERS + 5)]}
+    body = http.get("/api/app-folders", params={"path": "/home/you/code"}).json()
+    assert len(body["folders"]) == app_scanner.MAX_FOLDERS and body["truncated"] is True
+
+
+def test_folders_shows_the_plugins_refusal(http, scanner):
+    scanner.folders = {"folders": [], "message": "That folder isn't inside the allowed folders."}
+    body = http.get("/api/app-folders", params={"path": "/elsewhere"}).json()
+    assert body["folders"] == [] and body["message"] == "That folder isn't inside the allowed folders."
+
+
+@pytest.mark.parametrize("answer", [{"ok": True}, None])
+def test_folders_unavailable_from_an_older_or_silent_plugin(http, scanner, answer):
+    if answer is None:
+        scanner.fail = True
+    else:
+        scanner.folders = answer
+    body = http.get("/api/app-folders").json()
+    assert body["available"] is False and body["folders"] == []
+    assert body["message"] == app_scanner.NO_FOLDERS
+
+
+def test_folders_is_not_found_without_a_scanner_plugin(registered_user, jwt_keys):
+    assert _http(registered_user()).get("/api/app-folders").status_code == 404
+
+
+def test_the_folder_question_offers_browse(http, scanner):
+    pages = http.get("/api/apps/survey-questions").json()["pages"]
+    questions = {q["id"]: q for page in pages for q in page["questions"]}
+    assert questions["code_path"]["browse"] == "folders"
+    assert "browse" not in questions["code_git_url"]

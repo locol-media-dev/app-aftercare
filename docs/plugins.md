@@ -727,6 +727,15 @@ subscribing to them by hand is a config error.
 |---|---|---|---|
 | `scanner.catalogue` v1 | 3 s, 256 KB | `user_id` | `{scanners: [{id, name, category, summary, explanation, not_checked, needs, questions, defaults, ready, message}]}`. Cached 5 minutes per user |
 | `scan.requested` v1 | 3 s | `run_id`, `user_id`, `app_id`, `scanner`, `trigger`, `target`, `options` | `{accepted: true}` or `{accepted: false, code: busy\|target_not_allowed\|not_ready\|invalid, message}` |
+| `scanner.folders` v1 (2.1) | 3 s, 256 KB | `user_id`, `path` (absent: the roots) | `{folders: [{name, path}], parent, truncated, message}`. Not cached |
+
+- **📁 Browse… (CORE-70).** Core can't see the owner's disk, so the App survey's folder
+  finder asks the plugins that can. With no `path`, list the folders you allow code
+  scans in. With a `path`, list the folders directly inside it, and only if it's inside
+  one of those. Folders only, never files, and never anything outside your allowed
+  folders. Core asks every app_scanner plugin. It merges their roots, and for a path
+  it uses the first plugin that lists it. It drops any `path` the App survey wouldn't
+  accept. A plugin that doesn't know the call (contract 2.0) is skipped. If none answers, Web says to type the path instead.
 
 - **A scanner's questions** use core's question-set format (`text_input`, `selectbox`,
   `multiselect`, `conditional_on`), and Web renders them under the scanner's tick box.
@@ -756,7 +765,10 @@ response content**: titles and locations already quote the scanned repo or site,
 that is enough. Core fingerprints each finding (scanner, rule id, and the location
 without its line number or query string), merges duplicates as "(n places)", marks
 the ones that weren't in the previous successful run 🆕, and keeps the last 20 runs per
-app and scanner.
+app and scanner. What happened uses the same match to tell the owner what's new, still
+there and no longer reported since the last run (CORE-71), so keep `rule_id` and the
+file part of `location` stable between versions of your scanner: a renamed rule reads
+as a new problem.
 
 ### Progress, output and plain words (contract 1.5)
 
@@ -785,7 +797,10 @@ say what's happening while a scan runs, and pass on what its scanner printed:
   catalogue text, the run's message, steps and counts, up to 50 findings (file names
   only) and the last 8 KB of output. Core replaces the app's folder path and addresses
   with placeholders before the call (CORE-63). So write `summary`, `explanation` and
-  `not_checked` for people: they're part of that prompt.
+  `not_checked` for people: they're part of that prompt. The reading ends with
+  **Paste into your AI agent to fix**, an instruction the owner copies into their
+  coding agent (CORE-69). It's built from each finding's title, rule, file and line and
+  `fix` text, so make `fix` say what to change, not just what's wrong.
 - **A 1.4 plugin** sends none of these fields, and its runs look as they always did.
 
 ### What this changes in the boundary

@@ -8,7 +8,8 @@ schedule and catalogue entry into short lines a non-technical reader can act on:
 - schedule_line() / next_run(): the board row's "Schedule" column (display only: the
   plugin keeps the real clock, PERS-02)
 - overall_line(): the summary card's one line across every scanner
-- plain_summary(): "What happened" when there's no AI model, or it failed (CORE-63)
+- plain_summary(): "What happened" when there's no AI model, or it failed (CORE-63),
+  with what changed since the previous successful run (comparison_line, CORE-71)
 - history_label(): one line per run in "Earlier runs"
 
 Severities are grouped the same way everywhere: **serious** (critical and high),
@@ -305,6 +306,39 @@ def history_label(run: dict, tz_name: str = "UTC", now: Optional[datetime] = Non
     return f"{at}{scheduled} · {line}"
 
 
+def short_date(iso: Optional[str]) -> str:
+    """"1 Dec 2026" (UTC): for "since the check on …", where no timezone is to hand."""
+    moment = _parse_iso(iso)
+    return moment.strftime("%d %b %Y").lstrip("0") if moment else ""
+
+
+def comparison_line(run: dict) -> str:
+    """"Compared with the check on 1 Dec 2026: 3 new, 9 still there, 2 no longer reported."
+
+    CORE-71. Empty without a baseline. "No longer reported", never "fixed": a finding
+    also goes when a file moves or a setting changes. Gone isn't counted when this run
+    was cut short, because a missing finding may just be past the cap.
+    """
+    comparison, previous = run.get("comparison"), run.get("previous")
+    if not comparison or not previous:
+        return ""
+    parts = [f"{comparison['new']} new", f"{comparison['still']} still there"]
+    if comparison.get("gone") is not None:
+        parts.append(f"{comparison['gone']} no longer reported")
+    when_ = short_date(previous.get("finished_at") or previous.get("created_at"))
+    return f"Compared with the check on {when_}: {', '.join(parts)}."
+
+
+def _last_success_line(run: dict) -> str:
+    previous = run.get("previous")
+    if not previous:
+        return ""
+    found = previous.get("found") or 0
+    when_ = short_date(previous.get("finished_at") or previous.get("created_at"))
+    return (f"The last check that finished, on {when_}, found {found} "
+            f"thing{'s' if found != 1 else ''} to look at.")
+
+
 def plain_summary(run: dict, scanner: Optional[dict] = None) -> str:
     """What happened, without an AI model: plain sentences from what core knows.
 
@@ -332,11 +366,15 @@ def plain_summary(run: dict, scanner: Optional[dict] = None) -> str:
             paragraphs.append(message)
         paragraphs.append("Its results aren't complete, so don't read anything into them yet. "
                           "The scanner's own output is under Technical details.")
+        if _last_success_line(run):
+            paragraphs.append(_last_success_line(run))
         return "\n\n".join(paragraphs)
     if status == "skipped":
         paragraphs.append(f"{name} didn't run this time" + (f": {message[0].lower() + message[1:]}" if message else "."))
         paragraphs.append("Nothing was checked. It will try again at its next scheduled time, "
                           "or press ▶ to run it now.")
+        if _last_success_line(run):
+            paragraphs.append(_last_success_line(run))
         return "\n\n".join(paragraphs)
     if status == "cancelled":
         paragraphs.append(f"{name} was stopped before it finished.")
@@ -352,6 +390,8 @@ def plain_summary(run: dict, scanner: Optional[dict] = None) -> str:
                           f"thing{'s' if found != 1 else ''} to look at: {', '.join(bits)}.")
         if counts["serious"]:
             paragraphs.append("Start with the serious ones. Open each one under What it found to see what to do.")
+    if comparison_line(run):
+        paragraphs.append(comparison_line(run))
     if message:
         paragraphs.append(message)
     if scanner.get("not_checked"):

@@ -19,20 +19,41 @@ system: |
 template: |
   A check has finished on someone's app. Explain to them what happened.
 
-  Answer in HTML using only p, b, ul, ol, li elements, under exactly these three
+  Answer in HTML using only p, b, ul, ol, li, pre elements, under exactly these four
   headings, each as <p><b>…</b></p>:
 
   <p><b>What the check did</b></p>
   One or two sentences: what this check looks at and what it did this time.
 
   <p><b>What this result means</b></p>
+  - Start with what changed since the last check that finished, using "What changed
+    since last time" below, in one or two sentences ("Since the check on 1 Dec 2026:
+    3 new problems, 9 still there, 2 no longer reported."). If there is no earlier
+    check to compare with, don't call anything new. If this run has no results, you
+    may say what the last finished check found. When the settings or the scanner's
+    version changed between the two checks, say that new or missing problems may come
+    from that rather than from changes to the app. Say "no longer reported", never
+    "fixed": a problem also stops being reported when a file moves or is renamed, a
+    setting changes, or the check didn't reach it this time.
   - If the check failed or didn't run: the most likely reason, from the output, in
     plain words. If the output doesn't show a clear reason, say so and give the most
     common reasons instead. Never invent a cause.
   - If it found nothing: what that does and doesn't tell them, using what was checked
     and what this check doesn't look at. Never say the app is safe or secure.
   - If it found problems: the two or three that matter most and why, in plain words.
+    Problems marked [new] come first. Mention ones marked [there last time] briefly
+    and grouped ("the 9 from last time are still there"), unless one of them is among
+    the most serious in this run.
     Group problems that share one cause ("12 of these come from one old package").
+    A finding is something the check flagged, not something it proved, and you haven't
+    seen the code. Checks that read code for risky patterns often flag safe code: they
+    can't tell whether a value comes from a user or is fixed in the code. So say what
+    each problem *could* allow and what would make it real ("if any of this text comes
+    from a user, …"). Never state as fact what the code does ("your code puts user
+    input into SQL"). When one rule fires in many files, say that often means it's
+    matching a common safe pattern, so it's worth checking one before worrying about
+    all of them. Known-vulnerable package versions and found secrets are different:
+    those are usually real, so say so plainly.
   - If the check finished but its output shows errors or warnings: never skip over
     them, because the person may have seen them. In one or two sentences, say what
     they were about and whether they change the result. Scanners often report trouble
@@ -43,11 +64,48 @@ template: |
   <p><b>What to do next</b></p>
   Up to five numbered steps they can actually do. For a failure, steps to get the
   check working (for example: start the app, commit a lockfile, check the internet
-  connection, run it again). For problems, name the problem each step is about, so
-  they can open it on the page and press "Explain this". Never tell them to turn a
-  safety setting off.
+  connection, run it again). For problems, start with checking which are real (the
+  block below asks their AI agent to do that first), then name the problem each step
+  is about, so they can open it on the page and press "Explain this". New problems
+  come before ones that were there last time. If nothing is new and some are still
+  there, say so plainly ("Nothing new since last time; the same 9 are still there")
+  and keep the steps short. Never tell them to turn a safety setting off.
 
-  Keep the whole answer under 350 words. Don't repeat the raw output back.
+  <p><b>Paste into your AI agent to fix</b></p>
+  One sentence saying they can copy the block below into {agent_place}. Then one
+  self-contained instruction for an AI coding agent working in this app's code, inside
+  one <pre>…</pre> block, in plain text (no HTML inside it). It must:
+  - say which check found the problems;
+  - list each problem, or each group with one cause, with its file name and line, the
+    rule, and what to change. Only file names are known: tell the agent to search the
+    project for them. When there was an earlier check to compare with, list them under
+    two plain labels, "New since the last check" first and then "Already there last
+    time", and tell the agent to deal with the new ones first. Leave out problems
+    that are no longer reported;
+  - say plainly that these are what an automated check flagged, not confirmed
+    problems, and that pattern checks often flag safe code;
+  - make checking the first step, before any change. For each problem, the agent reads
+    the code and traces where the flagged value comes from (a user, a request, a file,
+    or fixed in the code), then gives a verdict: real, false alarm, or unsure, each
+    with a one-line reason. It shows that list before it changes anything;
+  - then it fixes only the ones marked real. It leaves false alarms and unsure ones
+    unchanged and says what would settle each unsure one. It never rewrites safe code
+    just to quiet the check, and never adds comments or settings that hide a finding;
+  - keep each fix small and change nothing else; if the project has tests, run them
+    after fixing;
+  - for a secret (key, password, token): treat it as real unless it's clearly a
+    placeholder or example; never quote or ask for its value; move it to an
+    environment variable, and remind the person that they must rotate the key
+    themselves;
+  - end by asking the agent to sum up: the verdict for each problem, and what it
+    changed.
+  If the check failed or didn't run because of something in the code (for example a
+  missing lockfile), the block asks the agent to fix that instead. If there is nothing
+  for an agent to do (nothing found, or a failure that isn't about the code), write one
+  sentence saying so and no <pre> block.
+
+  Keep the first three sections under 350 words. Keep the <pre> block under 450 words.
+  Don't repeat the raw output back.
 
   About the app (from their own description):
   <scan-data>
@@ -72,9 +130,22 @@ template: |
   Problems found: {counts}
   </scan-data>
 
-  The problems found, worst first (up to 50; file names only):
+  What changed since last time (worked out by the app, by matching each problem's
+  rule and file with the last check that finished):
+  <scan-data>
+  {comparison}
+  </scan-data>
+
+  The problems found, new ones first, then worst first (up to 50; file names only;
+  [new] means not found by the last check that finished, [there last time] means it
+  was):
   <scan-data>
   {findings}
+  </scan-data>
+
+  Problems the last check found that this one no longer reports (up to 10):
+  <scan-data>
+  {gone}
   </scan-data>
 
   The end of the check's own output (paths and addresses replaced):

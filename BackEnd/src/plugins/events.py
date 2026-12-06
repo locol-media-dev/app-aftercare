@@ -148,6 +148,18 @@ class ScannerCatalogueRequested(BaseModel):
     user_id: str
 
 
+class ScannerFoldersRequested(BaseModel):
+    """Scanner call: which folders may the owner pick for an app's code here? (CORE-70)
+
+    Powers 📁 Browse… beside the App survey's folder path. Core can't see the owner's
+    disk; the plugin that mounts their allowed folders can. Without `path` the plugin
+    lists its allowed root folders; with one, the folders directly inside it.
+    """
+    user_id: str
+    path: Optional[str] = Field(None, description="A folder path as the owner would type it (e.g. "
+                                                  "C:\\Users\\you\\code). Absent: list the allowed roots.")
+
+
 class CodeRef(BaseModel):
     kind: Literal["local_path", "git_url"] = Field(
         description="local_path: a folder on the owner's machine, as they typed it. git_url: an https repository.")
@@ -254,6 +266,7 @@ CATALOGUE: dict[str, EventSpec] = {
         EventSpec("llm.generate", 1, frozenset({SYNC}), LlmGenerateRequested, provider_call=True),
         EventSpec("scanner.catalogue", 1, frozenset({SYNC}), ScannerCatalogueRequested, scanner_call=True),
         EventSpec("scan.requested", 1, frozenset({SYNC}), ScanRequested, scanner_call=True),
+        EventSpec("scanner.folders", 1, frozenset({SYNC}), ScannerFoldersRequested, scanner_call=True),
         # To the app_scanner plugin that owns the scanner, which subscribes implicitly
         # (registry.py). Never to anyone else.
         EventSpec("app.scanner.configured", 1, frozenset({ASYNC}), AppScannerConfigured, declarer_only=True),

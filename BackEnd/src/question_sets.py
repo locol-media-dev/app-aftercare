@@ -66,6 +66,9 @@ class Question:
     # What the brainstorm sends the LLM in place of the question text, when set.
     llm_prompt: str = ""
     page_key: str = ""
+    # A finder Web may offer beside a text answer. Only "folders" exists: the App survey's
+    # folder path, browsed through the app-scanner plugins (CORE-70). Empty for none.
+    browse: str = ""
 
     def as_dict(self, answer=None) -> dict:
         out = {"question_id": self.id, "question": self.question, "help": self.help,
@@ -110,7 +113,8 @@ def _question(qid: str, raw: dict, page_key: str = "") -> Question:
     return Question(id=qid, question=str(raw.get("question", qid)), help=str(raw.get("help", "")),
                     type=qtype, required=bool(raw.get("required")), options=options,
                     conditional_on=raw.get("conditional_on") if isinstance(raw.get("conditional_on"), dict) else None,
-                    llm_prompt=str(raw.get("llm_prompt", "")), page_key=page_key)
+                    llm_prompt=str(raw.get("llm_prompt", "")), page_key=page_key,
+                    browse="folders" if raw.get("browse") == "folders" else "")
 
 
 def _build(filename: str, data: dict) -> QuestionSet:

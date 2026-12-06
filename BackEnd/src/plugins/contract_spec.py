@@ -22,7 +22,7 @@ import json
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from plugins.contract import PLUGIN_CONTRACT_VERSION, TEST_ONLY_SIGNING_SECRET
 from plugins import ui_actions
@@ -30,7 +30,7 @@ from plugins import app_scanner
 from plugins.events import (
     CATALOGUE, AppDeleted, AppScannerConfigured, AppScannerRemoved, AppUrls, CodeRef, HoldLifted,
     HoldLinkReissued, HoldRef, LlmGenerateRequested, LlmStatusRequested, RegistrationRequested,
-    ScannerCatalogueRequested, ScanRequested, ScanSchedule, ScanTarget, UiActionSubmitted, UserDeleted,
+    ScannerCatalogueRequested, ScannerFoldersRequested, ScanRequested, ScanSchedule, ScanTarget, UiActionSubmitted, UserDeleted,
     UserRegistered,
 )
 from plugins.hooks import MAX_HOLDS_PER_PLUGIN, MAX_MESSAGES_PER_PLUGIN, MAX_REDEEM_TTL_HOURS
@@ -241,6 +241,39 @@ class ScanRequestedAnswer(BaseModel):
     message: str = Field("", max_length=300, description="Plain text shown to the user when not accepted.")
 
 
+class FolderEntry(BaseModel):
+    name: str = Field(max_length=app_scanner.FOLDER_NAME_LIMIT, description="Shown on the button, e.g. my-app.")
+    path: str = Field(max_length=app_scanner.FOLDER_PATH_LIMIT,
+                      description="The full path as the owner would type it, e.g. C:\\Users\\you\\code\\my-app. "
+                                  "Must pass the App survey's own check (absolute, no '..', no NUL).")
+
+    @field_validator("path")
+    @classmethod
+    def _survey_would_accept(cls, value: str) -> str:
+        import apps  # the App survey's own rule, so a listed folder is always a savable answer
+        problem = apps.bad_folder_path(value)
+        if problem:
+            raise ValueError(problem)
+        return value
+
+
+class ScannerFoldersAnswer(BaseModel):
+    """The answer to scanner.folders (HTTP 2xx, JSON), within 3 seconds (contract 2.1, CORE-70).
+
+    Without a `path` in the call: the allowed root folders. With one: the folders
+    directly inside it, if it's inside an allowed root. Core drops entries whose path
+    fails its check and keeps at most 500. A refusal is a `message` with no folders.
+    Never list anything outside the allowed roots.
+    """
+    folders: list[FolderEntry] = Field(description="Folders only, never files.")
+    parent: Optional[str] = Field(None, max_length=app_scanner.FOLDER_PATH_LIMIT,
+                                  description="The folder one level up, while still inside an allowed root. "
+                                              "Absent at a root: Web then goes back to the list of roots.")
+    truncated: bool = Field(False, description="true when more folders exist than were listed.")
+    message: str = Field("", max_length=app_scanner.LIMITS["message"],
+                         description="Plain text shown above the list, e.g. why a path can't be browsed.")
+
+
 # ---- schemas ----------------------------------------------------------------
 
 def _dump(obj) -> str:
@@ -273,6 +306,7 @@ def _schemas() -> dict:
         "schemas/plugins-yaml-app-scanner.schema.json": AppScannerConfig.model_json_schema(),
         "schemas/scanner-catalogue-answer.schema.json": ScannerCatalogueAnswer.model_json_schema(),
         "schemas/scan-requested-answer.schema.json": ScanRequestedAnswer.model_json_schema(),
+        "schemas/scanner-folders-answer.schema.json": ScannerFoldersAnswer.model_json_schema(),
     }
     for spec in CATALOGUE.values():
         files[f"schemas/events/{spec.name}.v{spec.version}.schema.json"] = _payload_schema(spec)
@@ -415,6 +449,8 @@ def _fixture_payloads() -> dict:
                               app_kind="spa", owner_confirmed=True),
             options={"depth": "Quick"},
         ).model_dump(mode="json"),
+        "scanner.folders": ScannerFoldersRequested(
+            user_id="0192f000-0000-7000-8000-000000000001", path="/home/you/code").model_dump(mode="json"),
         "app.scanner.configured": AppScannerConfigured(
             user_id="0192f000-0000-7000-8000-000000000001", app_id="0192f000-0000-7000-8000-0000000000dd",
             scanner="example-scanner", schedule=ScanSchedule(kind="weekly", time="09:00", day="mon"),
@@ -518,12 +554,21 @@ def _fixtures() -> dict:
         "scan-accepted": {"accepted": True},
         "scan-refused-busy": {"accepted": False, "code": "busy",
                               "message": "The scanner queue is full. Try again in a few minutes."},
+        "folders-roots": {"folders": [{"name": "/home/you/code", "path": "/home/you/code"},
+                                      {"name": "C:\\Users\\you\\code", "path": "C:\\Users\\you\\code"}]},
+        "folders-inside": {"folders": [{"name": "my-app", "path": "/home/you/code/my-app"}],
+                           "parent": None, "truncated": False},
+        "folders-empty": {"folders": [], "parent": "/home/you/code"},
+        "folders-refused": {"folders": [], "message": "That folder isn't inside the allowed folders."},
     }
     scanner_rejected = {
         "catalogue-missing-scanners": {"items": []},
         "catalogue-bad-scanner-id": {"scanners": [{**example_scanner, "id": "Not Valid"}]},
         "scan-missing-accepted": {"code": "busy"},
         "scan-unknown-code": {"accepted": False, "code": "maybe"},
+        "folders-missing-folders": {"ok": True},
+        "folders-relative-path": {"folders": [{"name": "my-app", "path": "code/my-app"}]},
+        "folders-dot-dot": {"folders": [{"name": "up", "path": "/home/you/code/../secret"}]},
     }
     for name, body in scanner_accepted.items():
         files[f"fixtures/scanner/accepted/{name}.json"] = _dump(body)

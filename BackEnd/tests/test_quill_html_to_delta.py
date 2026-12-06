@@ -25,6 +25,12 @@ def test_preamble_without_fence_is_dropped():
     assert extract_html(raw) == BODY
 
 
+def test_a_closing_pre_block_is_kept():
+    # The scan explanations end with a paste-ready prompt in <pre> (CORE-60, CORE-69).
+    body = "<p><b>Paste into your AI agent to fix</b></p>\n<p>Copy this:</p>\n<pre>Fix the SQL in db.py.</pre>"
+    assert extract_html(f"{body}\n\nAnything else?") == body
+
+
 def test_clean_html_is_unchanged():
     assert extract_html(BODY) == BODY
 

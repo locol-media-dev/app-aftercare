@@ -7,8 +7,10 @@ BLOCK_TAGS = {"p", "h1", "h2", "ul", "ol"}
 # A markdown code fence anywhere in the reply, optionally tagged html. An unclosed
 # fence (reply cut off mid-block) runs to the end of the text.
 _FENCE_RE = re.compile(r"```[ \t]*(?:html)?[ \t]*\r?\n(.*?)(?:```|\Z)", re.DOTALL | re.IGNORECASE)
-_BLOCK_OPEN_RE = re.compile(r"<(?:h1|h2|p|ul|ol)\b", re.IGNORECASE)
-_BLOCK_CLOSE_RE = re.compile(r"</(?:h1|h2|p|ul|ol)\s*>", re.IGNORECASE)
+# pre counts as a block for trimming: the scan explanations end with a paste-ready
+# prompt in <pre> (CORE-60, CORE-69), and cutting at the last </p> lost it.
+_BLOCK_OPEN_RE = re.compile(r"<(?:h1|h2|p|ul|ol|pre)\b", re.IGNORECASE)
+_BLOCK_CLOSE_RE = re.compile(r"</(?:h1|h2|p|ul|ol|pre)\s*>", re.IGNORECASE)
 
 
 def extract_html(raw):

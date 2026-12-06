@@ -44,6 +44,9 @@ st.markdown("""
 <style>
     [data-testid="stSidebarNavItems"] { display: none; }
     [data-testid="stSidebarNavSeparator"] { display: none; }
+    /* The sidebar's group headings (render_section_separator): larger than the bold
+       section labels under them, so the groups stand out. */
+    [class*="st-key-nav_section_"] p { font-size: 1.2rem; font-weight: 700; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -1056,10 +1059,8 @@ def _fetch_sidebar_project_ideas(project_id):
 
 
 def render_home_nav(pg, home_page):
-    """Global sidebar: Home link, pinned above the other custom nav sections."""
+    """Global sidebar: Home button, first in the sidebar, above 🔥 Hot List."""
     with st.sidebar:
-        st.markdown("**🏠 Home**")
-
         on_home_page = (pg.url_path == home_page.url_path)
         if st.button("🏠 Home", key="nav_home", use_container_width=True):
             if on_home_page:
@@ -1247,7 +1248,7 @@ def render_campaign_projects_nav(pg, project_survey_page):
 
 
 def render_my_apps_nav(pg, my_apps_page):
-    """Global sidebar: 🧩 My Apps, above the Content separator (CORE-61).
+    """Global sidebar: 🧩 My Apps, under the App Management heading (CORE-61).
 
     One button per app (A–Z, with its worst open severity), opening that app's page
     (CORE-64). Drawn only while an app-scanner plugin is declared.
@@ -1306,15 +1307,16 @@ def render_section_separator(label):
     """A rule and a heading that groups the sections below it (CORE-61)."""
     with st.sidebar:
         st.divider()
-        st.markdown(f"**{escape_markdown(label)}**")
+        # Keyed so the CSS at the top of this file can size it (st-key-nav_section_*).
+        key = "nav_section_" + "".join(c if c.isalnum() else "_" for c in label.lower())
+        with st.container(key=key):
+            st.markdown(f"**{escape_markdown(label)}**")
 
 
 def render_settings_and_tools_nav(pg, config_manager_page, find_your_voice_page, connect_assistant_page=None):
     """Global sidebar: Settings and Tools (Config Manager, Find your voice, and Connect an
-    AI assistant when MCP is on)."""
+    AI assistant when MCP is on). Its heading comes from render_section_separator."""
     with st.sidebar:
-        st.markdown("**⚙️ Settings and Tools**")
-
         on_config_page = (pg.url_path == config_manager_page.url_path)
         if st.button("⚙️ Config Manager", key="nav_config_manager", use_container_width=True):
             if on_config_page:
@@ -1382,17 +1384,21 @@ if st.session_state.authenticated:
         **({"🧩 My Apps": [my_apps]} if my_apps else {}),
         "🏠 Main": [home, hot_list],
         "📋 Survey Tools": [business_survey, project_survey],
-        "⚙️ Settings and Tools": [config_manager, find_your_voice]
+        "Settings and Tools": [config_manager, find_your_voice]
                                  + ([connect_assistant] if connect_assistant else [])
     })
-    if my_apps:
-        # My Apps above the content screens, which sit under a Content separator (CORE-61).
-        render_my_apps_nav(pg, my_apps)
-        render_section_separator("Content")
+    # Sidebar order: Home and Hot List at the top, then App Management (only while an
+    # app-scanner plugin is declared, so no empty heading without one), Content
+    # Management, and Settings and Tools, each under a rule and heading (CORE-61).
     render_home_nav(pg, home)
-    render_business_survey_nav(pg, business_survey)
     render_hot_list_nav(pg, hot_list, project_survey)
+    if my_apps:
+        render_section_separator("App Management")
+        render_my_apps_nav(pg, my_apps)
+    render_section_separator("Content Management")
+    render_business_survey_nav(pg, business_survey)
     render_campaign_projects_nav(pg, project_survey)
+    render_section_separator("Settings and Tools")
     render_settings_and_tools_nav(pg, config_manager, find_your_voice, connect_assistant)
 else:
     # Show only home page for unauthenticated users

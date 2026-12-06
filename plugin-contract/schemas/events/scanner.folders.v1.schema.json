@@ -1,0 +1,27 @@
+{
+  "description": "Scanner call: which folders may the owner pick for an app's code here? (CORE-70)\n\nPowers \ud83d\udcc1 Browse\u2026 beside the App survey's folder path. Core can't see the owner's\ndisk; the plugin that mounts their allowed folders can. Without `path` the plugin\nlists its allowed root folders; with one, the folders directly inside it.",
+  "properties": {
+    "path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "A folder path as the owner would type it (e.g. C:\\Users\\you\\code). Absent: list the allowed roots.",
+      "title": "Path"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id"
+  ],
+  "title": "scanner.folders v1 payload",
+  "type": "object"
+}

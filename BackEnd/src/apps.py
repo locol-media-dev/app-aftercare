@@ -95,8 +95,11 @@ def _connect() -> sqlite3.Connection:
 def question_dict(q) -> dict:
     """One question in the shape Web's question form renders. Scanner plugins' own
     questions use the same shape (plugins/app_scanner.py), so one renderer does both."""
-    return {"id": q.id, "question": q.question, "help": q.help, "type": q.type,
-            "options": list(q.options), "required": q.required, "only_if": q.conditional_on}
+    out = {"id": q.id, "question": q.question, "help": q.help, "type": q.type,
+           "options": list(q.options), "required": q.required, "only_if": q.conditional_on}
+    if getattr(q, "browse", ""):
+        out["browse"] = q.browse  # CORE-70: Web offers 📁 Browse… beside this answer
+    return out
 
 
 def survey_questions() -> dict:

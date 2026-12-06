@@ -97,21 +97,21 @@ instead of this page each time you log in (see [Your Hot List](#hot-list)).
 
 ### The sidebar
 
-The sidebar is your real navigation and stays with you everywhere. If your
-installation has scanners, it starts with **🧩 My Apps** (see [My Apps](#my-apps)),
-then a **App Aftercare** heading with everything below:
+The sidebar is your real navigation and stays with you everywhere. From the top:
 
 - **🏠 Home** — back to the stage overview.
-- **📝 Business Survey** — expands to the four survey pages, so you can jump straight
-  to one.
 - **🔥 Hot List** — opens your Hot List: the ideas you've starred and the ones you
   worked on last (see [Your Hot List](#hot-list)). Under it, every idea you've starred,
   from all your projects, as "⭐ idea · project". Click one to jump straight to it.
-- **📁 Campaign Projects** — lists your projects; each expands to show its **💡 ideas**
-  (**⭐** for the ones you've starred).
-  Two small buttons sit beside the heading: **➕** to add a new project and **🔄** to
-  refresh the list.
-- **⚙️ Settings and Tools** — **⚙️ Config Manager** and **🎤 Find your voice**.
+- **App Management** — **🧩 My Apps** (see [My Apps](#my-apps)). This heading is there
+  only if your installation has scanners.
+- **Content Management**:
+  - **📝 Business Survey** — expands to the four survey pages, so you can jump straight
+    to one.
+  - **📁 Campaign Projects** — lists your projects; each expands to show its
+    **💡 ideas** (**⭐** for the ones you've starred). Two small buttons sit beside the
+    heading: **➕** to add a new project and **🔄** to refresh the list.
+- **Settings and Tools** — **⚙️ Config Manager** and **🎤 Find your voice**.
 - **❓ Help** — opens this guide in its own window. The **❓ Help** button on each
   screen opens it at the section about that screen.
 - **Buttons added by your provider.** Some installations add buttons beside **❓ Help**,
@@ -546,7 +546,7 @@ There is no publishing step — you copy the finished post to your channel yours
 
 ## 9. Settings and tools
 
-**⚙️ Settings and Tools → ⚙️ Config Manager** opens the **⚙️ Configuration Manager**
+**Settings and Tools → ⚙️ Config Manager** opens the **⚙️ Configuration Manager**
 with three tabs:
 
 - **🤖 LLMs** — the models available to the app and their API keys (masked after the
@@ -622,7 +622,12 @@ App survey has three short pages:
    built with, the framework, the tool you build it with) helps you recognise it.
 2. **📁 Where the code is.** On this computer (give the full folder path), in a public
    git repository (give its https address), or "I don't have the code". The folder
-   must be inside one the person who set up the scanners allowed.
+   must be inside one the person who set up the scanners allowed. Type its path, or
+   click **📁 Browse…**. That opens the allowed folders: click a folder to open it,
+   **⬆️ Up** to go back, and **✅ Use this folder** to fill in its path. It lists only
+   folders a scan can read, so a few are hidden: dot-folders like `.git`, and
+   `node_modules`. Your browser's own folder picker can't be used for this, because
+   browsers never tell a web page where a folder is on your computer.
 3. **🌐 Where it runs.** Only on your computer, on the internet, both, or not yet. Give
    the local address (your dev server's address, often on port 3000 or 5173) and/or the public
    https address. **On Linux, start your dev server on 0.0.0.0, not 127.0.0.1**, or
@@ -670,17 +675,32 @@ and starts them.
 **📄** opens the latest run of a check (choose an earlier one at the bottom, up to 20):
 
 1. **What happened**: what the check did, what the result means for your app, and what
-   to do next, in plain words. Your AI model writes it the first time you open the run.
+   to do next, in plain words. It ends with **Paste into your AI agent to fix**: one
+   instruction, with a copy button, for the tool you build with (Claude Code, Cursor,
+   Lovable and so on). It lists what was found and asks the agent to check each problem
+   is real before fixing it, and to say what it changed. When there's nothing for an
+   agent to do, it says so instead. Your AI model writes it the first time you open the run.
    That can take a minute or so, and a note says it's being written while you wait.
    It's saved with the run, so it opens straight away after that; **↻ Ask again**
    writes a fresh one. Only what's needed
    is sent: your app's language and framework, the check's description and results, and
    the end of its output, with your folder path and addresses replaced. Without an AI
    model you get a short summary instead, with a link to Config Manager.
+
+   When the same check has finished before, What happened starts with what changed since
+   then: how many problems are **new**, how many are **still there**, and how many are
+   **no longer reported**. New ones come first, in the explanation and in the paste
+   block. "No longer reported" doesn't always mean fixed: a problem also drops off when
+   a file is moved or renamed, or a setting changed, and What happened says when the
+   settings or the scanner's version changed between the two checks. The comparison is
+   with the last check of the same kind that finished; failed runs are skipped. A
+   problem counts as the same one when it has the same rule in the same file (the line
+   number can change).
 2. **What it found**, grouped into **Serious**, **Worth fixing** and **Minor**. Each opens
    to show **Where**, **What to do**, **💡 Explain this** (a plain explanation, and a
    prompt to paste into the tool you build with), and **Read more** when there is one.
-   **🆕** marks something that wasn't there the last time.
+   **🆕** marks something that wasn't there the last time (the same comparison What
+   happened uses).
 3. **Technical details**: each step and how long it took, the version, and the check's
    own output (secrets hidden). It opens by itself when a check failed, because the
    output usually says why.

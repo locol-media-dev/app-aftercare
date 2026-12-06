@@ -727,6 +727,18 @@ async def _app_survey_questions(user_id: str = Depends(ensure_user_context)):
     return await run_in_threadpool(apps.survey_questions)
 
 
+@app.get("/api/app-folders")
+@limiter.limit("60/minute", key_func=_user_rate_limit_key)
+async def _browse_app_folders(request: Request, path: Optional[str] = None,
+                              user_id: str = Depends(ensure_user_context)):
+    """📁 Browse… for the App survey's folder path (CORE-70). The app-scanner plugins
+    list the folders; core can't see the disk. Limited per user: each click is a
+    plugin call."""
+    _require_app_scanners()
+    from plugins import app_scanner
+    return await run_in_threadpool(app_scanner.browse_folders, user_id, path)
+
+
 @app.post("/api/apps")
 async def _create_app(body: AppAnswers, user_id: str = Depends(ensure_user_context)):
     _require_app_scanners()

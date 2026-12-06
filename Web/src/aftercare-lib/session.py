@@ -30,6 +30,8 @@ USER_CONTEXT_KEYS = [
     # app, so they go at logout like everything else here.
     'my_apps_view_run', 'my_apps_settings', 'my_apps_editing', 'my_apps_board_live',
     'my_apps_last_board', 'my_apps_readings', 'my_apps_finding_explanations', 'my_apps_board_filter',
+    # 📁 Browse… (CORE-70): where the folder finder is, a path on the owner's computer.
+    'my_apps_folder_picker',
     # Where to land after logging in, until home_page() acts on it (CORE-47).
     '_start_page_pending',
 ]

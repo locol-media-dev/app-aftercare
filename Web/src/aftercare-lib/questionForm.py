@@ -27,14 +27,50 @@ def _shown(question, values) -> bool:
     return (actual in wanted) if isinstance(wanted, list) else (actual == wanted)
 
 
-def render_questions(questions, saved, key_prefix, values=None):
+def _picked_key(key):
+    return f"{key}__picked"
+
+
+def pick(key, value):
+    """Fill the text answer drawn with widget `key` on the next run (a finder's choice).
+
+    Streamlit refuses a change to a widget's value once the widget is drawn in a run,
+    so a finder (a dialog) parks its choice here and reruns the app. render_questions
+    applies it before drawing the field.
+    """
+    st.session_state[_picked_key(key)] = value
+
+
+def _text_with_finder(label, existing, key, help_text, finder):
+    """A text answer with a finder button beside it (CORE-70: 📁 Browse…)."""
+    picked = st.session_state.pop(_picked_key(key), None)
+    if picked is not None:
+        st.session_state[key] = picked
+    elif key not in st.session_state:
+        st.session_state[key] = existing or ""
+    # The value lives in session state only: passing value= too makes Streamlit warn.
+    field_col, button_col = st.columns([5, 1], vertical_alignment="bottom")
+    with field_col:
+        value = st.text_input(label, key=key, help=help_text)
+    with button_col:
+        if st.button("📁 Browse…", key=f"{key}__browse", use_container_width=True):
+            finder(key, value)
+    return value
+
+
+def render_questions(questions, saved, key_prefix, values=None, finders=None):
     """Render `questions`, pre-filled from `saved`, and return the answers shown.
 
     `values` collects answers across several calls (the App survey's three pages), so a
     question on page 3 can depend on one on page 2. Questions whose condition isn't met
     aren't drawn and aren't returned.
+
+    `finders` maps a question's `browse` kind (only "folders" so far) to a callable
+    `(widget_key, current_value)` that opens a finder and, on a choice, calls pick().
+    A question whose kind has no finder here is a plain text answer.
     """
     values = {} if values is None else values
+    finders = finders or {}
     saved = saved or {}
     for q in questions:
         if not _shown(q, values):
@@ -53,6 +89,8 @@ def render_questions(questions, saved, key_prefix, values=None):
             values[qid] = st.multiselect(label, options, default=default, key=key, help=help_text)
         elif qtype == "long_text":
             values[qid] = st.text_area(label, value=existing or "", key=key, help=help_text)
+        elif finders.get(q.get("browse")):
+            values[qid] = _text_with_finder(label, existing, key, help_text, finders[q["browse"]])
         else:
             values[qid] = st.text_input(label, value=existing or "", key=key, help=help_text)
     return values

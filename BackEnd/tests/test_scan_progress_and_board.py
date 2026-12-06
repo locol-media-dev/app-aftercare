@@ -213,6 +213,22 @@ def test_what_happened_sends_no_name_path_or_address(http, scanner, fake_llm):
     assert "package-lock.json" in values["findings"] and "Checked 1 lockfile." in values["message"]
 
 
+def test_what_happened_asks_for_a_paste_ready_prompt(http, scanner, fake_llm):
+    # "Paste into your AI agent to fix": named for the app's builder when it's known,
+    # a general AI coding agent otherwise.
+    app, run = _queued_run(http, scanner)
+    plugin_call("PUT", f"/scans/{run['id']}/result", json={"findings": [FINDING]})
+    http.post(f"/api/runs/{run['id']}/explain", json={})
+    name, values = fake_llm[-1]
+    assert name == "explain-scan-run" and values["agent_place"] == scan_explain.ANY_AGENT
+    assert "fix: Upgrade it." in values["findings"]          # the scanner's advice, for the agent
+    template = scan_explain.load_prompt("explain-scan-run")["template"]
+    assert "Paste into your AI agent to fix" in template and "{agent_place}" in template
+    http.put(f"/api/apps/{app['id']}", json={"answers": {**APP_ANSWERS, "builder": "Lovable"}})
+    http.post(f"/api/runs/{run['id']}/explain", json={"again": True})
+    assert fake_llm[-1][1]["agent_place"] == "Lovable's chat"
+
+
 def test_running_and_refused_runs_get_no_reading(http, scanner, fake_llm):
     _app, run = _queued_run(http, scanner)
     assert http.post(f"/api/runs/{run['id']}/explain", json={}).json()["detail"]["code"] == "not_finished"
@@ -256,3 +272,96 @@ def test_explain_routes_need_a_user(scanner):
     client = TestClient(main.app)
     assert client.post("/api/runs/x/explain", json={}).status_code in (401, 403)
     assert client.get("/api/runs/x/output").status_code in (401, 403)
+
+
+# ---- CORE-71: what's new since the last run ------------------------------------------
+
+OTHER = {**FINDING, "rule_id": "CVE-2", "title": "Another old package"}
+THIRD = {**FINDING, "rule_id": "CVE-3", "title": "A third", "location": "src/db.py:4"}
+
+
+def _second_run(http, app, **result):
+    run = http.post(f"/api/apps/{app['id']}/scanners/{SCANNER_ID}/run").json()
+    plugin_call("PUT", f"/scans/{run['id']}/result", json={"summary": {"high": 1}, **result})
+    return run
+
+
+def test_new_still_there_and_gone_are_counted_against_the_last_success(http, scanner):
+    app, first = _queued_run(http, scanner)
+    plugin_call("PUT", f"/scans/{first['id']}/result", json={"findings": [FINDING, OTHER]})
+    # A failed run in between is skipped: it has no findings to compare with.
+    failed = http.post(f"/api/apps/{app['id']}/scanners/{SCANNER_ID}/run").json()
+    plugin_call("PUT", f"/scans/{failed['id']}/status", json={"status": "failed", "message": "Boom."})
+    second = _second_run(http, app, findings=[FINDING, THIRD])
+    detail = http.get(f"/api/runs/{second['id']}").json()
+    assert detail["previous"]["id"] == first["id"] and detail["previous"]["found"] == 2
+    assert detail["comparison"] == {"new": 1, "still": 1, "gone": 1}
+    assert [f["rule_id"] for f in detail["gone"]] == ["CVE-2"]
+    assert "1 new, 1 still there, 1 no longer reported" in detail["plain_summary"]
+    assert "fixed" not in detail["plain_summary"].lower()
+    # The failed run has a baseline but nothing to compare.
+    failed_detail = http.get(f"/api/runs/{failed['id']}").json()
+    assert failed_detail["comparison"] is None and failed_detail["gone"] == []
+    assert "The last check that finished" in failed_detail["plain_summary"]
+
+
+def test_the_first_run_has_nothing_to_compare(http, scanner):
+    _app, run = _finished_run(http, scanner)
+    detail = http.get(f"/api/runs/{run['id']}").json()
+    assert detail["previous"] is None and detail["comparison"] is None and detail["gone"] == []
+    assert "Compared with" not in detail["plain_summary"]
+
+
+def test_a_run_cut_short_claims_nothing_gone(http, scanner):
+    app, first = _queued_run(http, scanner)
+    plugin_call("PUT", f"/scans/{first['id']}/result", json={"findings": [FINDING, OTHER]})
+    second = _second_run(http, app, findings=[FINDING], truncated=True)
+    detail = http.get(f"/api/runs/{second['id']}").json()
+    assert detail["comparison"] == {"new": 0, "still": 1, "gone": None} and detail["gone"] == []
+    assert "no longer reported" not in detail["plain_summary"]
+
+
+def test_runs_record_the_options_they_used(http, scanner):
+    app, first = _queued_run(http, scanner)
+    assert http.get(f"/api/runs/{first['id']}").json()["options"] == {"depth": "Quick"}
+
+
+def test_what_happened_is_told_what_changed(http, scanner, fake_llm):
+    app, first = _queued_run(http, scanner)
+    plugin_call("PUT", f"/scans/{first['id']}/result", json={"findings": [FINDING, OTHER], "scanner_version": "1.0"})
+    _enable(http, app["id"], options={"depth": "Thorough"})
+    second = _second_run(http, app, findings=[FINDING, THIRD], scanner_version="1.1")
+    http.post(f"/api/runs/{second['id']}/explain", json={})
+    values = fake_llm[-1][1]
+    lines = values["findings"].splitlines()
+    assert lines[0].startswith("- [new] ") and "A third" in lines[0]      # new first
+    assert lines[1].startswith("- [there last time] ")
+    assert "New since then: 1" in values["comparison"] and "No longer reported: 1" in values["comparison"]
+    assert "depth was Quick, now Thorough" in values["comparison"]
+    assert "was 1.0, now 1.1" in values["comparison"]
+    assert "Another old package" in values["gone"] and "fix:" not in values["gone"]
+    template = scan_explain.load_prompt("explain-scan-run")["template"]
+    assert "{comparison}" in template and "{gone}" in template and "New since the last check" in template
+
+
+def test_what_happened_without_a_baseline_tags_nothing(http, scanner, fake_llm):
+    _app, run = _finished_run(http, scanner)
+    http.post(f"/api/runs/{run['id']}/explain", json={})
+    values = fake_llm[-1][1]
+    assert "[new]" not in values["findings"] and "no earlier finished check" in values["comparison"]
+    assert values["gone"] == "(none)"
+
+
+def test_new_findings_survive_the_cap_and_gone_is_capped(http, scanner, fake_llm):
+    app, first = _queued_run(http, scanner)
+    old = [{**FINDING, "rule_id": f"OLD-{i}", "title": f"Old {i}"} for i in range(70)]
+    plugin_call("PUT", f"/scans/{first['id']}/result", json={"findings": old})
+    # A minor new finding behind 55 serious old ones: worst first alone would cut it.
+    fresh = {**FINDING, "severity": "low", "rule_id": "NEW-1", "title": "Fresh but minor"}
+    second = _second_run(http, app, findings=old[:55] + [fresh])         # 15 gone
+    http.post(f"/api/runs/{second['id']}/explain", json={})
+    values = fake_llm[-1][1]
+    assert values["findings"].splitlines()[0].startswith("- [new] ")
+    assert len(values["findings"].splitlines()) == scan_explain.MAX_FINDINGS
+    gone_lines = values["gone"].splitlines()
+    assert len(gone_lines) == scan_explain.MAX_GONE + 1 and gone_lines[-1] == "- and 5 more"

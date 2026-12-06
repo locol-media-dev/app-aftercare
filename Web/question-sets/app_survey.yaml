@@ -67,8 +67,9 @@ where_the_code_is:
       - "I don't have the code"
   code_path:
     question: "Folder path on this computer"
-    help: "The full path, e.g. C:\\Users\\you\\code\\my-app or /home/you/code/my-app. The folder must be inside one your scanner set-up allows."
+    help: "The full path, e.g. C:\\Users\\you\\code\\my-app or /home/you/code/my-app. The folder must be inside one your scanner set-up allows. Use 📁 Browse… to pick it from those folders."
     type: text_input
+    browse: folders
     required: true
     conditional_on:
       field: code_location

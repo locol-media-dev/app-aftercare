@@ -223,7 +223,7 @@ one, and they are not equivalent.
 **Recommended — set it in the app.** Start the services, register an account,
 then:
 
-**⚙️ Settings and Tools** → **⚙️ Config Manager** → tab **🤖 LLMs** → expand
+**Settings and Tools** → **⚙️ Config Manager** → tab **🤖 LLMs** → expand
 **🤖 App Aftercare Default** → fill in **API Key** → **💾 Update**
 
 A key set this way is encrypted at rest with the Fernet key from

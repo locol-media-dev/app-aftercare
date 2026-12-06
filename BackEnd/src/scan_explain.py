@@ -12,8 +12,13 @@ do is mislead the explanation. Nothing it says can make anything happen.
 What goes to the model, and nothing else:
 - the app's language, framework, kind and builder (never its name or description);
 - the scanner's catalogue text and the run's options, status, message, steps, counts;
-- up to MAX_FINDINGS findings: severity, title, rule, and a file *name* (no folders);
-- the last OUTPUT_TAIL bytes of output.
+- up to MAX_FINDINGS findings: severity, title, rule, a file *name* (no folders) and the
+  first 200 characters of the scanner's fix advice (CORE-69);
+- the last OUTPUT_TAIL bytes of output;
+- what changed since the previous successful run (CORE-71): the counts, its date, whether
+  its settings or scanner version differed, whether either run was cut short, and up to
+  MAX_GONE findings it had that this run didn't (same fields as above, no fix text).
+  Findings are tagged [new] or [there last time] and listed new first.
 
 Before anything is sent, redact() replaces the app's own folder path and addresses (as
 typed, and as a scanner container sees them: /src, /roots/N, host.docker.internal)
@@ -36,12 +41,18 @@ import yaml
 from fastapi import HTTPException
 
 MAX_FINDINGS = 50
+MAX_GONE = 10          # findings the previous run had and this one didn't (CORE-71)
 OUTPUT_TAIL = 8 * 1024
-ANSWER_LIMIT = 4000
+# Room for What happened's paste-ready prompt as well as its explanation: a cut answer
+# loses the end of the <pre> block, which is the part meant to be copied.
+ANSWER_LIMIT = 8000
+# Where What happened's paste block goes when the app's builder isn't one the
+# explain-finding template names (or wasn't said).
+ANY_AGENT = "the AI coding agent you build with (for example Claude Code, Cursor or Lovable)"
 CODE_FOLDER = "‹your code folder›"
 APP_ADDRESS = "‹your app's address›"
 
-NO_LLM = ("Choose an AI model in Config Manager (⚙️ Settings and Tools → ⚙️ Config Manager → 🤖 LLMs) "
+NO_LLM = ("Choose an AI model in Config Manager (Settings and Tools → ⚙️ Config Manager → 🤖 LLMs) "
           "for a fuller explanation.")
 LLM_FAILED = "The AI model didn't answer this time. Try again in a moment, or check it in Config Manager."
 NOT_FINISHED = "This check is still running. We'll explain the results when it finishes."
@@ -163,21 +174,40 @@ def run_inputs(run: dict, scanner: Optional[dict], answers: Optional[dict], outp
     import scan_wording
     target = apps.build_target(answers or {})
     scanner = scanner or {}
-    findings = (run.get("findings") or [])[:MAX_FINDINGS]
-    listed = "\n".join(
-        f"- [{scan_wording.GROUP_TITLES[scan_wording.SEVERITY_GROUP.get(f.get('severity'), 'minor')]}] "
-        f"{_safe(f.get('title'), target, 200)} ({_safe(f.get('rule_id'), target, 100)}) "
-        f"in {_safe(_file_name(f.get('location')), target, 120)}"
-        for f in findings) or "(none)"
+    comparison = run.get("comparison")
+    findings = run.get("findings") or []
+    if comparison:
+        # New first, so the 50 cap drops old findings before new ones (CORE-71). Each
+        # half keeps the worst-first order the run was stored in.
+        findings = [f for f in findings if f.get("new")] + [f for f in findings if not f.get("new")]
+    findings = findings[:MAX_FINDINGS]
+
+    def line(f: dict, tag: str = "", with_fix: bool = True) -> str:
+        return (f"- {tag}[{scan_wording.GROUP_TITLES[scan_wording.SEVERITY_GROUP.get(f.get('severity'), 'minor')]}] "
+                f"{_safe(f.get('title'), target, 200)} ({_safe(f.get('rule_id'), target, 100)}) "
+                f"in {_safe(_file_name(f.get('location')), target, 120)}"
+                # The scanner's own advice, short: what "Paste into your AI agent to fix"
+                # tells the agent to change (CORE-69). Explain this sends up to 1000 of it.
+                + (f" — fix: {_safe(f.get('fix'), target, 200)}" if with_fix and f.get("fix") else ""))
+
+    def tag(f: dict) -> str:
+        if not comparison:
+            return ""
+        return "[new] " if f.get("new") else "[there last time] "
+    listed = "\n".join(line(f, tag(f)) for f in findings) or "(none)"
+    gone = run.get("gone") or []
+    gone_listed = "\n".join(line(f, with_fix=False) for f in gone[:MAX_GONE])
+    if len(gone) > MAX_GONE:
+        gone_listed += f"\n- and {len(gone) - MAX_GONE} more"
     tail = (output or "").encode("utf-8")[-OUTPUT_TAIL:].decode("utf-8", "ignore")
-    options = ", ".join(f"{k}: {v if not isinstance(v, list) else ', '.join(map(str, v))}"
-                        for k, v in (run.get("options") or {}).items()) or "the defaults"
+    options = _options_words(run.get("options"))
     steps = ", ".join(f"{s['label']} ({scan_wording.duration(s.get('seconds'))})"
                       for s in run.get("steps") or []) or "not reported"
     status_words = {"succeeded": "finished", "failed": "stopped before it finished",
                     "skipped": "didn't run", "cancelled": "was stopped"}
     return {
         "app_facts": app_facts(answers),
+        "agent_place": _builder_place(answers) or ANY_AGENT,
         "scanner_name": _safe(scanner.get("name") or run.get("scanner"), target, 80),
         "scanner_summary": _safe(scanner.get("summary"), target, 300),
         "scanner_explanation": _safe(scanner.get("explanation"), target, 2000),
@@ -189,18 +219,81 @@ def run_inputs(run: dict, scanner: Optional[dict], answers: Optional[dict], outp
         "steps": _safe(steps, target, 800),
         "counts": scan_wording.counts_phrase(run.get("summary")) or "none",
         "findings": listed,
+        "comparison": _safe(comparison_text(run), target, 1500),
+        "gone": gone_listed or "(none)",
         "output": _safe(tail, target, OUTPUT_TAIL + 512) or "(the check printed nothing)",
     }
+
+
+def _options_words(options: Optional[dict]) -> str:
+    return ", ".join(f"{k}: {v if not isinstance(v, list) else ', '.join(map(str, v))}"
+                     for k, v in (options or {}).items()) or "the defaults"
+
+
+def comparison_text(run: dict) -> str:
+    """The {comparison} block: what changed since the previous successful run (CORE-71).
+
+    Plain facts for the model: the baseline's date, the three counts, and anything that
+    makes "new" or "gone" mean less than it seems (changed settings, an updated scanner,
+    a run cut short). The template tells the model what to do with each.
+    """
+    import scan_wording
+    previous = run.get("previous")
+    if not previous:
+        return "There is no earlier finished check of this kind to compare with. Don't call anything new."
+    when_ = scan_wording.short_date(previous.get("finished_at") or previous.get("created_at"))
+    comparison = run.get("comparison")
+    if not comparison:
+        return (f"This run has no results to compare. The last check that finished, on {when_}, found "
+                f"{previous.get('found') or 0} problems "
+                f"({scan_wording.counts_phrase(previous.get('summary')) or 'none'}).")
+    lines = [f"Compared with the last check that finished, on {when_}:",
+             f"New since then: {comparison['new']}",
+             f"Still there from then: {comparison['still']}"]
+    if comparison.get("gone") is None:
+        lines.append("No longer reported: unknown, because this run was cut short. "
+                     "Don't say anything went away.")
+    else:
+        lines.append(f"No longer reported: {comparison['gone']}")
+    mine, theirs = run.get("options"), previous.get("options")
+    if mine is None or theirs is None:
+        lines.append("Settings: not recorded for both checks, so it isn't known whether they changed.")
+    elif mine == theirs:
+        lines.append("Settings: the same both times.")
+    else:
+        changed = sorted(k for k in set(mine) | set(theirs) if mine.get(k) != theirs.get(k))
+        lines.append("Settings changed between the two checks: " + "; ".join(
+            f"{k} was {_options_words({k: theirs[k]}).split(': ', 1)[1] if k in theirs else 'not set'}, "
+            f"now {_options_words({k: mine[k]}).split(': ', 1)[1] if k in mine else 'not set'}"
+            for k in changed))
+    if (run.get("scanner_version") or "") == (previous.get("scanner_version") or ""):
+        lines.append("Scanner version: the same both times.")
+    else:
+        lines.append(f"Scanner version changed: was {previous.get('scanner_version') or 'unknown'}, "
+                     f"now {run.get('scanner_version') or 'unknown'}.")
+    if previous.get("truncated"):
+        lines.append("The earlier check was cut short, so some 'new' problems may just not have fitted then.")
+    return "\n".join(lines)
+
+
+def _builder_place(answers: Optional[dict]) -> Optional[str]:
+    """Where a paste-ready prompt goes for this app's builder ("Lovable's chat"), from the
+    explain-finding template's builder list (seed data, so no builder name is in code).
+    None for "By hand", no answer, or a builder the list doesn't name."""
+    import question_sets
+    builder = (answers or {}).get("builder") or ""
+    if question_sets.is_blank(builder):
+        return None
+    return (load_prompt("explain-finding").get("builders") or {}).get(builder)
 
 
 def finding_inputs(finding: dict, scanner: Optional[dict], answers: Optional[dict]) -> dict:
     """The template values for explain_finding (CORE-60): no app name, path or URL."""
     import apps
-    import question_sets
     target = apps.build_target(answers or {})
     prompt = load_prompt("explain-finding")
     builder = (answers or {}).get("builder") or ""
-    place = (prompt.get("builders") or {}).get(builder) if not question_sets.is_blank(builder) else None
+    place = _builder_place(answers)
     looks_secret = bool(re.search(r"secret|key|token|password|credential", " ".join(
         str(finding.get(k) or "") for k in ("title", "rule_id")), re.IGNORECASE))
     location = finding.get("location") or ""
@@ -286,7 +379,10 @@ async def explain_run(user_id: str, run_id: str, again: bool = False) -> dict:
         setting = scans.get_setting(conn, run["app_id"], run["scanner"])
     finally:
         conn.close()
-    run["options"] = (setting or {}).get("options") or {}
+    if run.get("options") is None:
+        # Runs made before CORE-71 didn't record their options: the current ones are the
+        # best guess, as they were for every run before.
+        run["options"] = (setting or {}).get("options") or {}
     scanner = await run_in_threadpool(app_scanner.find_scanner, user_id, run["scanner"])
     answers = await run_in_threadpool(apps.get_answers, run["app_id"])
     answer = await _ask("explain-scan-run", run_inputs(run, scanner, answers, output))

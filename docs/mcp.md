@@ -29,7 +29,7 @@ in Kubernetes the operator does ([deploy-k8s.md](./deploy-k8s.md)).
 
 ## 1. Connecting an assistant
 
-1. In the web app, open **⚙️ Settings and Tools → 🔌 Connect an AI assistant**.
+1. In the web app, open **Settings and Tools → 🔌 Connect an AI assistant**.
 2. Give the token a name ("Claude on my laptop"), choose what it may do, and pick when it
    expires:
    - **Read**: see your surveys, campaigns, ideas, drafts and voices.

@@ -1,0 +1,69 @@
+{
+  "$defs": {
+    "FolderEntry": {
+      "properties": {
+        "name": {
+          "description": "Shown on the button, e.g. my-app.",
+          "maxLength": 255,
+          "title": "Name",
+          "type": "string"
+        },
+        "path": {
+          "description": "The full path as the owner would type it, e.g. C:\\Users\\you\\code\\my-app. Must pass the App survey's own check (absolute, no '..', no NUL).",
+          "maxLength": 500,
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "path"
+      ],
+      "title": "FolderEntry",
+      "type": "object"
+    }
+  },
+  "description": "The answer to scanner.folders (HTTP 2xx, JSON), within 3 seconds (contract 2.1, CORE-70).\n\nWithout a `path` in the call: the allowed root folders. With one: the folders\ndirectly inside it, if it's inside an allowed root. Core drops entries whose path\nfails its check and keeps at most 500. A refusal is a `message` with no folders.\nNever list anything outside the allowed roots.",
+  "properties": {
+    "folders": {
+      "description": "Folders only, never files.",
+      "items": {
+        "$ref": "#/$defs/FolderEntry"
+      },
+      "title": "Folders",
+      "type": "array"
+    },
+    "message": {
+      "default": "",
+      "description": "Plain text shown above the list, e.g. why a path can't be browsed.",
+      "maxLength": 300,
+      "title": "Message",
+      "type": "string"
+    },
+    "parent": {
+      "anyOf": [
+        {
+          "maxLength": 500,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The folder one level up, while still inside an allowed root. Absent at a root: Web then goes back to the list of roots.",
+      "title": "Parent"
+    },
+    "truncated": {
+      "default": false,
+      "description": "true when more folders exist than were listed.",
+      "title": "Truncated",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "folders"
+  ],
+  "title": "ScannerFoldersAnswer",
+  "type": "object"
+}

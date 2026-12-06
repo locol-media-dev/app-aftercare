@@ -3,6 +3,22 @@
 Versions follow semver: minor releases only add, major releases change or remove.
 Each entry names the core release it shipped in.
 
+## 2.1.0
+
+Additions only (CORE-70). A 2.0 plugin keeps working: it answers the new call with
+something that isn't a folder list, and core treats that as "browsing isn't available".
+
+- **`scanner.folders` v1**, a sync scanner call to plugins that declare `app_scanner`.
+  It powers **📁 Browse…** beside the App survey's *Folder path on this computer*.
+  `data` is `{user_id, path?}`. Without `path`, answer with your allowed root folders;
+  with one, the folders directly inside it. Answer within 3 seconds, at most 256 KB:
+  `{folders: [{name, path}], parent?, truncated?, message?}`
+  (`schemas/scanner-folders-answer.schema.json`). Every `path` must pass the App
+  survey's own check (absolute, no `..`, no NUL, at most 500 characters), or core drops
+  it. Core keeps at most 500. A refusal is a `message` with no folders.
+- Fixtures: `fixtures/deliveries/scanner.folders.valid.json`, and
+  `fixtures/scanner/{accepted,rejected}/folders-*.json`.
+
 ## Install manifest 1 (contract stays 2.0.0)
 
 Additions only, and outside the runtime contract: events, answers, headers and the

@@ -1,5 +1,5 @@
 {
-  "body": "{\"event\":\"app.scanner.configured\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000011\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"user_id\":\"0192f000-0000-7000-8000-000000000001\",\"app_id\":\"0192f000-0000-7000-8000-0000000000dd\",\"scanner\":\"example-scanner\",\"schedule\":{\"kind\":\"weekly\",\"time\":\"09:00\",\"day\":\"mon\"}}}",
+  "body": "{\"event\":\"app.scanner.configured\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000012\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"user_id\":\"0192f000-0000-7000-8000-000000000001\",\"app_id\":\"0192f000-0000-7000-8000-0000000000dd\",\"scanner\":\"example-scanner\",\"schedule\":{\"kind\":\"weekly\",\"time\":\"09:00\",\"day\":\"mon\"}}}",
   "description": "A valid app.scanner.configured delivery",
   "expect": {
     "contract_compatible": true,
@@ -7,10 +7,10 @@
   },
   "headers": {
     "Content-Type": "application/json",
-    "X-Aftercare-Contract-Version": "2.0.0",
-    "X-Aftercare-Delivery": "00000000-0000-4000-8000-000000000011",
+    "X-Aftercare-Contract-Version": "2.1.0",
+    "X-Aftercare-Delivery": "00000000-0000-4000-8000-000000000012",
     "X-Aftercare-Event": "app.scanner.configured",
-    "X-Aftercare-Signature": "v1=8df658130ceccec52c7350150f8c2ca6f92fbc8e8d6731c3091b9b80439a11b2",
+    "X-Aftercare-Signature": "v1=4ae684e3363070e547cf6548765caa1ed8901e563d3a5a6061cc1abe9a8a5c19",
     "X-Aftercare-Timestamp": "1791590400"
   },
   "signing_secret": "aftercare-plugin-contract-test-only-secret-never-deploy",

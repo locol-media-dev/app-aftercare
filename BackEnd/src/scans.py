@@ -122,6 +122,9 @@ def ensure_tables(cursor) -> None:
     _add_column(cursor, "scan_runs", "progress", "INTEGER")
     _add_column(cursor, "scan_runs", "step_at", "REAL")
     _add_column(cursor, "scan_runs", "news_at", "REAL")
+    # CORE-71: the options a run was started with, so What happened can say when two runs
+    # it compares used different settings. NULL on runs made before this column existed.
+    _add_column(cursor, "scan_runs", "options_json", "TEXT")
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS scan_run_steps (
             run_id TEXT NOT NULL,
@@ -218,17 +221,23 @@ def _run_row_to_dict(row, now: Optional[float] = None) -> dict:
         "step": row[12] or "", "progress": row[13], "step_at": _iso(row[14]),
         "duration_seconds": int(end - started) if (started and end) else None,
         "quiet": active and (now - news_at) > QUIET_AFTER_SECONDS,
+        # CORE-71: None for runs made before options were recorded.
+        "options": json.loads(row[16]) if row[16] else None,
     }
 
 
 _RUN_COLUMNS = ("id, app_id, scanner, trigger, status, message, summary_json, truncated, "
-                "scanner_version, created_at, started_at, finished_at, step, progress, step_at, news_at")
+                "scanner_version, created_at, started_at, finished_at, step, progress, step_at, news_at, "
+                "options_json")
 
 
-def create_run(conn, run_id: str, app_id: str, scanner: str, trigger: str) -> None:
+def create_run(conn, run_id: str, app_id: str, scanner: str, trigger: str,
+               options: Optional[dict] = None) -> None:
     conn.execute(
-        "INSERT INTO scan_runs (id, app_id, scanner, trigger, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-        (run_id, app_id, scanner, trigger, QUEUED, time.time()))
+        "INSERT INTO scan_runs (id, app_id, scanner, trigger, status, created_at, options_json) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (run_id, app_id, scanner, trigger, QUEUED, time.time(),
+         json.dumps(options) if options is not None else None))
 
 
 def expire_stuck(conn, now: Optional[float] = None) -> List[str]:
@@ -467,18 +476,42 @@ def _previous_success(conn, app_id: str, scanner: str, before: str) -> Optional[
 
 
 def run_with_findings(conn, run_id: str) -> Optional[dict]:
-    """A run, its findings, and which of them are new since the previous successful run."""
+    """A run, its findings, and how they compare with the previous successful run.
+
+    The baseline (`previous`) is the latest *succeeded* run of the same app and scanner
+    created before this one: a failed run has no findings, so comparing with one would
+    make everything look new. 🆕 and What happened (CORE-71) use the same baseline, so
+    the list and the reading can't disagree.
+
+    `comparison` is {new, still, gone} counts, only for a succeeded run with a baseline.
+    `gone` lists baseline findings this run didn't report; it's left empty when this
+    run was cut short (`truncated`), because a missing finding may just be past the cap.
+    """
     run = get_run(conn, run_id)
     if run is None:
         return None
     findings = findings_for(conn, run_id)
     previous = _previous_success(conn, run["app_id"], run["scanner"], run_id)
-    seen = {f["fingerprint"] for f in findings_for(conn, previous)} if previous else None
+    before = findings_for(conn, previous) if previous else []
+    seen = {f["fingerprint"] for f in before} if previous else None
     for f in findings:
         # No earlier successful run: nothing to compare with, so nothing is "new".
         f["new"] = seen is not None and f["fingerprint"] not in seen
+    baseline, comparison, gone = None, None, []
+    if previous:
+        prev = get_run(conn, previous)
+        baseline = {key: prev[key] for key in ("id", "created_at", "finished_at", "summary", "truncated",
+                                               "scanner_version", "options")}
+        baseline["found"] = len(before)
+        if run["status"] == SUCCEEDED:
+            current = {f["fingerprint"] for f in findings}
+            gone = [] if run["truncated"] else [f for f in before if f["fingerprint"] not in current]
+            new = sum(1 for f in findings if f["new"])
+            comparison = {"new": new, "still": len(findings) - new,
+                          "gone": None if run["truncated"] else len(gone)}
     output = get_output(conn, run_id)
     return {**run, "findings": findings, "previous_run_id": previous,
+            "previous": baseline, "comparison": comparison, "gone": gone,   # CORE-71
             "steps": steps_for(conn, run_id),                       # CORE-62
             "has_output": bool(output and output["text"]),
             "output_cut": bool(output and output["cut"]),

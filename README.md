@@ -74,7 +74,7 @@ setup script.
 
    The first start pulls the image and creates its own keys and database in `./data`.
 3. Open **<http://localhost:8501>** and register an account.
-4. Pick your model: **⚙️ Settings and Tools → ⚙️ Config Manager → 🤖 LLMs → 🤖 App Aftercare
+4. Pick your model: **Settings and Tools → ⚙️ Config Manager → 🤖 LLMs → 🤖 App Aftercare
    Default**, set **API Style**, **Model** and **API Key**, then **💾 Update**. The key is
    encrypted at rest.
 5. **Back up `data/keys/db_encryption.key`** before you store anything real — it is the

@@ -19,7 +19,11 @@ template: |
   <p><b>…</b></p>:
 
   <p><b>What this means</b></p>
-  Two to four sentences, no jargon, saying why it matters for this app.
+  Two to four sentences, no jargon, saying why it matters for this app. This is what
+  an automated check flagged, and you haven't seen the code: say what it *could*
+  allow and what would make it real ("if this text comes from a user, …"), never as
+  fact what the code does. Pattern checks often flag safe code. A known-vulnerable
+  package version or a found secret is usually real: say so plainly.
 
   <p><b>How to fix it</b></p>
   Numbered steps for this app's language and framework.
@@ -50,8 +54,13 @@ secret_rule: |
 prompt_section: |
   <p><b>Prompt for {builder}</b></p>
   Then a self-contained instruction they can paste into {builder_place}, inside one
-  <pre>…</pre> block. It must describe the problem and the fix without quoting any
-  secret value, and ask the tool to explain what it changed.
+  <pre>…</pre> block, in plain text. It must describe the problem and the fix without
+  quoting any secret value. It must say this was flagged by an automated check, not
+  confirmed, and ask the tool to check first: read the code, trace where the flagged
+  value comes from, and say whether it's a real problem, a false alarm or unsure, and
+  why, before changing anything. Fix only a real problem, with a small change and
+  nothing else; never rewrite safe code or hide the finding just to quiet the check.
+  End by asking it to give its verdict and explain what it changed.
 # How each builder answer is named in the prompt section. A builder that isn't here (or
 # "By hand", or no answer) gets no prompt section at all.
 builders:

@@ -82,7 +82,7 @@ key on the user's first request ([docs/llm-keys.md](../docs/llm-keys.md)). Local
 Bifrost is off, so **the row stays empty until someone fills it in by hand**:
 
 1. Sign in to the app as the account the suite will use.
-2. **⚙️ Settings and Tools → ⚙️ Config Manager → 🤖 LLMs**.
+2. **Settings and Tools → ⚙️ Config Manager → 🤖 LLMs**.
 3. On **App Aftercare Default**, fill in **API URL**, **Model** and **API Key** for
    your provider (any OpenAI-compatible endpoint works with the seeded `openai`
    API style), and save. The key is encrypted at rest and shown masked after that.

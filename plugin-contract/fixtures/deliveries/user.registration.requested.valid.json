@@ -7,7 +7,7 @@
   },
   "headers": {
     "Content-Type": "application/json",
-    "X-Aftercare-Contract-Version": "2.0.0",
+    "X-Aftercare-Contract-Version": "2.1.0",
     "X-Aftercare-Delivery": "00000000-0000-4000-8000-000000000001",
     "X-Aftercare-Event": "user.registration.requested",
     "X-Aftercare-Signature": "v1=cbf8965f33a26de173697bced1711cdfd1216c1f30e9f3f64ea399ff81e96658",
