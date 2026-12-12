@@ -425,7 +425,7 @@ def build_router(limiter) -> APIRouter:
                                  plugin: registry.Plugin = Depends(ensure_plugin_client)):
         """Move a run forward. 404 if the run isn't this plugin's; 409 finished once it's done."""
         _require_scanner(plugin)
-        import scans
+        from domains.app_health import scans
         try:
             run = await run_in_threadpool(app_scanner.report_status, plugin, run_id, body.status, body.message,
                                           body.step, body.progress, body.output)
@@ -443,7 +443,7 @@ def build_router(limiter) -> APIRouter:
                                  plugin: registry.Plugin = Depends(ensure_plugin_client)):
         """Finish a run as succeeded with its findings. 413 over 500 findings; 409 once finished."""
         _require_scanner(plugin)
-        import scans
+        from domains.app_health import scans
         if len(body.findings) > scans.MAX_FINDINGS:
             raise HTTPException(status_code=413, detail="too_many_findings",
                                 headers={CONTRACT_HEADER: PLUGIN_CONTRACT_VERSION})

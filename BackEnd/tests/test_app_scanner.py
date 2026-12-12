@@ -9,11 +9,12 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-import apps
+from domains.app_health import apps
 import main
-import scans
+from domains.app_health import scans
 import shared_db
 from conftest import API_TOKEN, example_plugin
+from domains.app_health import public as app_health
 from plugins import app_scanner, delivery, outbox, registry
 from plugins.delivery import DeliveryResult
 from plugins.service_api import PREFIX
@@ -110,7 +111,7 @@ def plugin_call(method, path, token=API_TOKEN, **kwargs):
 
 def _make_app(http, **changes):
     answers = {**APP_ANSWERS, **changes}
-    response = http.post("/api/apps", json={"answers": answers})
+    response = http.post("/api/v2/apps", json={"answers": answers})
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -118,7 +119,7 @@ def _make_app(http, **changes):
 def _enable(http, app_id, **entry):
     body = {"scanner": SCANNER_ID, "enabled": True, "options": {"depth": "Quick"}, "run_now": False,
             "schedule": {"kind": "weekly", "time": "09:00", "day": "mon"}, **entry}
-    response = http.put(f"/api/apps/{app_id}/scanners", json={"scanners": [body]})
+    response = http.put(f"/api/v2/apps/{app_id}/scanners", json={"scanners": [body]})
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -156,9 +157,9 @@ def test_bad_app_scanner_config_is_a_config_error(plugins_config, entry, fragmen
 
 def test_without_a_scanner_plugin_my_apps_is_unavailable(registered_user, jwt_keys):
     http = _http(registered_user())
-    assert http.get("/api/apps").json() == {"available": False, "apps": []}
-    assert http.post("/api/apps", json={"answers": APP_ANSWERS}).status_code == 404
-    assert http.get("/api/app-scanners").status_code == 404
+    assert http.get("/api/v2/apps").json() == {"available": False, "apps": []}
+    assert http.post("/api/v2/apps", json={"answers": APP_ANSWERS}).status_code == 404
+    assert http.get("/api/v2/scanners").status_code == 404
 
 
 # ---- apps (CORE-56) ---------------------------------------------------------------
@@ -166,7 +167,7 @@ def test_without_a_scanner_plugin_my_apps_is_unavailable(registered_user, jwt_ke
 def test_create_list_and_target(http, scanner):
     app = _make_app(http)
     assert app["answers"]["code_path"] == "C:\\Users\\you\\code\\app-a"   # trailing separator gone
-    listing = http.get("/api/apps").json()
+    listing = http.get("/api/v2/apps").json()
     assert listing["available"] is True
     assert [a["name"] for a in listing["apps"]] == ["Recipe planner"]
     target = apps.build_target(app["answers"])
@@ -185,7 +186,7 @@ def test_create_list_and_target(http, scanner):
     ({"code_location": "Somewhere"}, "isn't one of the choices"),
 ])
 def test_validation_names_the_question(http, scanner, changes, fragment):
-    response = http.post("/api/apps", json={"answers": {**APP_ANSWERS, **changes}})
+    response = http.post("/api/v2/apps", json={"answers": {**APP_ANSWERS, **changes}})
     assert response.status_code == 422
     assert any(fragment in p for p in response.json()["detail"]["problems"]), response.json()
 
@@ -199,18 +200,18 @@ def test_answers_that_no_longer_apply_are_dropped(http, scanner):
 
 def test_names_are_unique_and_apps_are_capped(http, scanner, monkeypatch):
     _make_app(http)
-    again = http.post("/api/apps", json={"answers": APP_ANSWERS})
+    again = http.post("/api/v2/apps", json={"answers": APP_ANSWERS})
     assert again.status_code == 422 and "already have an app" in again.text
     monkeypatch.setattr(apps, "MAX_APPS", 1)
-    over = http.post("/api/apps", json={"answers": {**APP_ANSWERS, "app_name": "Second"}})
+    over = http.post("/api/v2/apps", json={"answers": {**APP_ANSWERS, "app_name": "Second"}})
     assert over.status_code == 422 and "up to 1 apps" in over.text
 
 
 def test_another_users_app_is_not_found(http, scanner, registered_user, jwt_keys):
     app = _make_app(http)
     other = _http(registered_user("bob"))
-    assert other.get(f"/api/apps/{app['id']}").status_code == 404
-    assert other.get("/api/apps").json()["apps"] == []
+    assert other.get(f"/api/v2/apps/{app['id']}").status_code == 404
+    assert other.get("/api/v2/apps").json()["apps"] == []
 
 
 def test_list_valued_conditions():
@@ -224,8 +225,8 @@ def test_list_valued_conditions():
 
 def test_catalogue_is_cached_and_cleaned(http, scanner):
     scanner.catalogue["scanners"][0]["name"] = "Example <b>scanner</b>\nsecond line"
-    first = http.get("/api/app-scanners").json()["scanners"]
-    http.get("/api/app-scanners")
+    first = http.get("/api/v2/scanners").json()["scanners"]
+    http.get("/api/v2/scanners")
     assert sum(1 for c in scanner.calls if c["event"] == "scanner.catalogue") == 1
     assert first[0]["id"] == SCANNER_ID
     assert "\n" not in first[0]["name"]
@@ -234,14 +235,14 @@ def test_catalogue_is_cached_and_cleaned(http, scanner):
 
 def test_unreachable_plugin_means_no_scanners(http, scanner):
     scanner.fail = True
-    assert http.get("/api/app-scanners").json()["scanners"] == []
+    assert http.get("/api/v2/scanners").json()["scanners"] == []
 
 
 def test_needs_block_a_scanner(http, scanner):
     app = _make_app(http, code_location="I don't have the code")
-    rows = http.get(f"/api/apps/{app['id']}/scanners").json()["scanners"]
+    rows = http.get(f"/api/v2/apps/{app['id']}/scanners").json()["scanners"]
     assert rows[0]["blocked"].startswith("Needs the app's code")
-    response = http.put(f"/api/apps/{app['id']}/scanners",
+    response = http.put(f"/api/v2/apps/{app['id']}/scanners",
                         json={"scanners": [{"scanner": SCANNER_ID, "enabled": True}]})
     assert response.status_code == 422
 
@@ -255,7 +256,7 @@ def test_saving_writes_the_schedule_index_and_events_without_answers(http, scann
     assert rows == [(scanner.user_id, app["id"], "example-plugin", "example-scanner")]
     assert [e[0] for e in envelopes] == ["app.scanner.configured"]
     # Turning it off removes the schedule and says so.
-    http.put(f"/api/apps/{app['id']}/scanners", json={"scanners": [{"scanner": SCANNER_ID, "enabled": False}]})
+    http.put(f"/api/v2/apps/{app['id']}/scanners", json={"scanners": [{"scanner": SCANNER_ID, "enabled": False}]})
     with shared_db.connection() as conn:
         assert conn.execute("SELECT COUNT(*) FROM app_scanner_schedules").fetchone()[0] == 0
     assert len(_outbox("app.scanner.removed")) == 1
@@ -266,13 +267,13 @@ def test_a_scanner_no_longer_offered_can_be_switched_off(http, scanner):
     _enable(http, app["id"])
     scanner.catalogue["scanners"] = []          # the plugin stopped offering it
     app_scanner.clear_cache()
-    row = http.get(f"/api/apps/{app['id']}/scanners").json()["scanners"][0]
+    row = http.get(f"/api/v2/apps/{app['id']}/scanners").json()["scanners"][0]
     assert row["available"] is False and row["setting"]["enabled"] is True
     # It can't be switched on...
-    on = http.put(f"/api/apps/{app['id']}/scanners", json={"scanners": [{"scanner": SCANNER_ID, "enabled": True}]})
+    on = http.put(f"/api/v2/apps/{app['id']}/scanners", json={"scanners": [{"scanner": SCANNER_ID, "enabled": True}]})
     assert on.status_code == 422
     # ...but it can be switched off, which stops its schedule and tells its plugin.
-    off = http.put(f"/api/apps/{app['id']}/scanners", json={"scanners": [{"scanner": SCANNER_ID, "enabled": False}]})
+    off = http.put(f"/api/v2/apps/{app['id']}/scanners", json={"scanners": [{"scanner": SCANNER_ID, "enabled": False}]})
     assert off.status_code == 200, off.text
     with shared_db.connection() as conn:
         assert conn.execute("SELECT COUNT(*) FROM app_scanner_schedules").fetchone()[0] == 0
@@ -285,10 +286,10 @@ def test_a_scanner_no_longer_offered_can_be_switched_off(http, scanner):
 
 def test_options_are_validated_against_the_plugins_questions(http, scanner):
     app = _make_app(http)
-    response = http.put(f"/api/apps/{app['id']}/scanners", json={"scanners": [
+    response = http.put(f"/api/v2/apps/{app['id']}/scanners", json={"scanners": [
         {"scanner": SCANNER_ID, "enabled": True, "options": {"depth": "Deepest"}}]})
     assert response.status_code == 422 and "isn't one of the choices" in response.text
-    response = http.put(f"/api/apps/{app['id']}/scanners", json={"scanners": [
+    response = http.put(f"/api/v2/apps/{app['id']}/scanners", json={"scanners": [
         {"scanner": SCANNER_ID, "enabled": True, "schedule": {"kind": "weekly", "time": "25:00", "day": "mon"}}]})
     assert response.status_code == 422 and "needs a time" in response.text
 
@@ -298,14 +299,14 @@ def test_options_are_validated_against_the_plugins_questions(http, scanner):
 def test_run_now_sends_the_current_target(http, scanner):
     app = _make_app(http)
     _enable(http, app["id"])
-    run = http.post(f"/api/apps/{app['id']}/scanners/{SCANNER_ID}/run").json()
+    run = http.post(f"/api/v2/apps/{app['id']}/scanners/{SCANNER_ID}/run").json()
     assert run["status"] == "queued"
     sent = scanner.scans()[-1]
     assert sent["target"]["code"]["value"] == "C:\\Users\\you\\code\\app-a"
     assert sent["options"] == {"depth": "Quick"}
     # Change the folder: the next run carries the new one.
-    http.put(f"/api/apps/{app['id']}", json={"answers": {**APP_ANSWERS, "code_path": "C:\\Users\\you\\code\\app-b"}})
-    http.post(f"/api/apps/{app['id']}/scanners/{SCANNER_ID}/run")
+    http.put(f"/api/v2/apps/{app['id']}", json={"answers": {**APP_ANSWERS, "code_path": "C:\\Users\\you\\code\\app-b"}})
+    http.post(f"/api/v2/apps/{app['id']}/scanners/{SCANNER_ID}/run")
     assert scanner.scans()[-1]["target"]["code"]["value"] == "C:\\Users\\you\\code\\app-b"
 
 
@@ -328,20 +329,20 @@ def test_refusals_and_no_answer(http, scanner, answer, status, fragment):
         scanner.fail = True   # so only the scan call fails
     else:
         scanner.scan = answer
-    run = http.post(f"/api/apps/{app['id']}/scanners/{SCANNER_ID}/run").json()
+    run = http.post(f"/api/v2/apps/{app['id']}/scanners/{SCANNER_ID}/run").json()
     assert run["status"] == status and fragment in run["message"]
 
 
 def test_run_now_needs_the_scanner_turned_on(http, scanner):
     app = _make_app(http)
-    response = http.post(f"/api/apps/{app['id']}/scanners/{SCANNER_ID}/run")
+    response = http.post(f"/api/v2/apps/{app['id']}/scanners/{SCANNER_ID}/run")
     assert response.status_code == 409
 
 
 def _queued_run(http, scanner):
     app = _make_app(http)
     _enable(http, app["id"])
-    run = http.post(f"/api/apps/{app['id']}/scanners/{SCANNER_ID}/run").json()
+    run = http.post(f"/api/v2/apps/{app['id']}/scanners/{SCANNER_ID}/run").json()
     return app, run
 
 
@@ -356,24 +357,24 @@ def test_plugin_reports_progress_and_result(http, scanner):
               "scanner_version": "1.0"}
     answer = plugin_call("PUT", f"/scans/{run['id']}/result", json=result)
     assert answer.status_code == 200 and answer.json()["status"] == "succeeded"
-    detail = http.get(f"/api/runs/{run['id']}").json()
+    detail = http.get(f"/api/v2/apps/{run['app_id']}/runs/{run['id']}").json()
     # Same rule, same file, different line: one finding, "(2 places)".
     assert len(detail["findings"]) == 1
     assert detail["findings"][0]["location"].endswith("(2 places)")
     assert detail["findings"][0]["new"] is False   # nothing earlier to compare with
     # Finished runs can't change.
     assert plugin_call("PUT", f"/scans/{run['id']}/status", json={"status": "failed"}).status_code == 409
-    listing = http.get("/api/apps").json()["apps"][0]
+    listing = http.get("/api/v2/apps").json()["apps"][0]
     assert listing["worst_open_severity"] == "high"
 
 
 def test_new_findings_are_marked_against_the_previous_success(http, scanner):
     app, first = _queued_run(http, scanner)
     plugin_call("PUT", f"/scans/{first['id']}/result", json={"findings": [FINDING]})
-    second = http.post(f"/api/apps/{app['id']}/scanners/{SCANNER_ID}/run").json()
+    second = http.post(f"/api/v2/apps/{app['id']}/scanners/{SCANNER_ID}/run").json()
     plugin_call("PUT", f"/scans/{second['id']}/result",
                 json={"findings": [FINDING, {**FINDING, "rule_id": "CVE-2", "title": "Another"}]})
-    findings = http.get(f"/api/runs/{second['id']}").json()["findings"]
+    findings = http.get(f"/api/v2/apps/{second['app_id']}/runs/{second['id']}").json()["findings"]
     assert {f["rule_id"]: f["new"] for f in findings} == {"CVE-1": False, "CVE-2": True}
 
 
@@ -389,7 +390,7 @@ def test_reference_urls_must_be_https(http, scanner):
     _app, run = _queued_run(http, scanner)
     plugin_call("PUT", f"/scans/{run['id']}/result",
                 json={"findings": [{**FINDING, "reference_url": "javascript:alert(1)"}]})
-    assert http.get(f"/api/runs/{run['id']}").json()["findings"][0]["reference_url"] is None
+    assert http.get(f"/api/v2/apps/{run['app_id']}/runs/{run['id']}").json()["findings"][0]["reference_url"] is None
 
 
 def test_another_plugins_run_is_not_found(http, scanner, plugins_config):
@@ -411,8 +412,8 @@ def _past_the_stuck_limit(monkeypatch):
     monkeypatch.setattr(scans.time, "time", lambda: real() + scans.STUCK_AFTER_SECONDS + 60)
 
 
-def _is_stuck_failure(http, run_id):
-    detail = http.get(f"/api/runs/{run_id}").json()
+def _is_stuck_failure(http, run):
+    detail = http.get(f"/api/v2/apps/{run['app_id']}/runs/{run['id']}").json()
     return detail["status"] == "failed" and detail["message"] == scans.STUCK_MESSAGE
 
 
@@ -420,40 +421,40 @@ def test_reading_a_stuck_run_leaves_it_alone(http, scanner, monkeypatch):
     """GETs are pure (L-18, APP-FR-004): reads used to fail stuck runs and commit."""
     app, run = _queued_run(http, scanner)
     _past_the_stuck_limit(monkeypatch)
-    for path in (f"/api/runs/{run['id']}", f"/api/apps/{app['id']}/runs",
-                 f"/api/apps/{app['id']}/results", f"/api/apps/{app['id']}/board", "/api/apps"):
+    for path in (f"/api/v2/apps/{run['app_id']}/runs/{run['id']}", f"/api/v2/apps/{app['id']}/runs",
+                 f"/api/v2/apps/{app['id']}/results", f"/api/v2/apps/{app['id']}/board", "/api/v2/apps"):
         assert http.get(path).status_code == 200, path
-    assert http.get(f"/api/runs/{run['id']}").json()["status"] == "queued"
+    assert http.get(f"/api/v2/apps/{run['app_id']}/runs/{run['id']}").json()["status"] == "queued"
 
 
 def test_a_new_run_fails_the_stuck_one_first(http, scanner, monkeypatch):
     app, run = _queued_run(http, scanner)
     _past_the_stuck_limit(monkeypatch)
-    response = http.post(f"/api/apps/{app['id']}/scanners/{SCANNER_ID}/run")
+    response = http.post(f"/api/v2/apps/{app['id']}/scanners/{SCANNER_ID}/run")
     assert response.status_code == 200, response.text
-    assert _is_stuck_failure(http, run["id"])
+    assert _is_stuck_failure(http, run)
 
 
 def test_run_all_restarts_a_stuck_scanner(http, scanner, monkeypatch):
     """The board no longer expires runs, so Run all does it before deciding what's running."""
     app, run = _queued_run(http, scanner)
     _past_the_stuck_limit(monkeypatch)
-    started = http.post(f"/api/apps/{app['id']}/run-all").json()["runs"]
+    started = http.post(f"/api/v2/apps/{app['id']}/run-all").json()["runs"]
     assert any(r.get("id") and r["id"] != run["id"] for r in started), started
-    assert _is_stuck_failure(http, run["id"])
+    assert _is_stuck_failure(http, run)
 
 
 def test_the_background_job_fails_stuck_runs(http, scanner, monkeypatch):
     app, run = _queued_run(http, scanner)
-    assert app_scanner.expire_stuck_runs() == 0          # not stuck yet
+    assert app_health.expire_stuck_runs() == 0          # not stuck yet
     _past_the_stuck_limit(monkeypatch)
-    assert app_scanner.expire_stuck_runs() == 1
-    assert _is_stuck_failure(http, run["id"])
-    assert app_scanner.expire_stuck_runs() == 0          # already failed
+    assert app_health.expire_stuck_runs() == 1
+    assert _is_stuck_failure(http, run)
+    assert app_health.expire_stuck_runs() == 0          # already failed
 
 
 def test_the_background_job_rides_the_outbox_loop():
-    assert any(name == "scan-run expiry" and fn is app_scanner.expire_stuck_runs
+    assert any(name == "scan-run expiry" and fn is app_health.expire_stuck_runs
                for name, _every, fn, _last in outbox._PERIODIC)
 
 
@@ -463,10 +464,10 @@ def test_retention_keeps_the_newest_runs(http, scanner, monkeypatch):
     _enable(http, app["id"])
     ids = []
     for _ in range(3):
-        run = http.post(f"/api/apps/{app['id']}/scanners/{SCANNER_ID}/run").json()
+        run = http.post(f"/api/v2/apps/{app['id']}/scanners/{SCANNER_ID}/run").json()
         plugin_call("PUT", f"/scans/{run['id']}/result", json={"findings": []})
         ids.append(run["id"])
-    runs = http.get(f"/api/apps/{app['id']}/runs").json()["runs"]
+    runs = http.get(f"/api/v2/apps/{app['id']}/runs").json()["runs"]
     assert len(runs) == 2 and ids[0] not in {r["id"] for r in runs}
     with shared_db.connection() as conn:
         assert conn.execute("SELECT 1 FROM scan_run_index WHERE run_id = ?", (ids[0],)).fetchone() is None
@@ -482,7 +483,7 @@ def test_scheduled_run_answers_only_while_scheduled(http, scanner):
     assert answer.status_code == 200
     body = answer.json()
     assert body["target"]["code"]["value"] == "C:\\Users\\you\\code\\app-a"
-    runs = http.get(f"/api/apps/{app['id']}/runs").json()["runs"]
+    runs = http.get(f"/api/v2/apps/{app['id']}/runs").json()["runs"]
     assert runs[0]["trigger"] == "schedule"
     _enable(http, app["id"], schedule={"kind": "off"})
     assert plugin_call("POST", path, json={"trigger": "schedule"}).status_code == 404
@@ -500,12 +501,12 @@ def test_schedules_route_pages_this_plugins_schedules(http, scanner):
 
 def test_deleting_an_app_cleans_up_and_tells_the_plugin(http, scanner):
     app, run = _queued_run(http, scanner)
-    assert http.delete(f"/api/apps/{app['id']}").status_code == 200
+    assert http.delete(f"/api/v2/apps/{app['id']}").status_code == 200
     with shared_db.connection() as conn:
         assert conn.execute("SELECT COUNT(*) FROM app_scanner_schedules").fetchone()[0] == 0
         assert conn.execute("SELECT COUNT(*) FROM scan_run_index").fetchone()[0] == 0
     assert len(_outbox("app.deleted")) == 1
-    assert http.get(f"/api/runs/{run['id']}").status_code == 404
+    assert http.get(f"/api/v2/apps/{run['app_id']}/runs/{run['id']}").status_code == 404
 
 
 # ---- fingerprints ----------------------------------------------------------------------
@@ -527,7 +528,7 @@ def test_fingerprints_differ_by_rule_and_scanner():
 # ---- 📁 Browse… (scanner.folders, contract 2.1, CORE-70) ----------------------------------
 
 def test_folders_lists_the_plugins_roots(http, scanner):
-    response = http.get("/api/app-folders")
+    response = http.get("/api/v2/app-folders")
     assert response.status_code == 200
     body = response.json()
     assert body["available"] is True and body["path"] is None
@@ -545,7 +546,7 @@ def test_folders_passes_the_path_and_drops_paths_the_survey_would_refuse(http, s
         {"name": "*bold* [x](https://e.example)", "path": "C:\\Users\\you\\code\\odd"},
         "not an object",
     ], "parent": "C:\\Users\\you", "truncated": False}
-    body = http.get("/api/app-folders", params={"path": "C:\\Users\\you\\code"}).json()
+    body = http.get("/api/v2/app-folders", params={"path": "C:\\Users\\you\\code"}).json()
     assert [f["path"] for f in body["folders"]] == ["C:\\Users\\you\\code\\app-a",
                                                    "C:\\Users\\you\\code\\odd"]
     assert body["parent"] == "C:\\Users\\you" and body["path"] == "C:\\Users\\you\\code"
@@ -554,7 +555,7 @@ def test_folders_passes_the_path_and_drops_paths_the_survey_would_refuse(http, s
 
 
 def test_folders_refuses_a_bad_path_without_asking_the_plugin(http, scanner):
-    body = http.get("/api/app-folders", params={"path": "code/../etc"}).json()
+    body = http.get("/api/v2/app-folders", params={"path": "code/../etc"}).json()
     assert body["folders"] == [] and "full path" in body["message"]
     assert not [c for c in scanner.calls if c["event"] == "scanner.folders"]
 
@@ -562,13 +563,13 @@ def test_folders_refuses_a_bad_path_without_asking_the_plugin(http, scanner):
 def test_folders_caps_the_list(http, scanner):
     scanner.folders = {"folders": [{"name": f"f{i}", "path": f"/home/you/code/f{i}"}
                                    for i in range(app_scanner.MAX_FOLDERS + 5)]}
-    body = http.get("/api/app-folders", params={"path": "/home/you/code"}).json()
+    body = http.get("/api/v2/app-folders", params={"path": "/home/you/code"}).json()
     assert len(body["folders"]) == app_scanner.MAX_FOLDERS and body["truncated"] is True
 
 
 def test_folders_shows_the_plugins_refusal(http, scanner):
     scanner.folders = {"folders": [], "message": "That folder isn't inside the allowed folders."}
-    body = http.get("/api/app-folders", params={"path": "/elsewhere"}).json()
+    body = http.get("/api/v2/app-folders", params={"path": "/elsewhere"}).json()
     assert body["folders"] == [] and body["message"] == "That folder isn't inside the allowed folders."
 
 
@@ -578,17 +579,17 @@ def test_folders_unavailable_from_an_older_or_silent_plugin(http, scanner, answe
         scanner.fail = True
     else:
         scanner.folders = answer
-    body = http.get("/api/app-folders").json()
+    body = http.get("/api/v2/app-folders").json()
     assert body["available"] is False and body["folders"] == []
     assert body["message"] == app_scanner.NO_FOLDERS
 
 
 def test_folders_is_not_found_without_a_scanner_plugin(registered_user, jwt_keys):
-    assert _http(registered_user()).get("/api/app-folders").status_code == 404
+    assert _http(registered_user()).get("/api/v2/app-folders").status_code == 404
 
 
 def test_the_folder_question_offers_browse(http, scanner):
-    pages = http.get("/api/apps/survey-questions").json()["pages"]
+    pages = http.get("/api/v2/questionnaires/app").json()["pages"]
     questions = {q["id"]: q for page in pages for q in page["questions"]}
     assert questions["code_path"]["browse"] == "folders"
     assert "browse" not in questions["code_git_url"]

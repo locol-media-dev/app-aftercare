@@ -132,6 +132,11 @@ def _show_problems(problems):
     st.error("Please fix these:\n\n" + bullet_list(problems))
 
 
+def _run_path(app_id, run_id):
+    """A run's path: runs are reached through their app (/api/v2/apps/{app}/runs/{run})."""
+    return f"/api/v2/apps/{quote(str(app_id), safe='')}/runs/{quote(str(run_id), safe='')}"
+
+
 def _scanner_path(scanner_id):
     """plugin/scanner as two URL path segments."""
     plugin, _, scanner = scanner_id.partition("/")
@@ -148,7 +153,7 @@ def _plain(text):
 
 def _survey():
     if "my_apps_survey" not in st.session_state:
-        questions = _get("/api/apps/survey-questions")
+        questions = _get("/api/v2/questionnaires/app")
         if questions is None:
             return None
         st.session_state.my_apps_survey = questions
@@ -227,7 +232,7 @@ def _render_new_app():
             st.session_state.my_apps_adding = False
             st.rerun()
     if save:
-        ok, result = _send("POST", "/api/apps", {"answers": values})
+        ok, result = _send("POST", "/api/v2/apps", {"answers": values})
         if not ok:
             _show_problems(result)
             return
@@ -254,7 +259,7 @@ def _render_edit(app):
             st.session_state.pop(EDIT_KEY, None)
             st.rerun()
     if save:
-        ok, result = _send("PUT", f"/api/apps/{app['id']}", {"answers": values})
+        ok, result = _send("PUT", f"/api/v2/apps/{app['id']}", {"answers": values})
         if not ok:
             _show_problems(result)
         else:
@@ -268,7 +273,7 @@ def _render_edit(app):
         st.write("This deletes the app, its check settings and all its results.")
         sure = st.checkbox("Yes, delete it", key=f"{prefix}_delete_sure")
         if st.button("Delete app", key=f"{prefix}_delete", disabled=not sure):
-            ok, result = _send("DELETE", f"/api/apps/{app['id']}")
+            ok, result = _send("DELETE", f"/api/v2/apps/{app['id']}")
             if not ok:
                 _show_problems(result)
             else:
@@ -426,7 +431,7 @@ def _render_schedule_form(app, row, key):
         out["time"] = st.time_input("Time", value=_parse_time(schedule.get("time", "09:00")), step=900,
                                     key=f"{key}_time").strftime("%H:%M")
     if st.button("💾 Save", key=f"{key}_schedule_save", type="primary"):
-        ok, result = _send("PUT", f"/api/apps/{app['id']}/scanners/{_scanner_path(row['id'])}", {"schedule": out})
+        ok, result = _send("PUT", f"/api/v2/apps/{app['id']}/scanners/{_scanner_path(row['id'])}", {"schedule": out})
         if not ok:
             _show_problems(result)
         else:
@@ -456,7 +461,7 @@ def _started_flash(runs, verb="Started"):
 
 
 def _run_now(app_id, scanner_id):
-    ok, result = _send("POST", f"/api/apps/{app_id}/scanners/{_scanner_path(scanner_id)}/run")
+    ok, result = _send("POST", f"/api/v2/apps/{app_id}/scanners/{_scanner_path(scanner_id)}/run")
     if not ok:
         st.session_state.my_apps_flash_warning = " ".join(result)
     elif result.get("status") in ACTIVE:
@@ -468,7 +473,7 @@ def _run_now(app_id, scanner_id):
 
 
 def _run_all(app_id):
-    ok, result = _send("POST", f"/api/apps/{app_id}/run-all")
+    ok, result = _send("POST", f"/api/v2/apps/{app_id}/run-all")
     if not ok:
         st.session_state.my_apps_flash_warning = " ".join(result)
     else:
@@ -478,7 +483,7 @@ def _run_all(app_id):
 
 
 def _turn_on_recommended(app_id):
-    ok, result = _send("POST", f"/api/apps/{app_id}/recommended")
+    ok, result = _send("POST", f"/api/v2/apps/{app_id}/recommended")
     if not ok:
         _show_problems(result)
         return
@@ -521,7 +526,7 @@ def _render_more(board):
 
 
 def _turn_on(app_id, scanner, run_now):
-    ok, result = _send("PUT", f"/api/apps/{app_id}/scanners/{_scanner_path(scanner['id'])}",
+    ok, result = _send("PUT", f"/api/v2/apps/{app_id}/scanners/{_scanner_path(scanner['id'])}",
                        {"enabled": True, "run_now": run_now})
     if not ok:
         _show_problems(result)
@@ -556,7 +561,7 @@ def _settings_body(app, row):
     save_col, off_col = st.columns([1, 1])
     with save_col:
         if row.get("questions") and st.button("💾 Save", key=f"{key}_save", type="primary"):
-            ok, result = _send("PUT", f"/api/apps/{app['id']}/scanners/{_scanner_path(row['id'])}",
+            ok, result = _send("PUT", f"/api/v2/apps/{app['id']}/scanners/{_scanner_path(row['id'])}",
                                {"options": values})
             if not ok:
                 _show_problems(result)
@@ -569,7 +574,7 @@ def _settings_body(app, row):
             st.write("It stops running and its schedule stops. Its results are kept, and you can turn it "
                      "on again under More checks.")
             if st.button("Yes, turn it off", key=f"{key}_off"):
-                ok, result = _send("PUT", f"/api/apps/{app['id']}/scanners/{_scanner_path(row['id'])}",
+                ok, result = _send("PUT", f"/api/v2/apps/{app['id']}/scanners/{_scanner_path(row['id'])}",
                                    {"enabled": False})
                 if not ok:
                     _show_problems(result)
@@ -586,7 +591,7 @@ def _open_run_view(run_id, board):
     Esc, a click outside) leaves it closed on the next rerun. Clicks inside the dialog
     rerun only the dialog, which fetches its run again each time."""
     st.session_state.pop(VIEW_KEY, None)
-    run = _get(f"/api/runs/{quote(run_id, safe='')}", quiet=True)
+    run = _get(_run_path(board['app']['id'], run_id), quiet=True)
     if run is None:
         st.session_state.my_apps_flash_warning = "That run is no longer kept."
         return
@@ -601,7 +606,7 @@ def _dialog_when(run):
 
 
 def _run_view_body(run_id, row, board):
-    run = _get(f"/api/runs/{quote(run_id, safe='')}", quiet=True)
+    run = _get(_run_path(board['app']['id'], run_id), quiet=True)
     if run is None:
         st.info("That run is no longer kept.")
         return
@@ -664,7 +669,7 @@ def _render_reading(run):
     reading = run.get("explanation") or readings.get(run["id"])
     if reading is None:
         with _asking_ai("Reading the results…", READING_NOTICE):
-            ok, result = _send("POST", f"/api/runs/{quote(run['id'], safe='')}/explain", {}, timeout=EXPLAIN_TIMEOUT)
+            ok, result = _send("POST", f"{_run_path(run['app_id'], run['id'])}/explain", {}, timeout=EXPLAIN_TIMEOUT)
         reading = result if ok else {"error": " ".join(result)}
         readings[run["id"]] = reading
     if reading.get("text"):
@@ -680,7 +685,7 @@ def _render_reading(run):
         if again:
             # Outside the narrow column, so the notice has room to be read.
             with _asking_ai("Reading the results…", READING_AGAIN_NOTICE):
-                ok, result = _send("POST", f"/api/runs/{quote(run['id'], safe='')}/explain", {"again": True},
+                ok, result = _send("POST", f"{_run_path(run['app_id'], run['id'])}/explain", {"again": True},
                                    timeout=EXPLAIN_TIMEOUT)
             # The new reading is saved with the run, so the dialog's next fetch shows it.
             readings[run["id"]] = result if ok else {"error": " ".join(result)}
@@ -722,7 +727,7 @@ def _render_findings(run, row):
                         st.link_button("Read more", reference)
                 if explain:
                     with _asking_ai("Explaining…", EXPLAIN_NOTICE):
-                        ok, result = _send("POST", f"/api/runs/{quote(run['id'], safe='')}/findings/"
+                        ok, result = _send("POST", f"{_run_path(run['app_id'], run['id'])}/findings/"
                                                    f"{quote(f['fingerprint'], safe='')}/explain", {},
                                            timeout=EXPLAIN_TIMEOUT)
                     explanations[cache_key] = result if ok else {"error": " ".join(result)}
@@ -777,7 +782,7 @@ def _render_technical(run):
         show = st.toggle("Show the scanner's own output", value=run.get("status") == "failed",
                          key=f"my_apps_output_{run['id']}")
         if show:
-            output = _get(f"/api/runs/{quote(run['id'], safe='')}/output", quiet=True) or {}
+            output = _get(f"{_run_path(run['app_id'], run['id'])}/output", quiet=True) or {}
             if output.get("cut") or run.get("output_cut"):
                 st.caption("Output was cut to the last 64 KB.")
             st.code(output.get("text") or "(empty)", language=None)
@@ -797,7 +802,7 @@ def _seconds(value):
 
 
 def _render_earlier_runs(run, row, board):
-    data = _get(f"/api/apps/{board['app']['id']}/runs?scanner={quote(run.get('scanner', ''), safe='')}", quiet=True)
+    data = _get(f"/api/v2/apps/{board['app']['id']}/runs?scanner={quote(run.get('scanner', ''), safe='')}", quiet=True)
     runs = (data or {}).get("runs") or []
     if len(runs) < 2:
         return
@@ -838,7 +843,7 @@ def _render_app(app_id):
         st.rerun()
 
     if st.session_state.get(EDIT_KEY):
-        app = _get(f"/api/apps/{app_id}")
+        app = _get(f"/api/v2/apps/{app_id}")
         if app is None:
             st.session_state.pop(EDIT_KEY, None)
             st.info("That app no longer exists.")
@@ -847,7 +852,7 @@ def _render_app(app_id):
         return
 
     def body():
-        board = _get(f"/api/apps/{app_id}/board")
+        board = _get(f"/api/v2/apps/{app_id}/board")
         if board is None:
             return None
         _render_card(board)

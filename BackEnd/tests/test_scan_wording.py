@@ -4,8 +4,8 @@ from datetime import datetime, timezone
 
 import pytest
 
-import scan_output
-import scan_wording as w
+from domains.app_health import scan_output
+from domains.app_health import scan_wording as w
 
 NOW = datetime(2026, 11, 23, 15, 0, tzinfo=timezone.utc)   # a Monday
 TZ = "America/New_York"

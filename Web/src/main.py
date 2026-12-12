@@ -1370,7 +1370,7 @@ connect_assistant = (
 )
 
 # My Apps (CORE-56, CORE-61): only while an app-scanner plugin is declared, which
-# BackEnd's /api/apps says (cached for the session by myAppsClient). Without one, the
+# BackEnd's /api/v2/apps says (cached for the session by myAppsClient). Without one, the
 # page isn't registered and the sidebar is exactly what it was.
 my_apps = (
     st.Page("aftercare-lib/myApps.py", title="🧩 My Apps", icon="🧩")

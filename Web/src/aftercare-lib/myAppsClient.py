@@ -18,7 +18,7 @@ SEVERITIES = ("critical", "high", "medium", "low", "info")
 def fetch_apps():
     """{available, apps} from BackEnd, or None when it can't be reached."""
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/apps", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/apps", headers=get_api_headers(), timeout=10)
     except requests.exceptions.RequestException:
         return None
     if response.status_code != 200:

@@ -250,7 +250,7 @@ class FolderEntry(BaseModel):
     @field_validator("path")
     @classmethod
     def _survey_would_accept(cls, value: str) -> str:
-        import apps  # the App survey's own rule, so a listed folder is always a savable answer
+        from domains.app_health import apps  # the App survey's own rule, so a listed folder is always a savable answer
         problem = apps.bad_folder_path(value)
         if problem:
             raise ValueError(problem)

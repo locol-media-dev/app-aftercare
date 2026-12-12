@@ -312,7 +312,7 @@ def _load(conn, app_id: str) -> Optional[dict]:
 
 def list_apps() -> List[dict]:
     """The user's apps, A–Z, each with its last-scan summary (scans.py)."""
-    import scans
+    from domains.app_health import scans
     conn = _connect()
     try:
         rows = conn.execute("SELECT id, name, survey_json, created_at, updated_at FROM apps "
@@ -338,7 +338,7 @@ def get_app(app_id: str) -> dict:
 
 
 def get_answers(app_id: str) -> Optional[dict]:
-    """The saved answers, or None. For building a run's target (plugins/app_scanner.py)."""
+    """The saved answers, or None. For building a run's target (service.py)."""
     conn = _connect()
     try:
         row = conn.execute("SELECT survey_json FROM apps WHERE id = ?", (app_id,)).fetchone()
@@ -397,10 +397,9 @@ def delete_app(app_id: str, user_id: str) -> dict:
     """Delete the app, its scanner settings and its runs, and tell the scanner plugins.
 
     The per-user rows go first. The shared schedule index and run index rows, and the
-    app.deleted events, are one shared-DB transaction afterwards (app_scanner.py).
+    app.deleted events, are one shared-DB transaction afterwards (service.forget_app).
     """
-    import scans
-    from plugins import app_scanner
+    from domains.app_health import scans, service
     conn = _connect()
     try:
         if _load(conn, app_id) is None:
@@ -410,5 +409,5 @@ def delete_app(app_id: str, user_id: str) -> dict:
         conn.commit()
     finally:
         conn.close()
-    app_scanner.forget_app(user_id, app_id, run_ids)
+    service.forget_app(user_id, app_id, run_ids)
     return {"id": app_id, "deleted": True}

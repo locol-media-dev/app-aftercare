@@ -3,7 +3,7 @@
 # Library module, not a Streamlit page. A browser can't give a page the full path of a
 # folder the user picks (that's a browser safety rule), and App Aftercare runs in
 # containers that can't see the owner's disk anyway. The app-scanner plugin can see the
-# folders the owner allowed for code scans, so BackEnd asks it (GET /api/app-folders,
+# folders the owner allowed for code scans, so BackEnd asks it (GET /api/v2/app-folders,
 # the scanner.folders call) and this dialog walks what it lists. Only folders a scan
 # can reach are offered, so a picked folder is one the scanners can use.
 #
@@ -30,7 +30,7 @@ def _fetch(path):
     """BackEnd's {folders, parent, truncated, message, available}. Never raises."""
     empty = {"folders": [], "parent": None, "truncated": False, "available": True}
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/app-folders", headers=get_api_headers(),
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/app-folders", headers=get_api_headers(),
                            params={"path": path} if path else None, timeout=TIMEOUT)
     except requests.exceptions.RequestException:
         return {**empty, "message": UNREACHABLE}

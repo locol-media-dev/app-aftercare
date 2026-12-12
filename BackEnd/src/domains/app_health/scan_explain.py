@@ -139,7 +139,7 @@ def redact(text: str, target: Optional[dict]) -> str:
 
 
 def _safe(text: str, target: Optional[dict], limit: int = 2000) -> str:
-    import scan_output
+    from domains.app_health import scan_output
     return scan_output.mask(redact(str(text or ""), target))[:limit]
 
 
@@ -154,7 +154,7 @@ def _file_name(location: str) -> str:
 
 
 def app_facts(answers: Optional[dict]) -> str:
-    import apps
+    from domains.app_health import apps
     import question_sets
     answers = answers or {}
     builder = answers.get("builder") or ""
@@ -170,8 +170,8 @@ def app_facts(answers: Optional[dict]) -> str:
 
 def run_inputs(run: dict, scanner: Optional[dict], answers: Optional[dict], output: str) -> dict:
     """The template values for explain_run. Pure, so tests can pin exactly what's sent."""
-    import apps
-    import scan_wording
+    from domains.app_health import apps
+    from domains.app_health import scan_wording
     target = apps.build_target(answers or {})
     scanner = scanner or {}
     comparison = run.get("comparison")
@@ -237,7 +237,7 @@ def comparison_text(run: dict) -> str:
     makes "new" or "gone" mean less than it seems (changed settings, an updated scanner,
     a run cut short). The template tells the model what to do with each.
     """
-    import scan_wording
+    from domains.app_health import scan_wording
     previous = run.get("previous")
     if not previous:
         return "There is no earlier finished check of this kind to compare with. Don't call anything new."
@@ -289,7 +289,7 @@ def _builder_place(answers: Optional[dict]) -> Optional[str]:
 
 def finding_inputs(finding: dict, scanner: Optional[dict], answers: Optional[dict]) -> dict:
     """The template values for explain_finding (CORE-60): no app name, path or URL."""
-    import apps
+    from domains.app_health import apps
     target = apps.build_target(answers or {})
     prompt = load_prompt("explain-finding")
     builder = (answers or {}).get("builder") or ""
@@ -351,12 +351,13 @@ async def _ask(prompt_name: str, values: dict) -> dict:
 async def explain_run(user_id: str, run_id: str, again: bool = False) -> dict:
     """What happened (CORE-63): the saved reading, or a new one (saved if it worked)."""
     from fastapi.concurrency import run_in_threadpool
-    import apps
-    import scans
+    from domains.app_health import apps
+    from domains.app_health import scans
+    from domains.app_health import repository
     from plugins import app_scanner
 
     def load():
-        conn = apps._connect()
+        conn = repository.connect()
         try:
             run = scans.run_with_findings(conn, run_id)
             output = scans.get_output(conn, run_id)
@@ -374,7 +375,7 @@ async def explain_run(user_id: str, run_id: str, again: bool = False) -> dict:
     if run.get("explanation") and not again:
         return {**run["explanation"], "saved": True}
 
-    conn = apps._connect()
+    conn = repository.connect()
     try:
         setting = scans.get_setting(conn, run["app_id"], run["scanner"])
     finally:
@@ -388,7 +389,7 @@ async def explain_run(user_id: str, run_id: str, again: bool = False) -> dict:
     answer = await _ask("explain-scan-run", run_inputs(run, scanner, answers, output))
 
     def save():
-        conn = apps._connect()
+        conn = repository.connect()
         try:
             scans.save_explanation(conn, run_id, answer["text"], answer["llm_label"])
             conn.commit()
@@ -402,12 +403,13 @@ async def explain_run(user_id: str, run_id: str, again: bool = False) -> dict:
 async def explain_finding(user_id: str, run_id: str, fingerprint: str) -> dict:
     """💡 Explain this (CORE-60). Regenerated on each click; not stored."""
     from fastapi.concurrency import run_in_threadpool
-    import apps
-    import scans
+    from domains.app_health import apps
+    from domains.app_health import scans
+    from domains.app_health import repository
     from plugins import app_scanner
 
     def load():
-        conn = apps._connect()
+        conn = repository.connect()
         try:
             run = scans.get_run(conn, run_id)
             findings = scans.findings_for(conn, run_id) if run else []

@@ -259,7 +259,7 @@ def steps_for(conn, run_id: str) -> List[dict]:
 
 def set_output(conn, run_id: str, raw: str, now: Optional[float] = None) -> None:
     """Replace the run's stored output with this (cleaned, masked, last 64 KB)."""
-    import scan_output
+    from domains.app_health import scan_output
     text, cut = scan_output.clean(raw)
     conn.execute(
         "INSERT INTO scan_run_output (run_id, text, cut, updated_at) VALUES (?, ?, ?, ?) "
