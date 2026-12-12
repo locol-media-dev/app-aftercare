@@ -150,57 +150,6 @@ def create_survey_page(survey, page_config):
                 default = [existing] if existing and existing in options else []
             survey.multiselect(q_text, key=field_key, id=field_key, options=options, default=default)
 
-def send_to_brainstorm_llm(survey_data, strategic_data=None):
-    """Send combined survey data to the brainstorm LLM endpoint"""
-    try:
-        # Combine both survey datasets
-        combined_data = {
-            "business_survey": survey_data,
-            "strategic_survey": strategic_data or {},
-            "timestamp": datetime.now().isoformat(),
-            "request_type": "content_brainstorm"
-        }
-        
-        # Send POST request to LLM endpoint
-        response = api_post(
-            f"{AFTERCARE_API_URL}/api/invoke-brainstorm-llm",
-            json=combined_data,
-            headers=get_api_headers(),
-            timeout=LLM_REQUEST_TIMEOUT
-        )
-        
-        if response.status_code == 200:
-            return {
-                "success": True,
-                "data": response.json(),
-                "message": "LLM brainstorming completed successfully!"
-            }
-        else:
-            return {
-                "success": False,
-                "error": f"HTTP {response.status_code}: {response.text}",
-                "message": "Failed to connect to brainstorm LLM"
-            }
-            
-    except requests.exceptions.ConnectionError:
-        return {
-            "success": False,
-            "error": "Connection refused",
-            "message": f"Could not connect to LLM server at {AFTERCARE_API_URL}. Please ensure the server is running."
-        }
-    except requests.exceptions.Timeout:
-        return {
-            "success": False,
-            "error": "Request timeout",
-            "message": f"LLM request timed out after {LLM_TIMEOUT_DESCRIPTION}."
-        }
-    except Exception as e:
-        return {
-            "success": False,
-            "error": str(e),
-            "message": f"Unexpected error: {str(e)}"
-        }
-
 def get_saved_story_ideas():
     """Retrieve previously saved story ideas from the backend"""
     try:
@@ -250,18 +199,18 @@ def create_story_project(idea):
     """Create a project from a story idea, pre-filled with the Generated Story survey.
 
     BackEnd builds the pre-fill from the saved business survey and the idea, and adds
-    the project without rewriting the project list (POST /api/projects, CORE-38), so the
+    the project without rewriting the project list (POST /api/v2/projects, CORE-38), so the
     web app and an AI assistant fill a new story project the same way.
     """
     try:
         response = api_post(
-            f"{AFTERCARE_API_URL}/api/projects",
+            f"{AFTERCARE_API_URL}/api/v2/projects",
             json={"name": idea.get('title') or None, "question_set": "Generated Story",
                   "story_idea_id": idea.get('id')},
             headers=get_api_headers(),
             timeout=10
         )
-        if response.status_code == 200:
+        if response.status_code == 201:
             return response.json().get("id")
         return None
     except requests.exceptions.ConnectionError:

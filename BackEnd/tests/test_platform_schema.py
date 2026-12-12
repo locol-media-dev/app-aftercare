@@ -15,7 +15,9 @@ _CREATE = re.compile(r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[\"`]?(\w+)[\"`
 
 # The only files allowed to create tables: the per-user migrations and the shared DB.
 # Created by an early migration and dropped by a later one.
-DROPPED_TABLES = {"query_history"}   # migration 2, step 3: replaced by draft_versions
+DROPPED_TABLES = {"query_history",   # migration 2, step 3: replaced by draft_versions
+                  # migration 3, step 4: replaced by post_ideas, idea_stars, idea_snippets
+                  "project_brainstorm_ideas", "item_stars", "brainstorm_content_snippets", "items"}
 
 SCHEMA_FILES = {
     "aftercare_platform/db/migrations.py",
@@ -113,7 +115,7 @@ def test_a_new_account_has_every_table_before_its_first_request(registered_user)
 
     user_id = registered_user()
     conn = sqlite3.connect(db_manager.get_user_db_path(user_id))
-    assert {"voices", "item_stars", "apps", "scan_runs", "draft_versions"} <= _tables(conn)
+    assert {"voices", "idea_stars", "post_ideas", "apps", "scan_runs", "draft_versions"} <= _tables(conn)
     assert "query_history" not in _tables(conn)   # dropped by migration 2 (step 3)
     assert migrations.schema_version(conn) == migrations.LATEST_VERSION
     # Seeded defaults are still copied in.
@@ -123,7 +125,7 @@ def test_a_new_account_has_every_table_before_its_first_request(registered_user)
 
 def test_reads_on_a_new_account_change_nothing(registered_user):
     import db_manager
-    import item_stars
+    from domains.campaigns import public as campaigns
     import voice_manager
 
     user_id = registered_user()
@@ -139,7 +141,8 @@ def test_reads_on_a_new_account_change_nothing(registered_user):
     before = fingerprint()
     with db_manager.user_context(user_id):
         voice_manager.get_voices()
-        item_stars.working_items()
+        campaigns.working_list()
+        campaigns.list_projects()
         voice_manager.get_project_voice("no-such-project")
     assert fingerprint() == before
 

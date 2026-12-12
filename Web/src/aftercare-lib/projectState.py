@@ -9,6 +9,7 @@ import os
 import yaml
 import requests
 import streamlit as st
+from urllib.parse import quote
 from apiClient import api_get
 from apiClient import AFTERCARE_API_URL, get_api_headers
 
@@ -16,7 +17,8 @@ from apiClient import AFTERCARE_API_URL, get_api_headers
 def get_project_data(project_id):
     """Get project data from the API"""
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/get-project?id={project_id}", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/projects/{quote(project_id, safe='')}",
+                           headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             return response.json()
         else:
@@ -107,14 +109,13 @@ def load_strategic_questions(question_set_name=None):
 def get_project_brainstorming_ideas(project_id):
     """Get brainstorming ideas for a specific project"""
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/get-project-brainstorming-ideas",
-                               params={"project_id": project_id},
-                               headers=get_api_headers(),
-                               timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/projects/{quote(project_id, safe='')}/ideas",
+                           headers=get_api_headers(),
+                           timeout=10)
         if response.status_code == 200:
-            return response.json()
+            return response.json().get("items", [])
         else:
-            return {}
+            return []
     except requests.exceptions.ConnectionError:
         st.error(f"Could not connect to server at {AFTERCARE_API_URL}")
         return {}

@@ -100,7 +100,5 @@ def test_pipeline_steps_use_the_chosen_llm(user_db, monkeypatch, module, call):
         asyncio.run(target.brainstorm_agent_invoke(BrainstormRequest(
             project_id="p", business_survey={}, strategic_survey={})))
     elif call == "snippet":
-        monkeypatch.setattr(target, "save_brainstorm_content_snippet", lambda *a, **k: None)
-        asyncio.run(target.idea_brainstorm_invoke(
-            target.IdeaBrainstormRequest(idea_id="i", prompt="Suggest headlines")))
+        asyncio.run(target.brainstorm_on_idea({"title": "t"}, "Suggest headlines"))
     assert used == ["claude-x"]

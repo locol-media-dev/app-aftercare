@@ -16,13 +16,12 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from jwt_auth import get_current_user_from_token, get_user_from_header
 
-from models import DropDowndropdownList,SaveProjectRequest,LLMConfig,LLMConfigUpdate,ChannelConfig,ChannelConfigUpdate,PromptConfig,PromptConfigUpdate
+from models import SaveProjectRequest,LLMConfig,LLMConfigUpdate,ChannelConfig,ChannelConfigUpdate,PromptConfig,PromptConfigUpdate
 from config_manager import (
     get_all_llms, create_llm, update_llm, delete_llm,
     get_all_channels, create_channel, update_channel, delete_channel,
     get_all_prompts, create_prompt, update_prompt, delete_prompt
 )
-from brainstorm_models import BrainstormRequest, SaveBrainstormIdeasRequest, SaveBrainstormIdeasResponse
 from business_models import SaveBusinessSurveyRequest, GetBusinessSurveyResponse
 from user_models import (
     RegisterUserRequest, RegisterUserResponse, LoginUserRequest, LoginUserResponse,
@@ -30,19 +29,16 @@ from user_models import (
     ResendHoldLinkRequest, ResendHoldLinkResponse,
 )
 from rag_run import content_agent_create
-from brainstorm_agent import brainstorm_agent_create, brainstorm_agent_invoke
+from brainstorm_agent import brainstorm_agent_create
 from story_creation_models import StoryCreationRequest
 from story_creation_agent import story_creation_agent_create, story_creation_agent_invoke
 from story_ideas import get_story_ideas
 from find_your_voice import find_your_voice_invoke, FindYourVoiceRequest
-from brainstorm_content_snippet import idea_brainstorm_invoke, IdeaBrainstormRequest, get_brainstorm_content_snippets
 from voice_manager import (
     SaveVoiceRequest, UpdateVoiceRequest, SetProjectVoiceRequest,
     save_voice, get_voices, update_voice, delete_voice,
     get_project_voice, set_project_voice,
 )
-from persist_data import save_project_data, get_project_data
-from project_brainstorming_ideas import get_project_brainstorming_ideas_endpoint, save_project_brainstorming_ideas_endpoint
 from business_survey import save_business_survey_data, get_business_survey_data
 from user_management import register_user as register_user_db, login_user as login_user_db
 from db_manager import set_current_user, get_current_user, get_db_connection, ensure_user_defaults_seeded
@@ -59,8 +55,9 @@ from plugins import ui_submissions as plugin_ui_submissions
 from plugins.service_api import build_router as build_plugin_router
 from mcp_server import runtime as mcp_runtime
 from prompt import get_prompt_templates
+from api.v2 import campaigns as api_v2_campaigns
 from api.v2 import drafting as api_v2_drafting
-from buttons_handler import get_projects,persist_projects,get_items,persist_items,get_channels,get_llms
+from buttons_handler import get_channels,get_llms
 
 
 @asynccontextmanager
@@ -218,28 +215,9 @@ async def ensure_user_context(user_id: str = Depends(get_current_user_from_token
 async def _get_prompt_templates(selected: str, user_id: str = Depends(ensure_user_context)):
     return get_prompt_templates(selected)
 
-@app.post("/api/persist-projects/")
-async def _persist_projects(body: DropDowndropdownList, user_id: str = Depends(ensure_user_context)):
-    """Replace the whole project list (renames, reordering). Last writer wins: a list
-    loaded before another client added a project deletes it. Create projects with
-    POST /api/projects instead (CORE-38)."""
-    return persist_projects(body.dropdownList)
-
-@app.get("/api/get-projects/")
-async def _get_projects(user_id: str = Depends(ensure_user_context)):
-    return get_projects()
-
-@app.post("/api/persist-items/")
-async def _persist_items(
-    body: DropDowndropdownList,
-    parent: str = Query(default=""),
-    user_id: str = Depends(ensure_user_context)
-    ):
-    return persist_items(parent,body.dropdownList)
-
-@app.get("/api/get-items/{parent}")
-async def _get_items(parent: str, user_id: str = Depends(ensure_user_context)):
-    return get_items(parent)
+# Projects and post ideas moved to /api/v2 in step 4 (api/v2/campaigns.py):
+# /api/persist-projects/ (E-007, the replace-the-whole-list save), /api/get-projects/,
+# /api/persist-items/ and /api/get-items/{parent} are gone. The editor lists post ideas.
 
 @app.get("/api/get-channels/")
 async def _get_channels(user_id: str = Depends(ensure_user_context)):
@@ -292,29 +270,6 @@ async def _get_llm_providers(user_id: str = Depends(ensure_user_context)):
     from starlette.concurrency import run_in_threadpool
     from plugins.llm_provider import provided_llms
     return {"providers": await run_in_threadpool(provided_llms, user_id)}
-
-
-class StarUpdate(BaseModel):
-    starred: bool
-
-
-@app.put("/api/projects/{project_id}/ideas/{idea_id}/star")
-async def _set_idea_star(project_id: str, idea_id: str, body: StarUpdate,
-                         user_id: str = Depends(ensure_user_context)):
-    """Star or unstar a post idea - the user's "working on" marker (CORE-44). Idempotent."""
-    from item_stars import set_star
-    return await run_in_threadpool(set_star, project_id, idea_id, body.starred)
-
-
-@app.get("/api/working-items")
-async def _get_working_items(recent_limit: Optional[int] = Query(None, ge=1, le=100),
-                             user_id: str = Depends(ensure_user_context)):
-    """Starred ideas and the most recently worked-on ones, across projects (CORE-44).
-
-    recent_limit is clamped to 1-20; unset uses AFTERCARE_RECENT_ITEMS_LIMIT (default 5).
-    """
-    from item_stars import working_items
-    return await run_in_threadpool(working_items, recent_limit)
 
 
 class StartPageUpdate(BaseModel):
@@ -475,12 +430,6 @@ async def _open_brainstorm_agent(llm: str, user_id: str = Depends(ensure_user_co
     """Validate that the selected LLM is usable for brainstorming. Retains nothing."""
     return _llm_config_summary(brainstorm_agent_create(llm))
 
-@app.post("/api/invoke-brainstorm-llm")
-@limiter.limit(LLM_RATE_LIMIT, key_func=_user_rate_limit_key)
-async def _invoke_brainstorm_agent(request: Request, body: BrainstormRequest, user_id: str = Depends(ensure_user_context)):
-    response = await brainstorm_agent_invoke(body)
-    return response
-
 @app.get("/api/open-story-creation-agent/{llm}")
 async def _open_story_creation_agent(llm: str, user_id: str = Depends(ensure_user_context)):
     """Validate that the selected LLM is usable for story creation. Retains nothing."""
@@ -502,18 +451,6 @@ async def _find_your_voice(request: Request, body: FindYourVoiceRequest, user_id
     """Analyse pasted writing samples and recommend a voice prompt (CORE-31)."""
     response = await find_your_voice_invoke(body)
     return response
-
-@app.post("/api/brainstorm-idea")
-@limiter.limit(LLM_RATE_LIMIT, key_func=_user_rate_limit_key)
-async def _brainstorm_idea(request: Request, body: IdeaBrainstormRequest, user_id: str = Depends(ensure_user_context)):
-    """Brainstorm on a campaign idea using a custom prompt"""
-    response = await idea_brainstorm_invoke(body)
-    return response
-
-@app.get("/api/brainstorm-content-snippets")
-async def _get_brainstorm_content_snippets(idea_id: str = Query(..., description="Parent idea ID"), user_id: str = Depends(ensure_user_context)):
-    """Get all brainstorm content snippets for a given campaign idea"""
-    return get_brainstorm_content_snippets(idea_id)
 
 @app.post("/api/voices")
 async def _save_voice(body: SaveVoiceRequest, user_id: str = Depends(ensure_user_context)):
@@ -541,40 +478,19 @@ async def _set_project_voice(project_id: str, body: SetProjectVoiceRequest, user
     """Select (or clear, with a null voice_id) the voice a project generates in"""
     return set_project_voice(project_id, body)
 
-class ProjectCreate(BaseModel):
-    name: Optional[str] = Field(None, max_length=500)
-    question_set: str = Field(..., max_length=200)
-    story_idea_id: Optional[str] = Field(None, max_length=100)
-
-
-@app.post("/api/projects")
-async def _create_project(body: ProjectCreate, user_id: str = Depends(ensure_user_context)):
-    """Add one campaign project (CORE-38). Unlike /api/persist-projects, which rewrites the
-    whole list, this never touches another project, so two tabs or the web app and an
-    assistant can't delete each other's. Pre-fills Generated Story from a story idea."""
-    from project_creation import create_project
-    return await run_in_threadpool(create_project, body.name, body.question_set, body.story_idea_id)
-
-
 @app.post("/api/save-project")
 async def _save_project(body: SaveProjectRequest, user_id: str = Depends(ensure_user_context)):
-    """Save project survey data"""
-    result = save_project_data(body.project_id, body.survey_type, body.survey_data, body.question_set)
-    return result
+    """Save a project's survey answers. 404 for an unknown project. The question set is
+    the one fixed when the project was created: one sent here is ignored (BR-CAMP-02).
+    Moves to PATCH /api/v2/projects/{id}/survey with validation in a later step."""
+    from domains.campaigns import public as campaigns
+    return await run_in_threadpool(campaigns.save_survey, body.project_id, body.survey_type,
+                                   body.survey_data)
 
-@app.get("/api/get-project")
-async def _get_project(id: str = Query(..., description="Project ID"), user_id: str = Depends(ensure_user_context)):
-    """Get project data by ID"""
-    result = get_project_data(id)
-    return result
-
-@app.get("/api/get-project-brainstorming-ideas")
-async def get_project_brainstorming_ideas_route(project_id: str = Query(..., description="Project ID"), user_id: str = Depends(ensure_user_context)):
-    return await get_project_brainstorming_ideas_endpoint(project_id, user_id)
-
-@app.post("/api/save-project-brainstorming-ideas", response_model=SaveBrainstormIdeasResponse)
-async def save_project_brainstorming_ideas_route(request: SaveBrainstormIdeasRequest, user_id: str = Depends(ensure_user_context)):
-    return await save_project_brainstorming_ideas_endpoint(request, user_id)
+# GET /api/get-project, /api/get-project-brainstorming-ideas, POST /api/projects,
+# /api/save-project-brainstorming-ideas, /api/invoke-brainstorm-llm, /api/brainstorm-idea,
+# /api/brainstorm-content-snippets, the star and /api/working-items moved to /api/v2 in
+# step 4 (api/v2/campaigns.py).
 
 @app.post("/api/save-business-survey")
 async def _save_business_survey(body: SaveBusinessSurveyRequest, user_id: str = Depends(ensure_user_context)):
@@ -929,6 +845,9 @@ async def _run_all_scanners(request: Request, app_id: str, user_id: str = Depend
 # valid (plugins/service_api.py).
 app.include_router(build_plugin_router(limiter))
 # D3 drafting (step 3). The draft batch shares the batch limit, revise the LLM limit.
+app.include_router(api_v2_campaigns.build_router(
+    limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key,
+    llm_limit=LLM_RATE_LIMIT))
 app.include_router(api_v2_drafting.build_router(
     limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key,
     llm_limit=LLM_RATE_LIMIT, batch_limit=LLM_BATCH_RATE_LIMIT))

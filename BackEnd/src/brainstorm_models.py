@@ -75,33 +75,3 @@ if __name__ == "__main__":
     schema = BrainstormRequest.model_json_schema()
     print("\nJSON Schema:")
     print(json.dumps(schema, indent=2))
-
-
-class BrainstormIdea(BaseModel):
-    """Individual brainstorm idea object"""
-    id: str
-    title: str
-    description: str
-    content_type: str
-    platform: str
-    goal: str
-
-
-class SaveBrainstormIdeasRequest(BaseModel):
-    """Request object for the save-project-brainstorming-ideas endpoint"""
-    project_id: str = Field(..., description="The project ID to save ideas for")
-    brainstorm_ideas: List[BrainstormIdea] = Field(..., description="Array of brainstorm idea objects")
-    timestamp: str = Field(default_factory=lambda: datetime.now().isoformat())
-    
-    class Config:
-        json_encoders = {
-            datetime: lambda v: v.isoformat()
-        }
-
-
-class SaveBrainstormIdeasResponse(BaseModel):
-    """Response object for the save-project-brainstorming-ideas endpoint"""
-    success: bool
-    message: str
-    error: Optional[str] = None
-

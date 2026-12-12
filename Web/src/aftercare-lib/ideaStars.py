@@ -7,6 +7,7 @@ another page would run it.
 """
 
 import requests
+from urllib.parse import quote
 import streamlit as st
 
 from apiClient import AFTERCARE_API_URL, api_put, get_api_headers
@@ -46,7 +47,7 @@ def set_idea_star(project_id, idea_id, starred):
     """
     try:
         response = api_put(
-            f"{AFTERCARE_API_URL}/api/projects/{project_id}/ideas/{idea_id}/star",
+            f"{AFTERCARE_API_URL}/api/v2/projects/{quote(project_id, safe='')}/ideas/{quote(idea_id, safe='')}/star",
             json={"starred": bool(starred)},
             headers=get_api_headers(),
             timeout=10,

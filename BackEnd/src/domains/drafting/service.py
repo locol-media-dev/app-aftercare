@@ -2,8 +2,9 @@
 (mcp_server/draft_tools.py) and the idea card all come through here, so they agree on
 what a draft is and which one is current.
 
-Reads ideas, surveys, channels, templates and voices through the modules that own them
-today. Those calls become the other domains' public APIs as steps 4-9 move them.
+Reads ideas and projects through D2 campaigns' public API (step 4), and surveys,
+channels, templates and voices through the modules that own them today. Those calls
+become the other domains' public APIs as steps 5-9 move them.
 """
 import logging
 import os
@@ -49,14 +50,13 @@ def _problem(status: int, code: str, message: str) -> HTTPException:
 # ---- what drafting reads from the other domains ---------------------------------------
 
 def _ideas(project_id: str) -> Dict[str, dict]:
-    from project_brainstorming_ideas import get_raw_ideas
-    return {idea["id"]: idea for idea in get_raw_ideas(project_id)}
+    from domains.campaigns import public as campaigns
+    return campaigns.raw_ideas(project_id)
 
 
 def _require_project(project_id: str) -> None:
-    from buttons_handler import get_projects
-    if not any(p.get("id") == project_id for p in get_projects()):
-        raise _problem(404, "project_not_found", "No project with that id.")
+    from domains.campaigns import public as campaigns
+    campaigns.require_project(project_id)
 
 
 def require_idea(project_id: str, idea_id: str) -> dict:
@@ -98,25 +98,6 @@ def _context(project_id: str) -> str:
     if strategic:
         parts.append(f"Strategic Survey: {strategic}")
     return "\n".join(parts)
-
-
-def _keep_editor_items(project_id: str, ideas: List[dict]) -> None:
-    """Until step 4 drops `items`, the Content Editor's idea dropdown lists a project's
-    items rows, so a drafted idea needs one (what the original draft batch wrote)."""
-    from datetime import datetime
-    from buttons_handler import get_items, persist_items
-    from models import DropDownItem
-    existing = {i.get("id"): i for i in get_items(project_id) if i.get("id")}
-    if all(idea["id"] in existing for idea in ideas):
-        return
-    now = datetime.now().isoformat()
-    rows = [DropDownItem(id=i["id"], name=i.get("name") or "", parent=project_id,
-                         create_datetime=i.get("create_datetime") or now, replace_datetime=now)
-            for i in existing.values()]
-    rows += [DropDownItem(id=idea["id"], name=idea.get("title") or "", parent=project_id,
-                          create_datetime=now, replace_datetime=now)
-             for idea in ideas if idea["id"] not in existing]
-    persist_items(project_id, rows)
 
 
 async def _write(prompt_text: str, llm_id: Optional[str], voice_id: Optional[str]):
@@ -352,10 +333,4 @@ async def draft_batch(project_id: str, idea_ids: List[str], voice_id: Optional[s
             except Exception as e:   # progress is a courtesy; never fail the batch for it
                 logger.warning("Progress report failed: %s", e)
 
-    drafted = [ideas[r["idea_id"]] for r in results if r["status"] == "drafted"]
-    if drafted:
-        try:
-            _keep_editor_items(project_id, drafted)
-        except Exception as e:
-            logger.warning("Could not add drafted ideas to the editor's list: %s", e)
     return results

@@ -255,7 +255,7 @@ def test_switched_off_at_runtime_means_404(mcp_env, monkeypatch):
 
 
 def test_rest_routes_are_unaffected(mcp_env):
-    assert mcp_env.get("/api/get-projects/").status_code in (401, 403)
+    assert mcp_env.get("/api/v2/projects").status_code in (401, 403)
 
 
 # ---- guard -----------------------------------------------------------------

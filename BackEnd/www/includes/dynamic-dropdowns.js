@@ -47,13 +47,18 @@ function autoSelectFromUrlParams(projectData, urlParams) {
 // Process URL parameters on page load (including JWT)
 const urlParams = getUrlParameters();
 
-fetch('/api/get-projects/', {
+// The project and idea lists are read-only here (v2 refactor step 4): projects are
+// created, renamed and deleted on the Campaign Projects page, and an idea is a post
+// idea of its project - the editor never rewrites either list. It used to send its
+// whole list back to /api/persist-projects/, so a stale copy deleted projects.
+fetch('/api/v2/projects', {
     method: 'GET',
     headers: getAPIHeaders()
     }).then(res => res.json())
-    .then(res => {
-        projectDropdown = new Dropdown('locol-project',persistProjects,refreshItemDropdown,res);
-        itemDropdown = new Dropdown('locol-item', persistItems,checkItemLLMChannelCombos, []);
+    .then(body => {
+        const res = (body.items || []).map(p => ({ id: p.id, name: p.name }));
+        projectDropdown = new Dropdown('locol-project', doNothing, refreshItemDropdown, res, readOnly=true);
+        itemDropdown = new Dropdown('locol-item', doNothing, checkItemLLMChannelCombos, [], readOnly=true);
         
         // Auto-select project and item from URL parameters
         if (urlParams.project_id || urlParams.item_id) {
@@ -104,40 +109,10 @@ fetch('/api/get-llms/', {
       );
   }
 
-function persistProjects(jsonArray) {
-  return persistDropdownList("persist-projects",jsonArray)
-}
-function persistItems(jsonArray) {
-  return persistDropdownList("persist-items",jsonArray,projectDropdown.selectedEntry)
-} 
 function doNothing() {
   return 
 } 
 
-function persistDropdownList(dropdown,jsonArray,parent) {
-  let parent_str = parent ? `?parent=${parent}` : ""
-    return fetch(`/api/${dropdown}/${parent_str}`, {
-      method: 'POST', // HTTP method
-      headers: getAPIHeaders(),
-      body: JSON.stringify(
-        {
-           "dropdownList":  jsonArray
-        }
-        
-    ), // Convert the JSON array to a string
-    })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
-        }
-        return response.json(); // Assuming the server returns a JSON response
-      })
-      .catch((error) => {
-        console.error(`Error posting JSON array: ${error.message}`);
-        throw error; // Re-throw the error for further handling
-      });
-  }
-  
   function refreshItemDropdown(selected) {
     // Clear item, channel, and LLM selections when a new project is selected
     // Use setTimeout to ensure dropdowns are initialized
@@ -145,11 +120,13 @@ function persistDropdownList(dropdown,jsonArray,parent) {
       clearItemChannelLLMSelections();
     }, 100);
     
-    fetch(`/api/get-items/${selected}`, {
+    fetch(`/api/v2/projects/${encodeURIComponent(selected)}/ideas`, {
       method: 'GET',
       headers: getAPIHeaders()
       }).then(res => res.json())
-      .then(res => {
+      .then(body => {
+          // The project's post ideas, in order: the same list Campaign Projects shows (L-01).
+          const res = (body.items || []).map(i => ({ id: i.id, name: i.title, parent: selected }));
           // First refresh the dropdown with the new items
           itemDropdown.refreshDropdown(selected,res);
           

@@ -6,13 +6,11 @@ import pytest
 
 import assistant_tokens
 import db_manager
-import item_stars
 from business_models import SaveBusinessSurveyRequest
 from business_survey import save_business_survey_data
-from buttons_handler import persist_projects
-from models import DropDownItem
 from persist_data import save_project_data
-from project_brainstorming_ideas import save_project_brainstorm_ideas
+from domains.campaigns import public as campaigns
+from drafting_helpers import seed_project
 from voice_manager import SaveVoiceRequest, SetProjectVoiceRequest, save_voice, set_project_voice
 
 
@@ -28,11 +26,10 @@ def campaign(mcp):
         save_business_survey_data(SaveBusinessSurveyRequest(
             survey_data={"business_name": "Hill Bakery", "industry": "Food"},
             timestamp="2026-11-01T10:00:00"))
-        persist_projects([DropDownItem(id="p1", name="Bakery campaign")])
         save_project_data("p1", "project_survey",
                           {"q1_p1": {"value": "Summary", "timestamp": "t"}, "q2_p1": "Sourdough"},
                           "Generated Story")
-        save_project_brainstorm_ideas("p1", [
+        seed_project("p1", name="Bakery campaign", ideas=[
             {"id": "i1", "title": "Why I bake", "description": "Intro", "content_type": "story",
              "platform": "Blog", "goal": "introduce"},
             {"id": "i2", "title": "The oven fire", "description": "d", "content_type": "story",
@@ -45,7 +42,7 @@ def campaign(mcp):
         _history("p1", "i2", "2026-11-02T10:00:00", "<p>First <strong>draft</strong></p>")
         _history("p1", "i2", "2026-11-03T10:00:00", "<h2>Fire</h2><p>Second</p>",
                  origin="assistant_revised")
-        item_stars.set_star("p1", "i3", True)
+        campaigns.set_star("p1", "i3", True)
     return mcp
 
 

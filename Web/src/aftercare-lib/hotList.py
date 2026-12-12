@@ -1,7 +1,7 @@
 """🔥 Hot List: the ideas I've starred and the ones I worked on last (CORE-46, CORE-47).
 
 The same two lists "Catch me up" hands an assistant over MCP: both read
-GET /api/working-items with no recent_limit, so they can't drift apart. Read fresh on
+GET /api/v2/working-list with no recent, so they can't drift apart. Read fresh on
 every render (no session cache), so a star set over MCP or in another tab is here on
 the next rerun.
 
@@ -27,7 +27,7 @@ HEADERS = ["", "Idea", "Project", "Channel", "Draft", "Last worked on", ""]
 def _fetch_working_items():
     """{starred, recent, truncated}, or None when it can't be loaded."""
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/working-items", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/working-list", headers=get_api_headers(), timeout=10)
     except requests.exceptions.RequestException:
         return None
     if response.status_code != 200:

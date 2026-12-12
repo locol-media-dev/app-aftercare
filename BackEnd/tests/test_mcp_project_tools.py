@@ -9,8 +9,6 @@ import db_manager
 import main
 from business_models import SaveBusinessSurveyRequest
 from business_survey import save_business_survey_data
-from buttons_handler import get_projects, persist_projects
-from models import DropDownItem
 from persist_data import get_project_data
 from story_ideas import save_story_idea
 from voice_manager import SaveVoiceRequest, save_voice
@@ -31,21 +29,12 @@ def story(mcp):
     return mcp
 
 
-def test_add_project_touches_no_other_row(user_db):
-    from project_creation import add_project
-    persist_projects([DropDownItem(id="old", name="Old")])
-    add_project("new", "New")
-    assert {p["id"] for p in get_projects()} == {"old", "new"}
-
-
-def test_a_stale_list_save_is_last_writer_wins(user_db):
-    """Documents why Web now creates with POST /api/projects: the old path drops rows."""
-    from project_creation import add_project
-    stale = [DropDownItem(id="old", name="Old")]
-    persist_projects(stale)
-    add_project("from-assistant", "Assistant's project")
-    persist_projects(stale)  # a tab that loaded the list earlier, renaming something
-    assert {p["id"] for p in get_projects()} == {"old"}
+def test_create_touches_no_other_project(user_db):
+    from domains.campaigns import public as campaigns
+    from domains.campaigns import repository
+    repository.insert_project("old", "Old")
+    campaigns.create_project("New", "Tell your story")
+    assert [p["name"] for p in campaigns.list_projects()["items"]] == ["Old", "New"]
 
 
 def test_story_project_is_prefilled_like_the_web_app(story):
@@ -62,9 +51,9 @@ def test_story_project_is_prefilled_like_the_web_app(story):
 def test_rest_route_and_tool_agree(story, jwt_keys):
     from jwt_utils import create_jwt_token
     http = TestClient(main.app)
-    response = http.post("/api/projects", json={"question_set": "Generated Story", "story_idea_id": "s1"},
+    response = http.post("/api/v2/projects", json={"question_set": "Generated Story", "story_idea_id": "s1"},
                          headers={"Authorization": f"Bearer {create_jwt_token(story.user_id)}"})
-    assert response.status_code == 200
+    assert response.status_code == 201
     via_tool = story.call("create_project", story_idea_id="s1")
     assert via_tool["note"].startswith("You already had a project with this name")
     with _as(story):

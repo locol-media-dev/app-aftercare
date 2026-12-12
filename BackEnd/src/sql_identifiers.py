@@ -7,7 +7,7 @@ fixed set of names rather than whatever the caller happened to pass.
 """
 
 # Whitelist of allowed table names to prevent SQL injection
-ALLOWED_TABLES = {'projects', 'items', 'channels', 'llms', 'prompts', 'project_data', 'channel_tags', 'prompt_tags'}
+ALLOWED_TABLES = {'projects', 'channels', 'llms', 'prompts', 'project_data', 'channel_tags', 'prompt_tags'}
 
 
 def validate_table_name(table_name: str) -> str:

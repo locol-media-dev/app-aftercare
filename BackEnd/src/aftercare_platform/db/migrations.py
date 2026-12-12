@@ -327,10 +327,75 @@ def _v2_draft_versions(cur: sqlite3.Cursor) -> None:
     cur.execute("DROP TABLE IF EXISTS query_history")
 
 
+def _v3_campaigns(cur: sqlite3.Cursor) -> None:
+    """Step 4, D2 campaigns (04a §2.2). A project's post ideas become one row each in
+    post_ideas, ordered by position, instead of JSON blobs rewritten by a replace-all
+    save; idea_list_versions carries the list's version for If-Match. Stars and
+    snippets get project-scoped tables of their own. items (the Content Editor's copy
+    of the idea list, L-01) is dropped: the editor lists post_ideas. Rows of the tables
+    replaced here are not carried over (NFR-DATA-01).
+
+    An idea stores its channel's id, not its name, so renaming a channel keeps its
+    ideas (Q7). projects gains archived_at."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS post_ideas (
+            id TEXT NOT NULL,
+            project_id TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            content_type TEXT NOT NULL DEFAULT '',
+            channel_id TEXT NOT NULL DEFAULT '',
+            goal TEXT NOT NULL DEFAULT '',
+            role TEXT NOT NULL DEFAULT 'post' CHECK (role IN ('introduction', 'post')),
+            origin TEXT NOT NULL DEFAULT 'manual' CHECK (origin IN ('generated', 'manual')),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (project_id, id)
+        )
+    """)
+    cur.execute("""
+        CREATE INDEX IF NOT EXISTS post_ideas_by_position ON post_ideas (project_id, position)
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS idea_list_versions (
+            project_id TEXT PRIMARY KEY,
+            version INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS idea_stars (
+            project_id TEXT NOT NULL,
+            idea_id TEXT NOT NULL,
+            starred_at TEXT NOT NULL,
+            PRIMARY KEY (project_id, idea_id)
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS idea_snippets (
+            id TEXT PRIMARY KEY,
+            project_id TEXT NOT NULL,
+            idea_id TEXT NOT NULL,
+            prompt TEXT NOT NULL,
+            response TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+    """)
+    cur.execute("""
+        CREATE INDEX IF NOT EXISTS idea_snippets_by_idea ON idea_snippets (project_id, idea_id, created_at)
+    """)
+    columns = {row[1] for row in cur.execute("PRAGMA table_info(projects)").fetchall()}
+    if "archived_at" not in columns:
+        cur.execute("ALTER TABLE projects ADD COLUMN archived_at TEXT")
+    for table in ("project_brainstorm_ideas", "item_stars", "brainstorm_content_snippets", "items"):
+        cur.execute(f"DROP TABLE IF EXISTS {table}")
+
+
 # Index n holds the migration that takes a file from version n to n + 1.
 MIGRATIONS: List[Callable[[sqlite3.Cursor], None]] = [
     _v1_initial_schema,
     _v2_draft_versions,
+    _v3_campaigns,
 ]
 
 LATEST_VERSION = len(MIGRATIONS)

@@ -226,7 +226,7 @@ def test_credentials_dont_cross(mcp):
                                  headers={"Authorization": f"Bearer {jwt}",
                                           "Accept": "application/json, text/event-stream"})
     assert mcp_with_jwt.status_code == 401
-    rest_with_token = mcp.http.get("/api/get-projects/", headers={"Authorization": f"Bearer {mcp.token}"})
+    rest_with_token = mcp.http.get("/api/v2/projects", headers={"Authorization": f"Bearer {mcp.token}"})
     assert rest_with_token.status_code in (401, 403)
 
 

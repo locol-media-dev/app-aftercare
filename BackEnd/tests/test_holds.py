@@ -120,7 +120,7 @@ def _get_projects(user_id):
 
     token = create_jwt_token(user_id)
     return TestClient(main.app).get(
-        "/api/get-projects/", headers={"Authorization": f"Bearer {token}"}
+        "/api/v2/projects", headers={"Authorization": f"Bearer {token}"}
     )
 
 

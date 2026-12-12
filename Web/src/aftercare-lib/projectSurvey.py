@@ -11,7 +11,7 @@ import os
 import pandas as pd
 from urllib.parse import quote
 from uuid_utils import uuid7
-from apiClient import api_get, api_post, api_put
+from apiClient import api_delete, api_get, api_patch, api_post, api_put
 from apiClient import (
     AFTERCARE_API_URL,
     AFTERCARE_WWW_URL,
@@ -169,9 +169,11 @@ def get_projects():
     global global_dropdown_list
     
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/get-projects", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/projects", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
-            data = response.json()
+            data = [{"id": p["id"], "name": p["name"], "create_datetime": p.get("created_at"),
+                     "replace_datetime": p.get("updated_at")}
+                    for p in response.json().get("items", [])]
             global_dropdown_list = DropDowndropdownList.from_dict(data)
             return global_dropdown_list
         else:
@@ -229,40 +231,37 @@ def save_project_data(project_id, survey_type, survey_data, question_set=None):
         return {"success": False, "message": f"Error saving project: {str(e)}"}
 
 def create_new_project(project_name, question_set_name):
-    """Create a new project with POST /api/projects and add it to the local list.
+    """Create a new project with POST /api/v2/projects and add it to the local list.
 
-    BackEnd adds one row and touches no other project (CORE-38). This used to append to
-    the in-session list and send the whole list to /api/persist-projects, which deletes
-    and re-inserts every project - so a list loaded before another tab, or an AI
-    assistant, created a project would delete it.
+    BackEnd adds one row and touches no other project (CORE-38); there is no route
+    that rewrites the whole project list any more (step 4).
     """
     try:
         if st.session_state.dropdown_list is None:
             st.session_state.dropdown_list = DropDowndropdownList()
 
         response = api_post(
-            f"{AFTERCARE_API_URL}/api/projects",
+            f"{AFTERCARE_API_URL}/api/v2/projects",
             json={"name": project_name, "question_set": question_set_name},
             headers=get_api_headers(),
             timeout=10,
         )
-        if response.status_code != 200:
-            st.error(f"Failed to create project: HTTP {response.status_code}")
+        if response.status_code != 201:
+            st.error(f"Couldn't create the project: {problem_message(response)}")
             return None
 
         created = response.json()
         new_item = DropDownItem(
             id=created["id"],
             name=created["name"],
-            parent=created.get("parent"),
-            create_datetime=created.get("create_datetime"),
-            replace_datetime=created.get("replace_datetime"),
+            create_datetime=created.get("created_at"),
+            replace_datetime=created.get("updated_at"),
         )
         st.session_state.dropdown_list.items.append(new_item)
         return {
             "id": new_item.id,
             "name": new_item.name,
-            "parent": new_item.parent,
+            "parent": None,
             "create_datetime": new_item.create_datetime,
             "replace_datetime": new_item.replace_datetime
         }
@@ -273,6 +272,26 @@ def create_new_project(project_name, question_set_name):
     except Exception as e:
         st.error(f"Error creating project: {str(e)}")
         return None
+
+
+def problem_message(response):
+    """The user-facing message of a BackEnd error (problem+json), else the status."""
+    try:
+        body = response.json()
+    except ValueError:
+        return f"HTTP {response.status_code}"
+    detail = body.get("detail") if isinstance(body, dict) else None
+    if isinstance(detail, dict):
+        return detail.get("message") or f"HTTP {response.status_code}"
+    if isinstance(detail, str):
+        return detail
+    return f"HTTP {response.status_code}"
+
+
+def ideas_url(project_id, idea_id=None):
+    base = f"{AFTERCARE_API_URL}/api/v2/projects/{quote(project_id, safe='')}/ideas"
+    return base if idea_id is None else f"{base}/{quote(idea_id, safe='')}"
+
 
 # Load strategic questions from YAML
 @st.cache_data
@@ -471,79 +490,38 @@ def get_category_from_config(field_key, questions_config):
             return category
     return "uncategorized"
 
-def send_to_brainstorm_llm(strategic_data, business_survey_data=None):
-    """Send combined survey data to the brainstorm LLM endpoint"""
+def send_to_brainstorm_llm(confirm_replace=False):
+    """Generate the project's post ideas (POST .../ideas:generate).
+
+    BackEnd reads the saved business and project surveys itself (step 4), so nothing
+    from this screen's session state is sent. If the project already has ideas it
+    answers 409 confirm_required and changes nothing; the caller asks the user and
+    calls again with confirm_replace=True, which replaces them.
+    """
     try:
-        # Enrich strategic data with question text
-        enriched_strategic_data = {}
-        questions_config = st.session_state.questions_config
-
-        # Get additional instructions from the question set
-        additional_instructions = questions_config.get('additional_instructions', '')
-
-        selected_channels = []
-        for field_key, field_data in strategic_data.items():
-            if isinstance(field_data, dict) and 'value' in field_data:
-                # Find question text from YAML config
-                question_text = get_question_from_config(field_key, questions_config)
-                category = get_category_from_config(field_key, questions_config)
-                value = field_data['value']
-                if isinstance(value, list):
-                    # A channels multiselect: the names go to BackEnd separately, and
-                    # the question's text value stays a plain string.
-                    if is_channels_question(field_key, questions_config):
-                        selected_channels.extend(str(v) for v in value)
-                    value = ", ".join(str(v) for v in value)
-
-                enriched_strategic_data[field_key] = {
-                    "question": question_text,
-                    "value": value,
-                    "category": category
-                }
-            else:
-                enriched_strategic_data[field_key] = field_data
-        
-        # Extract only value fields from business survey data
-        business_survey_values = {}
-        if business_survey_data:
-            for key, field_data in business_survey_data.items():
-                if isinstance(field_data, dict) and 'value' in field_data:
-                    business_survey_values[key] = field_data['value']
-                else:
-                    business_survey_values[key] = field_data
-        
-        # Combine both survey datasets
-        combined_data = {
-            "project_id": st.session_state.selected_project,
-            "business_survey": business_survey_values,
-            "strategic_survey": enriched_strategic_data,
-            "selected_channels": selected_channels,
-            "additional_instructions": additional_instructions,
-            "timestamp": datetime.now().isoformat(),
-            "request_type": "strategic_brainstorm"
-        }
-        
-        # Send POST request to LLM endpoint
         response = api_post(
-            f"{AFTERCARE_API_URL}/api/invoke-brainstorm-llm",
-            json=combined_data,
+            ideas_url(st.session_state.selected_project) + ":generate",
+            json={"confirm_replace": bool(confirm_replace)},
             headers=get_api_headers(),
             timeout=LLM_REQUEST_TIMEOUT
         )
-        
         if response.status_code == 200:
+            body = response.json()
             return {
                 "success": True,
-                "data": response.json(),
+                "data": {"brainstorm_ideas": body.get("items", []), "version": body.get("version")},
                 "message": "Strategic AI brainstorming completed successfully!"
             }
-        else:
-            return {
-                "success": False,
-                "error": f"HTTP {response.status_code}: {response.text}",
-                "message": "Failed to connect to brainstorm LLM"
-            }
-            
+        if response.status_code == 409:
+            return {"success": False, "confirm_required": True,
+                    "error": problem_message(response),
+                    "message": problem_message(response)}
+        return {
+            "success": False,
+            "error": f"HTTP {response.status_code}",
+            "message": problem_message(response)
+        }
+
     except requests.exceptions.ConnectionError:
         return {
             "success": False,
@@ -603,43 +581,39 @@ def toggle_idea_star(project_id, idea):
     st.rerun()
 
 
-def save_brainstorming_ideas_to_db(project_id, brainstorm_data):
-    """Save changes to brainstorming ideas back to the database"""
+def fetch_ideas(project_id):
+    """(ideas, list version) as stored. The version goes back as If-Match on an edit, so
+    a change made from an outdated copy is refused instead of overwriting (step 4)."""
     try:
-        # Extract ideas from brainstorm_data structure
-        if isinstance(brainstorm_data, dict) and 'brainstorm_ideas' in brainstorm_data:
-            ideas_list = brainstorm_data['brainstorm_ideas']
-        else:
-            # Handle DataFrame format (legacy support)
-            ideas_list = []
-            for _, row in brainstorm_data.iterrows():
-                ideas_list.append({
-                    'id': row['ID'],
-                    'title': row['Title'],
-                    'description': row['Description'],
-                    'content_type': row['Content Type'],
-                    'platform': row['Platform'],
-                    'goal': row['Goal']
-                })
-        
-        payload = {
-            "project_id": project_id,
-            "brainstorm_ideas": ideas_list,
-            "timestamp": datetime.now().isoformat()
-        }
-        
-        response = api_post(f"{AFTERCARE_API_URL}/api/save-project-brainstorming-ideas", 
-                                json=payload, 
-                                headers=get_api_headers(),
-                                timeout=10)
+        response = api_get(ideas_url(project_id), headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
-            return {"success": True, "message": "Ideas saved successfully"}
-        else:
-            return {"success": False, "message": f"Save failed: HTTP {response.status_code}"}
-    except requests.exceptions.ConnectionError:
-        return {"success": False, "message": f"Could not connect to server at {AFTERCARE_API_URL}"}
-    except Exception as e:
-        return {"success": False, "message": f"Error saving ideas: {str(e)}"}
+            body = response.json()
+            return body.get("items", []), body.get("version")
+    except requests.exceptions.RequestException:
+        st.error(f"Could not connect to server at {AFTERCARE_API_URL}")
+    return [], None
+
+
+def reload_ideas(project_id):
+    """Replace the screen's copy of the ideas with what's stored (after any change)."""
+    ideas, version = fetch_ideas(project_id)
+    st.session_state.brainstorming_data = {
+        "success": True,
+        "data": {"brainstorm_ideas": ideas, "version": version},
+        "message": "Restored from database",
+    }
+    st.session_state.last_checked_project = project_id
+    invalidate_sidebar_ideas(project_id)
+
+
+def _list_version_header():
+    version = ((st.session_state.get("brainstorming_data") or {}).get("data") or {}).get("version")
+    return {"If-Match": f'"{version}"'} if version is not None else {}
+
+
+STALE_LIST = ("The ideas changed in another tab or through your AI assistant, so nothing "
+              "was saved. The list has been reloaded: make your change again.")
+
 
 def generate_strategic_insights(survey_data):
     """Generate insights based on strategic survey responses"""
@@ -749,8 +723,87 @@ def show_project_selector():
                 if st.button("Cancel", use_container_width=True):
                     st.session_state.show_create_project = False
                     st.rerun()
-    
+
+    show_manage_project()
     st.markdown("---")
+
+
+def _project_changed(message):
+    """After a rename, archive, restore or delete: refetch the lists that show projects."""
+    global global_dropdown_list
+    st.session_state.dropdown_list = get_projects()
+    global_dropdown_list = st.session_state.dropdown_list
+    st.session_state.pop("sidebar_nav_projects", None)
+    st.session_state.pop("sidebar_nav_working_items", None)
+    st.session_state.project_manage_notice = message
+    st.rerun()
+
+
+def show_manage_project():
+    """Rename, archive or delete the selected project, one project at a time
+    (PATCH / :archive / DELETE /api/v2/projects/{id}). These used to be possible only
+    from the Content Editor's dropdown, which resent the whole project list (step 4)."""
+    notice = st.session_state.pop("project_manage_notice", None)
+    if notice:
+        st.success(notice)
+    project_id = st.session_state.get("selected_project")
+    if not project_id or st.session_state.dropdown_list is None:
+        return show_archived_projects()
+    item = st.session_state.dropdown_list.get_item_by_id(project_id)
+    if item is None:
+        return show_archived_projects()
+    with st.expander("⚙️ Manage this project", expanded=False):
+        new_name = st.text_input("Project name", value=item.name, key=f"rename_project_{project_id}")
+        rename_col, archive_col = st.columns(2)
+        if rename_col.button("💾 Rename", use_container_width=True, key=f"rename_btn_{project_id}"):
+            r = api_patch(f"{AFTERCARE_API_URL}/api/v2/projects/{quote(project_id, safe='')}",
+                          json={"name": new_name}, headers=get_api_headers(), timeout=10)
+            if r.status_code == 200:
+                _project_changed(f"Renamed to {r.json()['name']}.")
+            st.error(problem_message(r))
+        if archive_col.button("📦 Archive", use_container_width=True, key=f"archive_btn_{project_id}",
+                              help="Hide it from your project lists. Nothing is deleted; restore it any time."):
+            r = api_post(f"{AFTERCARE_API_URL}/api/v2/projects/{quote(project_id, safe='')}:archive",
+                         headers=get_api_headers(), timeout=10)
+            if r.status_code == 200:
+                st.session_state.selected_project = None
+                st.session_state.brainstorming_data = None
+                _project_changed(f"Archived {item.name}.")
+            st.error(problem_message(r))
+        st.markdown("**Delete**: removes the project with its survey, post ideas, stars, "
+                    "snippets and drafts. This can't be undone.")
+        sure = st.checkbox(f"Yes, delete {item.name} and everything in it",
+                           key=f"delete_confirm_{project_id}")
+        if st.button("🗑️ Delete project", disabled=not sure, key=f"delete_btn_{project_id}"):
+            r = api_delete(f"{AFTERCARE_API_URL}/api/v2/projects/{quote(project_id, safe='')}",
+                           headers=get_api_headers(), timeout=10)
+            if r.status_code in (204, 404):
+                st.session_state.selected_project = None
+                st.session_state.brainstorming_data = None
+                st.session_state.strategic_survey_data = {}
+                _project_changed(f"Deleted {item.name}.")
+            st.error(problem_message(r))
+    show_archived_projects()
+
+
+def show_archived_projects():
+    try:
+        r = api_get(f"{AFTERCARE_API_URL}/api/v2/projects?archived=true", headers=get_api_headers(), timeout=10)
+        archived = r.json().get("items", []) if r.status_code == 200 else []
+    except requests.exceptions.RequestException:
+        archived = []
+    if not archived:
+        return
+    with st.expander(f"📦 Archived projects ({len(archived)})", expanded=False):
+        for project in archived:
+            name_col, restore_col = st.columns([3, 1])
+            name_col.write(project["name"])
+            if restore_col.button("Restore", key=f"restore_{project['id']}", use_container_width=True):
+                rr = api_post(f"{AFTERCARE_API_URL}/api/v2/projects/{quote(project['id'], safe='')}:restore",
+                              headers=get_api_headers(), timeout=10)
+                if rr.status_code == 200:
+                    _project_changed(f"Restored {project['name']}.")
+                st.error(problem_message(rr))
 
 def main():
     init_session_state()
@@ -992,16 +1045,32 @@ def show_insights_page():
     with col2:
         if st.button("🚀 Generate Strategic Campaigns", type="primary", use_container_width=True):
             st.session_state.strategic_llm_loading = True
+            st.session_state.pop("confirm_replace_ideas", None)
             st.rerun()
-    
+
+    # The project already has ideas: generating again replaces them, so ask first.
+    if st.session_state.get("confirm_replace_ideas"):
+        st.warning(f"{st.session_state.confirm_replace_ideas} Their drafts stay in history.")
+        yes, no = st.columns(2)
+        if yes.button("Replace the ideas", type="primary", use_container_width=True):
+            st.session_state.pop("confirm_replace_ideas", None)
+            st.session_state.strategic_llm_loading = "confirmed"
+            st.rerun()
+        if no.button("Keep the current ideas", use_container_width=True):
+            st.session_state.pop("confirm_replace_ideas", None)
+            st.rerun()
+
     # Handle Strategic LLM submission
     if st.session_state.strategic_llm_loading:
         with st.spinner("🤖 Analyzing strategic insights for campaign opportunities..."):
-            business_data = get_business_survey_data()
-            llm_result = send_to_brainstorm_llm(st.session_state.strategic_survey_data, business_data)
+            confirmed = st.session_state.strategic_llm_loading == "confirmed"
+            llm_result = send_to_brainstorm_llm(confirm_replace=confirmed)
+            st.session_state.strategic_llm_loading = False
+            if llm_result.get("confirm_required"):
+                st.session_state.confirm_replace_ideas = llm_result["message"]
+                st.rerun()
 
             st.session_state.brainstorming_data = llm_result
-            st.session_state.strategic_llm_loading = False
 
             # The backend has already written the new ideas to
             # project_brainstorm_ideas, so surface them in the sidebar straight
@@ -1020,10 +1089,10 @@ def show_insights_page():
         (not hasattr(st.session_state, 'last_checked_project') or
          st.session_state.last_checked_project != st.session_state.selected_project)):
 
-        project_ideas = get_project_brainstorming_ideas(st.session_state.selected_project)
+        project_ideas, list_version = fetch_ideas(st.session_state.selected_project)
         st.session_state.brainstorming_data = {
         "success": True,
-        "data": {"brainstorm_ideas": project_ideas},
+        "data": {"brainstorm_ideas": project_ideas, "version": list_version},
         "message": "Restored from database"
     }
         
@@ -1073,58 +1142,22 @@ def show_insights_page():
                         if 'id' in idea:
                             brainstorm_ids_to_delete.add(idea['id'])
 
-            # Delete only brainstorming items from items table
-            if hasattr(st.session_state, 'selected_project') and st.session_state.selected_project and brainstorm_ids_to_delete:
-                try:
-                    # Get current items
-                    get_response = api_get(
-                        f"{AFTERCARE_API_URL}/api/get-items/{st.session_state.selected_project}",
-                        headers=get_api_headers(),
-                        timeout=10
-                    )
-
-                    if get_response.status_code == 200:
-                        current_items = get_response.json()
-
-                        # Filter out brainstorming items
-                        filtered_items = [
-                            item for item in current_items
-                            if item.get('id') not in brainstorm_ids_to_delete
-                        ]
-
-                        # Persist the filtered list back
-                        payload = {"dropdownList": filtered_items}
-                        response = api_post(
-                            f"{AFTERCARE_API_URL}/api/persist-items/?parent={st.session_state.selected_project}",
-                            json=payload,
-                            headers=get_api_headers(),
-                            timeout=10
-                        )
-
-                        if response.status_code == 200:
-                            deleted_count = len(current_items) - len(filtered_items)
-                            st.success(f"✅ {deleted_count} brainstorming item(s) cleared from database")
-                        else:
-                            st.warning(f"⚠️ Failed to clear items from database: HTTP {response.status_code}")
-                    else:
-                        st.warning(f"⚠️ Failed to get current items: HTTP {get_response.status_code}")
-                except Exception as e:
-                    st.warning(f"⚠️ Error clearing items from database: {str(e)}")
-
-            # Clear the ideas themselves. Posting an empty list is a
-            # clear-by-project: the endpoint deletes every row for the project
-            # before re-inserting. This runs regardless of whether there were
-            # ids in session state, so a project whose in-memory data is already
-            # empty still gets its stored rows removed.
+            # Delete the project's ideas one by one (there is no replace-the-list save
+            # any more); each takes its star and snippets with it.
             if hasattr(st.session_state, 'selected_project') and st.session_state.selected_project:
-                clear_result = save_brainstorming_ideas_to_db(
-                    st.session_state.selected_project,
-                    {"brainstorm_ideas": []}
-                )
-                if clear_result["success"]:
-                    st.success("✅ Strategic response cleared from database")
+                failed = 0
+                for idea_id in brainstorm_ids_to_delete:
+                    try:
+                        r = api_delete(ideas_url(st.session_state.selected_project, idea_id),
+                                       headers=get_api_headers(), timeout=10)
+                        if r.status_code not in (200, 404):
+                            failed += 1
+                    except Exception:
+                        failed += 1
+                if failed:
+                    st.warning(f"⚠️ {failed} idea(s) couldn't be deleted. Try again.")
                 else:
-                    st.warning(f"⚠️ Failed to clear strategic response: {clear_result['message']}")
+                    st.success("✅ Strategic response cleared from database")
 
                 # Drop the sidebar's cached idea list so its 💡 entries go away.
                 invalidate_sidebar_ideas(st.session_state.selected_project)
@@ -1258,18 +1291,17 @@ def display_brainstorm_ideas_table(brainstorm_data):
             if st.form_submit_button("➕ Add Idea", type="primary"):
                 if new_title.strip() and not new_platform:
                     st.error("Add a channel in Config Manager → Channels first.")
-                elif new_title.strip():
-                    add_idea_to_brainstorm_data({
+                elif new_title.strip() and add_idea_to_brainstorm_data({
                         'id': str(uuid7()),
                         'title': new_title,
                         'description': new_description,
                         'content_type': new_content_type,
                         'platform': new_platform,
                         'goal': new_goal
-                    })
+                    }):
                     st.success("Idea added")
                     st.rerun()
-                else:
+                elif not new_title.strip():
                     st.error("Title is required")
 
     if not ideas:
@@ -1582,17 +1614,18 @@ def edit_idea_modal(idea, idea_id, index):
         with col1:
             if st.form_submit_button("💾 Save Changes", type="primary"):
                 # Update the idea in the session state
-                update_idea_in_brainstorm_data(idea_id, {
+                saved = update_idea_in_brainstorm_data(idea_id, {
                     'title': new_title,
                     'description': new_description,
                     'content_type': new_content_type,
                     'platform': new_platform,
                     'goal': new_goal
                 })
-                st.session_state[f"edit_modal_{idea_id}"] = False
-                st.session_state.pop("manual_edit_idea_id", None)
-                st.success("✅ Idea updated successfully!")
-                st.rerun()
+                if saved:
+                    st.session_state[f"edit_modal_{idea_id}"] = False
+                    st.session_state.pop("manual_edit_idea_id", None)
+                    st.success("✅ Idea updated successfully!")
+                    st.rerun()
 
         with col2:
             if st.form_submit_button("❌ Cancel"):
@@ -1602,11 +1635,11 @@ def edit_idea_modal(idea, idea_id, index):
 
         with col3:
             if st.form_submit_button("🗑️ Delete", help="Delete this idea"):
-                delete_idea_from_brainstorm_data(idea_id)
-                st.session_state[f"edit_modal_{idea_id}"] = False
-                st.session_state.pop("manual_edit_idea_id", None)
-                st.success("🗑️ Idea deleted successfully!")
-                st.rerun()
+                if delete_idea_from_brainstorm_data(idea_id):
+                    st.session_state[f"edit_modal_{idea_id}"] = False
+                    st.session_state.pop("manual_edit_idea_id", None)
+                    st.success("🗑️ Idea deleted successfully!")
+                    st.rerun()
 
     # --- Brainstorm Content Snippet section (outside the form) ---
     st.markdown("---")
@@ -1616,12 +1649,11 @@ def edit_idea_modal(idea, idea_id, index):
     if f"brainstorm_content_snippets_{idea_id}" not in st.session_state:
         try:
             sub_resp = api_get(
-                f"{AFTERCARE_API_URL}/api/brainstorm-content-snippets",
-                params={"idea_id": idea_id},
+                ideas_url(st.session_state.selected_project, idea_id) + "/snippets",
                 headers=get_api_headers(),
                 timeout=10,
             )
-            snippets = sub_resp.json() if sub_resp.status_code == 200 else []
+            snippets = sub_resp.json().get("items", []) if sub_resp.status_code == 200 else []
         except Exception:
             snippets = []
         st.session_state[f"brainstorm_content_snippets_{idea_id}"] = snippets
@@ -1661,34 +1693,23 @@ def edit_idea_modal(idea, idea_id, index):
         else:
             with st.spinner("Brainstorming..."):
                 try:
+                    # Only the prompt: BackEnd reads the stored idea and applies the
+                    # project's voice (chosen above) itself (step 4, SNIP-FR-002).
+                    snippets_url = ideas_url(st.session_state.selected_project, idea_id) + "/snippets"
                     response = api_post(
-                        f"{AFTERCARE_API_URL}/api/brainstorm-idea",
-                        json={
-                            "idea_id": idea_id,
-                            "prompt": brainstorm_prompt.strip(),
-                            "title": idea.get("title", ""),
-                            "description": idea.get("description", ""),
-                            "content_type": idea.get("content_type", ""),
-                            "platform": idea.get("platform", ""),
-                            "goal": idea.get("goal", ""),
-                            "voice_id": brainstorm_voice_id,
-                        },
+                        snippets_url,
+                        json={"prompt": brainstorm_prompt.strip()},
                         headers=get_api_headers(),
                         timeout=LLM_REQUEST_TIMEOUT,
                     )
-                    if response.status_code == 200:
+                    if response.status_code == 201:
                         st.session_state[f"brainstorm_response_{idea_id}"] = response.json().get("response", "")
                         # Reload content snippets grid
-                        sub_resp = api_get(
-                            f"{AFTERCARE_API_URL}/api/brainstorm-content-snippets",
-                            params={"idea_id": idea_id},
-                            headers=get_api_headers(),
-                            timeout=10,
-                        )
+                        sub_resp = api_get(snippets_url, headers=get_api_headers(), timeout=10)
                         if sub_resp.status_code == 200:
-                            st.session_state[f"brainstorm_content_snippets_{idea_id}"] = sub_resp.json()
+                            st.session_state[f"brainstorm_content_snippets_{idea_id}"] = sub_resp.json().get("items", [])
                     else:
-                        st.error(f"Error {response.status_code}: {response.text}")
+                        st.error(problem_message(response))
                 except requests.exceptions.Timeout:
                     st.error("Request timed out. Please try again.")
                 except Exception as e:
@@ -1707,7 +1728,7 @@ def edit_idea_modal(idea, idea_id, index):
         st.markdown("##### Previous Content Snippets")
         import pandas as pd
         df = pd.DataFrame(content_snippets)
-        df = df.rename(columns={"create_datetime": "Datetime", "prompt": "Prompt", "response": "Content Snippet"})
+        df = df.rename(columns={"created_at": "Datetime", "prompt": "Prompt", "response": "Content Snippet"})
         selection = st.dataframe(
             df[["Datetime", "Prompt", "Content Snippet"]],
             use_container_width=True,
@@ -1728,54 +1749,59 @@ def edit_idea_modal(idea, idea_id, index):
                 st.rerun()
 
 def add_idea_to_brainstorm_data(new_idea):
-    """Add a manually-created idea to the brainstorm data"""
-    if (st.session_state.brainstorming_data and
-        'data' in st.session_state.brainstorming_data and
-        'brainstorm_ideas' in st.session_state.brainstorming_data['data']):
+    """Add one manually-created idea (POST .../ideas). Nothing else is resent, so an
+    idea another tab or an assistant added meanwhile is never lost (step 4)."""
+    project_id = st.session_state.get('selected_project')
+    if not project_id:
+        return False
+    fields = {k: new_idea.get(k) for k in ('id', 'title', 'description', 'content_type', 'platform', 'goal')}
+    response = api_post(ideas_url(project_id), json=fields, headers=get_api_headers(), timeout=10)
+    if response.status_code != 201:
+        st.error(f"The idea wasn't added: {problem_message(response)}")
+        return False
+    for warning in response.json().get("warnings", []):
+        st.warning(warning)
+    reload_ideas(project_id)
+    return True
 
-        st.session_state.brainstorming_data['data']['brainstorm_ideas'].append(new_idea)
-
-        # Save to database if project is selected
-        if hasattr(st.session_state, 'selected_project') and st.session_state.selected_project:
-            save_brainstorming_ideas_to_db(st.session_state.selected_project, st.session_state.brainstorming_data['data'])
 
 def update_idea_in_brainstorm_data(idea_id, updated_fields):
-    """Update an idea in the brainstorm data"""
-    if (st.session_state.brainstorming_data and 
-        'data' in st.session_state.brainstorming_data and 
-        'brainstorm_ideas' in st.session_state.brainstorming_data['data']):
-        
-        for i, idea in enumerate(st.session_state.brainstorming_data['data']['brainstorm_ideas']):
-            if idea.get('id') == idea_id:
-                # Update the idea with new values
-                st.session_state.brainstorming_data['data']['brainstorm_ideas'][i].update(updated_fields)
-                
-                # Save to database if project is selected
-                if hasattr(st.session_state, 'selected_project') and st.session_state.selected_project:
-                    save_brainstorming_ideas_to_db(st.session_state.selected_project, st.session_state.brainstorming_data['data'])
-                break
+    """Change one idea's fields (PATCH .../ideas/{id}); its draft and star stay."""
+    project_id = st.session_state.get('selected_project')
+    if not project_id:
+        return False
+    response = api_patch(ideas_url(project_id, idea_id), json=updated_fields,
+                         headers={**get_api_headers(), **_list_version_header()}, timeout=10)
+    if response.status_code == 412:
+        st.error(STALE_LIST)
+        reload_ideas(project_id)
+        return False
+    if response.status_code != 200:
+        st.error(f"The idea wasn't saved: {problem_message(response)}")
+        return False
+    reload_ideas(project_id)
+    return True
+
 
 def delete_idea_from_brainstorm_data(idea_id):
-    """Delete an idea from the brainstorm data"""
-    if (st.session_state.brainstorming_data and 
-        'data' in st.session_state.brainstorming_data and 
-        'brainstorm_ideas' in st.session_state.brainstorming_data['data']):
-        
-        st.session_state.brainstorming_data['data']['brainstorm_ideas'] = [
-            idea for idea in st.session_state.brainstorming_data['data']['brainstorm_ideas']
-            if idea.get('id') != idea_id
-        ]
-        
-        # Remove from selected ideas if it was selected
-        if idea_id in st.session_state.selected_ideas:
-            st.session_state.selected_ideas.remove(idea_id)
-        
-        # Save to database if project is selected
-        if hasattr(st.session_state, 'selected_project') and st.session_state.selected_project:
-            save_brainstorming_ideas_to_db(st.session_state.selected_project, st.session_state.brainstorming_data['data'])
-            # The sidebar's 💡 list and its starred ideas are cached: without this the
-            # deleted idea stayed in both until the next login.
-            invalidate_sidebar_ideas(st.session_state.selected_project)
+    """Delete one idea (DELETE .../ideas/{id}), with its star and snippets."""
+    project_id = st.session_state.get('selected_project')
+    if not project_id:
+        return False
+    response = api_delete(ideas_url(project_id, idea_id),
+                          headers={**get_api_headers(), **_list_version_header()}, timeout=10)
+    if response.status_code == 412:
+        st.error(STALE_LIST)
+        reload_ideas(project_id)
+        return False
+    if response.status_code not in (200, 404):
+        st.error(f"The idea wasn't deleted: {problem_message(response)}")
+        return False
+    if idea_id in st.session_state.selected_ideas:
+        st.session_state.selected_ideas.remove(idea_id)
+    # reload_ideas also drops the sidebar's cached 💡 list and starred ideas.
+    reload_ideas(project_id)
+    return True
 
 
 def generate_content_for_selected_ideas(df):

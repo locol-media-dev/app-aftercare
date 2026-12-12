@@ -1,7 +1,5 @@
 from llm import LLM
 from brainstorm_models import BrainstormRequest, StrategicSurveyField
-import uuid
-from project_brainstorming_ideas import save_project_brainstorm_idea
 from db_manager import get_db_connection
 from load_prompts import sync_prompts_table
 
@@ -201,18 +199,13 @@ async def brainstorm_agent_invoke(brainstorm_request: BrainstormRequest):
         except (json.JSONDecodeError, AttributeError, KeyError):
             pass  # Fall back to original llm_data
         
-        # Save brainstorm ideas to database
-        if isinstance(llm_data, dict) and 'brainstorm_ideas' in llm_data:
-            project_id = brainstorm_request.project_id
-            brainstorm_ideas = llm_data['brainstorm_ideas']
-            
-            # Save each idea with a unique ID
-            for idea in brainstorm_ideas:
-                normalise_platform(idea, channels)
-                idea_id = str(uuid.uuid4())
-                idea['id'] = idea_id
-                save_project_brainstorm_idea(project_id, idea_id, idea)
-        
+        # Nothing is saved here: D2 campaigns (domains/campaigns/service.generate_ideas)
+        # replaces the project's ideas with these in one transaction, after confirm.
+        if isinstance(llm_data, dict) and isinstance(llm_data.get('brainstorm_ideas'), list):
+            llm_data['brainstorm_ideas'] = [normalise_platform(idea, channels)
+                                            for idea in llm_data['brainstorm_ideas']
+                                            if isinstance(idea, dict)]
+
         return llm_data
 
 def load_brainstorm_inputs(project_id: str) -> BrainstormRequest:

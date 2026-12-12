@@ -91,9 +91,8 @@ def test_brainstorm_saves_ideas_with_normalised_platforms(user_db, monkeypatch):
             return R()
 
     monkeypatch.setattr(brainstorm_agent, "LLM", FakeLLM)
-    monkeypatch.setattr(brainstorm_agent, "save_project_brainstorm_idea",
-                        lambda project_id, idea_id, idea: saved.append(idea))
-    asyncio.run(brainstorm_agent.brainstorm_agent_invoke(_request(["LinkedIn"])))
+    reply = asyncio.run(brainstorm_agent.brainstorm_agent_invoke(_request(["LinkedIn"])))
+    saved.extend(reply["brainstorm_ideas"])
     assert saved[0]["platform"] == "LinkedIn"
 
 

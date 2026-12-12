@@ -28,7 +28,7 @@ Four things about the editor decide how this is written:
 * **Saving adds a version rather than overwriting one.** Save Content POSTs to
   `/api/v2/projects/{p}/ideas/{i}/drafts`, which appends a draft version; the
   project page then shows the newest version as the idea's draft, because
-  `get_project_brainstorm_ideas()` overlays it (BackEnd/src/domains/drafting).
+  the idea list carries it (BackEnd/src/domains/campaigns).
   That is why the edit is visible back in Streamlit after 🔄 Refresh Content,
   and why an earlier draft is never destroyed - it stays in the History pane.
 

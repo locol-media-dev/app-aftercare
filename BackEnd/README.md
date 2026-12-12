@@ -30,7 +30,8 @@ Source lives in `src/`, grouped by concern:
   - `workflows.py` and `workflows/*.md` hold the guided workflows (MCP prompts), which also render the Agent Skill in [`examples/agent-skill/`](../examples/agent-skill/) (`scripts/build_agent_skill.py`).
 - `mcp_oauth.py` — OAuth 2.1 sign-in (authorization code + PKCE) for assistants that can't take a token (`AFTERCARE_MCP_OAUTH_ENABLED`). It issues ordinary assistant tokens. Each connection, and each client registered at `/oauth/register`, belongs to one user.
 - `question_sets.py` — reads the survey question sets (`AFTERCARE_QUESTION_SETS_LOCATION`) so the MCP survey tools can ask the same questions Web does.
-- `project_creation.py` — creating a campaign project as one inserted row (`POST /api/projects`), shared by Web and MCP, never by rewriting the list.
+- `domains/campaigns/` — D2 campaigns (v2 refactor step 4): projects (create, rename, archive, delete), their post ideas (one row each in `post_ideas`, changed one at a time, with a list version for `If-Match`), stars, brainstorm snippets and the working list behind the **🔥 Hot List** and the assistant's "Catch me up" (CORE-38, CORE-39, CORE-44). Served by `api/v2/campaigns.py` and the MCP tools.
+- `project_creation.py` — the Generated Story pre-fill for a project made from a story idea.
 - `html_markdown.py` — converts drafts between the editor's HTML and the Markdown an assistant reads and writes.
 
 **Plugins** (cloud only; inert unless `AFTERCARE_PLUGINS_ENABLED`) — see [docs/plugins.md](../docs/plugins.md)
@@ -50,7 +51,6 @@ Source lives in `src/`, grouped by concern:
 
 **Per-user data & config**
 - `db_manager.py` — manages one SQLite database per user (`db/users/<user_id>.sqlite`), including path sanitization, an async-safe "current user" context (which an MCP call pins, so it can't be switched to another user), and first-time table creation/seeding.
-- `item_stars.py` — the ☆/⭐ marks on the post ideas a user is working on, and the working list (starred, then recently drafted) behind the **🔥 Hot List** (screen and sidebar) and the assistant's "Catch me up" (CORE-44).
 - `llm_selection.py` — which LLM row writes a user's content (**✅ Use for generation**); every pipeline step builds its agent from it (CORE-23).
 - `config_manager.py` — CRUD for a user's LLM/Channel/Prompt configs. LLM API keys are encrypted at rest and only ever returned to clients masked (last 4 characters visible).
 - `db_crypto.py` — Fernet encryption helpers used to store LLM API keys at rest. A value that won't decrypt is never assumed to be plaintext and never written back: `decrypt_value()` raises `UndecryptableValue`, and `decrypt_or_none()` returns `None` for callers that are only scanning for a marker prefix.
@@ -104,7 +104,7 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
 | `AFTERCARE_PASSWORD_MIN_LENGTH` | `6` | Shortest password accepted at registration, in characters (after NFKC). Web reads it too, for the form hint. A deliberately low floor; the cloud password-policy plugin enforces more. See `src/password_policy.py`. |
 | `AFTERCARE_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. A fixed 72-byte limit (bcrypt) applies on top. Invalid values: both fall back to 6/64, with an `[ERROR]`. |
 | `AFTERCARE_QUESTION_SETS_LOCATION` | `../Web/question-sets` (from `BackEnd/`) | Where BackEnd reads the survey question sets, for the MCP survey tools. The default is the directory Web reads, which is also where k8s mounts the question-sets ConfigMap, so it rarely needs setting. See `src/question_sets.py`. |
-| `AFTERCARE_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list returns (**🔥 Hot List**, MCP "Catch me up"), 1–20. See `src/item_stars.py`. |
+| `AFTERCARE_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list returns (**🔥 Hot List**, MCP "Catch me up"), 1–20. See `src/domains/campaigns/service.py`. |
 | `AFTERCARE_LLM_RATE_LIMIT` | `20/minute` | Per-user ceiling on each route that calls an LLM (drafting, re-prompting, story and post ideas, voice analysis). MCP tools that reach an LLM share it. |
 | `AFTERCARE_LLM_BATCH_RATE_LIMIT` | `5/minute` | Per-user ceiling on `POST /api/v2/projects/{id}/drafts:generate`, which makes one LLM call per selected idea, and on MCP `generate_drafts`. |
 | `AFTERCARE_MCP_ENABLED` | *(unset — off)* | The MCP interface for AI assistants: `/api/mcp` and the assistant token routes, and Web's **🔌 Connect an AI assistant** page. Read by Web too. Compose turns it on. See [docs/mcp.md](../docs/mcp.md). |
@@ -180,7 +180,7 @@ cd BackEnd
 uv run pytest tests/ -v
 ```
 
-Covers the session-token format (`tests/test_jwt_auth.py`), the rule that every `/api/` route requires a token (`tests/test_route_auth.py`), registration and holds, and the plugin architecture (`test_plugin_registry.py`, `test_egress.py`, `test_delivery.py`, `test_hooks.py`, `test_outbox.py`, `test_redemption.py`, `test_service_api.py`, and `test_plugin_contract_spec.py`, which fails if [`plugin-contract/`](../plugin-contract/) drifts from the code), the help page (`test_help_page.py`: it matches the guide, and every Help link lands on a real section), starred items (`test_item_stars.py`), and the MCP interface: assistant tokens, the endpoint, every tool group, the guided workflows, OAuth and the one-user binding (`test_assistant_tokens.py`, `test_mcp_*.py`; `test_mcp_catalogue.py` pins the catalogue to the master story). The suite is hermetic — fixtures generate throwaway keys and put the databases in temp directories, a local `http.server` on 127.0.0.1 stands in for plugins, and nothing needs `keys/`, real DNS or a running service. Must be run from `BackEnd/`: `main.py` mounts `www/` and `help/` by relative path at import time.
+Covers the session-token format (`tests/test_jwt_auth.py`), the rule that every `/api/` route requires a token (`tests/test_route_auth.py`), registration and holds, and the plugin architecture (`test_plugin_registry.py`, `test_egress.py`, `test_delivery.py`, `test_hooks.py`, `test_outbox.py`, `test_redemption.py`, `test_service_api.py`, and `test_plugin_contract_spec.py`, which fails if [`plugin-contract/`](../plugin-contract/) drifts from the code), the help page (`test_help_page.py`: it matches the guide, and every Help link lands on a real section), projects, ideas and stars (`test_campaigns.py`), and the MCP interface: assistant tokens, the endpoint, every tool group, the guided workflows, OAuth and the one-user binding (`test_assistant_tokens.py`, `test_mcp_*.py`; `test_mcp_catalogue.py` pins the catalogue to the master story). The suite is hermetic — fixtures generate throwaway keys and put the databases in temp directories, a local `http.server` on 127.0.0.1 stands in for plugins, and nothing needs `keys/`, real DNS or a running service. Must be run from `BackEnd/`: `main.py` mounts `www/` and `help/` by relative path at import time.
 
 ## API overview
 
@@ -191,8 +191,8 @@ A representative (non-exhaustive) list of endpoints:
 - **LLM config:** `GET/POST/PUT/DELETE /api/llms`, `/api/llms/{llm_id}`
 - **Channel/prompt config:** `GET/POST/PUT/DELETE /api/channels`, `/api/prompts` (and their `{id}` variants)
 - **Drafts (v2):** under `/api/v2/projects/{project_id}`: `POST /drafts:generate` (up to 25 idea ids), `GET /ideas/{idea_id}/draft` (current), `GET /ideas/{idea_id}/drafts` (history, paged), `POST /ideas/{idea_id}/drafts:revise`, `POST /ideas/{idea_id}/drafts` (save by hand). Saves and re-prompts send `base_version_id` and get 409 `stale_version` when it isn't current
-- **Brainstorming/projects:** `POST /api/brainstorm-idea`, `GET /api/get-project-brainstorming-ideas`, `POST /api/save-project`
-- **Projects and stars:** `POST /api/projects` (create one), `PUT /api/projects/{project_id}/ideas/{idea_id}/star`, `GET /api/working-items`
+- **Projects (v2):** `GET/POST /api/v2/projects` (`?archived=true` for archived ones), `GET/PATCH/DELETE /api/v2/projects/{project_id}` (rename, set voice; delete cascades ideas, stars, snippets and drafts), `POST /api/v2/projects/{project_id}:archive` and `:restore`. Survey answers: `POST /api/save-project` (the question set stays the one chosen at creation)
+- **Post ideas (v2):** under `/api/v2/projects/{project_id}`: `GET /ideas` (`{items, version}`), `POST /ideas:generate` (`{confirm_replace}`; 409 `confirm_required` when ideas exist), `POST /ideas` (add one), `PATCH`/`DELETE /ideas/{idea_id}`, `PUT /ideas/{idea_id}/star`, `GET`/`POST /ideas/{idea_id}/snippets`. Idea writes take an optional `If-Match` with the list version and answer 412 `version_mismatch` when it's stale. `GET /api/v2/working-list?recent=1-20` is the Hot List
 - **Preferences:** `GET`/`PUT /api/start-page` (`home` or `hot_list`: the screen to land on after logging in, CORE-47)
 - **Voice/story tools:** `POST /api/findYourVoice`, `GET/POST/PUT/DELETE /api/voices`, `GET/PUT /api/projects/{project_id}/voice`, `GET /api/get-story-ideas`
 - **Choosing the LLM:** `GET/PUT /api/llm-selection`

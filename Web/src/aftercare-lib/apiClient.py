@@ -119,5 +119,9 @@ def api_put(url, **kwargs):
     return api_request("PUT", url, **kwargs)
 
 
+def api_patch(url, **kwargs):
+    return api_request("PATCH", url, **kwargs)
+
+
 def api_delete(url, **kwargs):
     return api_request("DELETE", url, **kwargs)

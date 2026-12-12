@@ -47,53 +47,60 @@ def capped(items: list, limit: int = MAX_LIST) -> Dict[str, object]:
     return {"items": items[:limit], "truncated": len(items) > limit}
 
 
-# ---- projects --------------------------------------------------------------
+# ---- projects ----------------------------------------------------------------
+# D2 campaigns owns projects and ideas (domains/campaigns, step 4). These keep the MCP
+# tools' output shapes and their fixed "not found" messages over its public API.
+
+def _not_found(exc: HTTPException, message: str) -> HTTPException:
+    return HTTPException(status_code=404, detail=message) if exc.status_code == 404 else exc
+
 
 def project_names() -> Dict[str, str]:
-    return {row["id"]: row["name"] for row in _rows("SELECT id, name FROM projects ORDER BY create_datetime ASC")}
+    from domains.campaigns import public as campaigns
+    return campaigns.project_names()
 
 
 def require_project(project_id: str) -> str:
     """The project's name, or 404."""
-    rows = _rows("SELECT name FROM projects WHERE id = ?", (project_id,))
-    if not rows:
-        raise HTTPException(status_code=404, detail=NO_PROJECT)
-    return rows[0]["name"]
+    from domains.campaigns import public as campaigns
+    try:
+        return campaigns.require_project(project_id)["name"]
+    except HTTPException as exc:
+        raise _not_found(exc, NO_PROJECT)
 
 
 def flatten_project_survey(project_id: str, survey_data: dict) -> Dict[str, object]:
-    suffix = f"_{project_id}"
-    flat = extract_survey_values(survey_data or {})
-    return {(key[: -len(suffix)] if key.endswith(suffix) else key): value for key, value in flat.items()}
+    from domains.campaigns import public as campaigns
+    return campaigns.flatten_survey(project_id, survey_data)
 
 
 # ---- ideas -----------------------------------------------------------------
 
+def mcp_idea(dto: dict) -> dict:
+    """An IdeaDTO in the shape the MCP tools have always returned (CORE-37, CORE-39)."""
+    return {
+        "idea_id": dto["id"],
+        "project_id": dto["project_id"],
+        "title": dto["title"],
+        "description": dto["description"],
+        "content_type": dto["content_type"],
+        "platform": dto["platform"],
+        "goal": dto["goal"],
+        "starred": dto["starred"],
+        "has_draft": dto["has_draft"],
+        "draft_updated_at": dto["draft_updated_at"],
+        "position": dto["position"],
+        "introduces_series": dto["role"] == "introduction",
+    }
+
+
 def ideas(project_id: str) -> List[dict]:
-    """The project's ideas in display order, as idea dicts with starred/has_draft added."""
-    from project_brainstorming_ideas import get_project_brainstorm_ideas
-    drafted = draft_activity(project_id)
-    out = []
-    for row in get_project_brainstorm_ideas(project_id):
-        idea = dict(row["idea_data"])
-        idea_id = row["id"]
-        idea["id"] = idea_id
-        last = drafted.get(idea_id)
-        out.append({
-            "idea_id": idea_id,
-            "title": idea.get("title") or "",
-            "description": idea.get("description") or "",
-            "content_type": idea.get("content_type") or "",
-            "platform": idea.get("platform") or "",
-            "goal": idea.get("goal") or "",
-            "starred": bool(idea.get("starred")),
-            "has_draft": last is not None,
-            "draft_updated_at": last,
-        })
-    for index, idea in enumerate(out):
-        idea["position"] = index + 1
-        idea["introduces_series"] = index == 0
-    return out
+    """The project's ideas in display order, with starred/has_draft."""
+    from domains.campaigns import public as campaigns
+    try:
+        return [mcp_idea(i) for i in campaigns.list_ideas(project_id)["items"]]
+    except HTTPException as exc:
+        raise _not_found(exc, NO_PROJECT)
 
 
 def require_idea(project_id: str, idea_id: str) -> dict:

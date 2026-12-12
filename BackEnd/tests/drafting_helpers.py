@@ -3,12 +3,28 @@ and a stand-in for the content agent (rag_run.content_agent_create)."""
 
 
 def seed_project(project_id="p", ideas=(), name="Project"):
-    """A project row plus its ideas, as the web app would have saved them."""
-    from project_brainstorming_ideas import save_project_brainstorm_ideas
-    from project_creation import add_project
-    add_project(project_id, name)
-    if ideas:
-        save_project_brainstorm_ideas(project_id, list(ideas))
+    """A project row plus its ideas, stored directly (D2 campaigns' repository). Each
+    idea's platform is a channel name, stored as that channel's id."""
+    from domains.campaigns import repository
+    repository.insert_project(project_id, name)
+    store_ideas(project_id, ideas)
+
+
+def store_ideas(project_id, ideas):
+    """Replace a project's ideas with `ideas` (dicts with a channel name as platform)."""
+    from channels import find_channel
+    from domains.campaigns import repository
+    from domains.campaigns.model import PostIdea
+    rows = []
+    for item in ideas:
+        channel = find_channel(item.get("platform") or "") or {}
+        rows.append(PostIdea(id=item["id"], project_id=project_id, position=0,
+                             title=item.get("title") or "", description=item.get("description") or "",
+                             content_type=item.get("content_type") or "",
+                             channel_id=channel.get("id") or item.get("platform") or "",
+                             goal=item.get("goal") or ""))
+    if rows:
+        repository.replace_ideas(project_id, rows, None)
 
 
 def idea(idea_id, platform="Reddit", title="T"):

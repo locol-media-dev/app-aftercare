@@ -51,7 +51,7 @@ campaign project with its idea and draft counts, and the name of the AI model in
 Lead your answer with the starred and recent ideas. Doesn't use AI credit.
 """)
 def get_overview() -> dict:
-    from item_stars import working_items
+    from domains.campaigns.public import working_list
     from llm_selection import get_selection
     from voice_manager import get_project_voice
 
@@ -72,7 +72,7 @@ def get_overview() -> dict:
             "drafted": sum(1 for idea in project_ideas if idea["has_draft"]),
             "starred": sum(1 for idea in project_ideas if idea["starred"]),
         })
-    working = working_items()
+    working = working_list()
 
     if status == "not started":
         next_step = "Start with your business survey."

@@ -163,7 +163,7 @@ The questions come from the same YAML files the web app uses
 | `save_project_survey_answers` | Edit | Merges answers in. A channels question takes your enabled channel names. One wrong answer and nothing is saved |
 | `set_project_voice` | Edit | The voice a project's drafts are written in, or `null` for the house style |
 
-The web app now creates projects the same way (`POST /api/projects`), instead of
+The web app now creates projects the same way (`POST /api/v2/projects`), instead of
 resending the whole project list. Before, two tabs, or the web app and an assistant,
 could each delete the other's new project.
 

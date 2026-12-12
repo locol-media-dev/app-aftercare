@@ -156,3 +156,8 @@ def delete_for_idea(cursor, project_id: str, idea_id: str) -> None:
     """For D2's idea delete, inside its transaction."""
     cursor.execute("DELETE FROM draft_versions WHERE project_id = ? AND idea_id = ?",
                    (project_id, idea_id))
+
+
+def delete_for_project(cursor, project_id: str) -> None:
+    """For D2's project delete, inside its transaction: a deleted project keeps no drafts."""
+    cursor.execute("DELETE FROM draft_versions WHERE project_id = ?", (project_id,))

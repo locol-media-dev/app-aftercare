@@ -42,7 +42,7 @@ def test_a_draft_saved_over_mcp_is_on_the_idea_card(campaign, mcp, logged_in: Ho
 
 
 def test_a_project_made_in_the_web_app_is_visible_over_mcp(mcp, mcp_enabled, logged_in: HomePage):
-    """The other direction, through the new one-row create (POST /api/projects, CORE-38)."""
+    """The other direction, through the new one-row create (POST /api/v2/projects, CORE-38)."""
     name = f"QA web {time.strftime('%Y-%m-%d %H%M%S')}"
     projects = CampaignProjectsPage(logged_in.page)
     projects.open_create_project()

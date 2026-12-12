@@ -12,4 +12,4 @@ from domains.drafting.service import (  # noqa: F401
     revise,
     save_manual,
 )
-from domains.drafting.repository import delete_for_idea  # noqa: F401
+from domains.drafting.repository import delete_for_idea, delete_for_project  # noqa: F401

@@ -2,68 +2,8 @@ import sqlite3
 import json
 from datetime import datetime
 from typing import List,Optional
-from models import DropDownItem
 from db_manager import get_db_connection
 from sql_identifiers import quote_identifier
-
-def replace_dropdown_values(table_name, records: List[DropDownItem],parent: Optional[str] = None):
-    """
-    Replace multiple items in the SQLite table with a replace datetime.
-
-    Parameters:
-        db_path (str): Path to the SQLite database file.
-        table_name (str): Name of the table to replace items.
-        items (List[Item]): List of Pydantic Item objects.
-    """
-    # Validate table name to prevent SQL injection
-    quoted_table = quote_identifier(table_name)
-
-    current_datetime = datetime.now().isoformat()
-    try:
-        conn = get_db_connection()
-        cursor = conn.cursor()
-
-
-        if parent is not None:
-            # delete all records with this parent first
-            cursor.execute(
-                f"""
-                DELETE FROM {quoted_table} WHERE parent = ?
-                """,
-                (
-                    parent,
-                ),
-            )
-        else:
-            # clear the table
-            cursor.execute(
-                f"""
-                DELETE FROM {quoted_table}
-                """
-            )
-
-    # Insert or replace records
-        for record in records:
-            cursor.execute(
-                f"""
-                REPLACE INTO {quoted_table} (id, name, parent, create_datetime, replace_datetime)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                (
-                    record.id,
-                    record.name,
-                    record.parent,
-                    record.create_datetime.isoformat() if record.create_datetime else current_datetime,
-                    current_datetime
-                ),
-            )
-    except sqlite3.Error as e:
-        print(f"Error: {e}")
-    finally:
-        if conn:
-            conn.commit()
-            conn.close()
-
 
 def retrieve_dropdown_values(table_name,parent=None):
     """

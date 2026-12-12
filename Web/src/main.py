@@ -2,6 +2,7 @@ import streamlit as st
 import sys
 import os
 import requests
+from urllib.parse import quote
 import json
 
 # Add the current directory and aftercare-lib to Python path so we can import survey modules
@@ -1032,9 +1033,9 @@ def render_stage_overview():
 def _fetch_sidebar_projects():
     """Fetch the project list for the sidebar nav."""
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/get-projects/", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/projects", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
-            return response.json()
+            return response.json().get("items", [])
         st.error(f"Failed to fetch projects ({response.status_code}): {response.text}")
     except requests.exceptions.RequestException as e:
         st.error(f"Error fetching projects: {str(e)}")
@@ -1045,13 +1046,12 @@ def _fetch_sidebar_project_ideas(project_id):
     """Fetch a single project's ideas for the sidebar nav."""
     try:
         response = api_get(
-            f"{AFTERCARE_API_URL}/api/get-project-brainstorming-ideas",
-            params={"project_id": project_id},
+            f"{AFTERCARE_API_URL}/api/v2/projects/{quote(project_id, safe='')}/ideas",
             headers=get_api_headers(),
             timeout=10
         )
         if response.status_code == 200:
-            return response.json()
+            return response.json().get("items", [])
         st.error(f"Failed to fetch project ideas ({response.status_code}): {response.text}")
     except requests.exceptions.RequestException as e:
         st.error(f"Error fetching project ideas: {str(e)}")
@@ -1106,7 +1106,7 @@ _idea_edit_in_progress = idea_edit_in_progress
 def _fetch_sidebar_working_items():
     """Fetch the starred ideas for the sidebar's Hot List section (CORE-44, CORE-46)."""
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/working-items", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/working-list", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             return response.json().get("starred", [])
     except requests.exceptions.RequestException:

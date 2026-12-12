@@ -1,8 +1,8 @@
 """Campaign project tools (CORE-38; skill 5 in CORE-33).
 
 A story idea becomes a campaign project, and the assistant works through its survey
-with the user. create_project goes through project_creation.create_project - the same
-function Web's POST /api/projects uses - so it adds one project without rewriting the
+with the user. create_project goes through D2 campaigns' create_project - the same
+function behind POST /api/v2/projects - so it adds one project without rewriting the
 list, and pre-fills Generated Story exactly as the web app does.
 
 Project survey answers are stored the way Web's 💾 Save Page stores them: keyed by
@@ -50,7 +50,7 @@ later. Returns the new project_id. Adds one project and changes no other.
 """)
 def create_project(question_set: str = "Generated Story", story_idea_id: Optional[str] = None,
                    name: Optional[str] = None) -> dict:
-    from project_creation import create_project as create
+    from domains.campaigns.public import create_project as create
     created = create(name, question_set, story_idea_id)
     result = {"project_id": created["id"], "name": created["name"],
               "question_set": created["question_set"], "prefilled": created["prefilled"]}

@@ -56,7 +56,7 @@ Three things ride on that URL, and they are the entire contract:
 | Parameter | Meaning |
 |---|---|
 | `project_id` | The campaign project. Matches a row in the user's `projects` table. |
-| `item_id` | The **brainstorm idea id**, which is also the `items` row id. |
+| `item_id` | The **post idea id** (`post_ideas.id`). |
 | `jwt` | Session token minted by `Web` at login — an RS256-signed JWT sealed in an ECDH-ES+A256KW JWE, so its contents are opaque to this page ([jwt.md](./jwt.md)). In the **fragment**, not the query string — browsers never transmit a fragment, so it stays out of access logs and `Referer` headers. The editor strips it from the URL as soon as it reads it. |
 
 `AFTERCARE_WWW_URL` comes from
@@ -98,12 +98,15 @@ Three independent `fetch` calls fire at script-parse time, each constructing a
 
 | Endpoint | Dropdown | Editable? |
 |---|---|---|
-| `GET /api/get-projects/` | Project | yes — add / rename / delete |
+| `GET /api/v2/projects` | Project | read-only (projects are managed on Campaign Projects) |
 | `GET /api/get-channels/` | Channel | read-only (`readOnly=true`) |
 | `GET /api/get-llms/` | LLM | read-only |
 
 The item dropdown is created empty alongside the project dropdown and populated
-later by the cascade.
+later by the cascade. It is read-only too: its entries are the project's post ideas,
+the same list the Campaign Projects page shows (v2 refactor step 4, fixing L-01). The
+editor used to keep its own `items` list and send the whole project or item list back
+on every add, rename or delete.
 
 `GET /api/get-llms/` uses a dedicated reader,
 [`retrieve_llm_dropdown_values()`](../BackEnd/src/persist_data.py#L148-L172),
@@ -133,9 +136,9 @@ sequenceDiagram
     Note over B: JWT (fragment) → jwt_token cookie,<br/>then stripped from the URL,<br/>params stashed for auto-select
 
     par bootstrap (no ordering guarantee)
-        B->>A: GET /api/get-projects/
-        A->>D: SELECT * FROM projects
-        A-->>B: [{id,name,…}]
+        B->>A: GET /api/v2/projects
+        A->>D: SELECT … FROM projects
+        A-->>B: {items: [{id,name,…}]}
     and
         B->>A: GET /api/get-channels/
         A-->>B: [{id,name,…}]
@@ -146,8 +149,8 @@ sequenceDiagram
     end
 
     B->>B: auto-select project from URL
-    B->>A: GET /api/get-items/{project_id}
-    A-->>B: [{id,name,parent}]
+    B->>A: GET /api/v2/projects/{project_id}/ideas
+    A-->>B: {items: IdeaDTO[], version}
     B->>B: auto-select item (deferred 300 ms)
 
     B->>A: GET /api/v2/projects/{p}/ideas/{item_id}/draft
@@ -170,7 +173,7 @@ sequenceDiagram
 
 | Selection | `refreshSelection` callback | Endpoint | Effect |
 |---|---|---|---|
-| **Project** | `refreshItemDropdown` | `GET /api/get-items/{parent}` | Repopulates the item list; clears item, channel and LLM selections. |
+| **Project** | `refreshItemDropdown` | `GET /api/v2/projects/{project_id}/ideas` | Lists the project's post ideas (by title); clears item, channel and LLM selections. |
 | **Item** | `checkItemLLMChannelCombos` | `GET /api/v2/projects/{p}/ideas/{item_id}/draft` | Selects the channel and LLM of the idea's current draft (its newest version); clears both when it has none. |
 | **Channel** | `refreshPromptList` | `GET /api/get-prompt-templates/{channel_id}` | Loads matching prompt templates and builds the tag-filter dropdowns. |
 | **LLM** | `openSelectedLLM` | `GET /api/open-llm/{llm}` | Validates that the model and its key are usable, so a bad config surfaces at selection time rather than on the first Submit. Retains no state — a re-prompt builds its own agent from the `llm_id` it sends. |
@@ -299,10 +302,9 @@ flowchart TD
 
 The idea card, the editor and an assistant's `get_draft` all read the same thing: the
 idea's **newest draft version** (one definition of current, fixing L-06).
-[`get_project_brainstorm_ideas()`](../BackEnd/src/project_brainstorming_ideas.py)
-overlays it as the idea's `generated_content` (HTML, already restricted) and its id
-as `draft_version_id`. A `generated_content` copy Web saved into the idea itself is
-ignored.
+`GET /api/v2/projects/{p}/ideas` ([`domains/campaigns`](../BackEnd/src/domains/campaigns/service.py))
+carries it as each idea's `generated_content` (HTML, already restricted) with its id
+as `draft_version_id`.
 
 Versions are ordered by `created_at` (ISO 8601 with microseconds, UTC) and then by
 row order, so two writes within one second still order correctly.
@@ -398,7 +400,7 @@ browser drops the cookie and every API call 401s.
 
 ### 2. Bootstrap race on deep-link
 
-Auto-selection runs inside the `/api/get-projects/` callback, but the channel and
+Auto-selection runs inside the `/api/v2/projects` callback, but the channel and
 LLM dropdowns are built by two *independent* fetches.
 `setLLMAndChannelSelections()` null-guards and silently no-ops if they haven't
 resolved yet.
@@ -406,7 +408,7 @@ resolved yet.
 A deep-linked user can therefore land with no channel selected — which blocks
 `refreshScreenContent()` (it requires all three of project, item and channel) and
 shows an **empty editor for an item that has history**. Reproducing it needs only
-a slow `/api/get-channels/` response relative to `/api/get-projects/`.
+a slow `/api/get-channels/` response relative to `/api/v2/projects`.
 
 ### 3. The batch path substitutes with Python's `format_map()` (resolved)
 
@@ -423,21 +425,14 @@ Editor templates (`{Content}`, `{Additional_Context}`…) still aren't used for 
 drafting, because drafting picks templates by their `platform:` tag
 ([BackEnd/README.md](../BackEnd/README.md#prompt-template-tags)).
 
-### 4. Dropdown edits rewrite the whole table
+### 4. Dropdown edits rewrite the whole table (resolved)
 
-[`replace_dropdown_values()`](../BackEnd/src/persist_data.py#L9-L67) deletes every
-row (or every row under a parent) and re-inserts whatever array the client sent.
-So:
-
-- adding, renaming or deleting one project round-trips the entire project list;
-- two editor tabs open on the same account will clobber each other's additions —
-  last writer wins, wholesale;
-- deleting an item does not cascade to `project_brainstorm_ideas` or
-  `draft_versions`, leaving orphaned rows that Web continues to render as idea
-  cards.
-
-Conversely, projects and items *created* in the editor have no survey or
-brainstorm-idea record behind them, so they never appear in the Web UI.
+The project and item dropdowns used to be editable, and every add, rename or delete
+sent the whole list back (`/api/persist-projects/`, `/api/persist-items/`), so a stale
+tab deleted projects, and items made in the editor had no idea behind them. Since the
+v2 refactor's step 4 both are read-only: projects are created, renamed, archived and
+deleted one at a time on the Campaign Projects page (`/api/v2/projects`), and the item
+list is the project's post ideas.
 
 ### 5. Rate limiting is per-replica
 

@@ -7,10 +7,10 @@ import pytest
 
 import brainstorm_agent
 import db_manager
-import item_stars
 from mcp_server import lookups
 from persist_data import save_project_data
-from project_brainstorming_ideas import get_raw_ideas
+from domains.campaigns import public as campaigns
+from domains.campaigns import repository as campaign_store
 
 
 def _as(mcp):
@@ -82,7 +82,7 @@ def test_regenerating_really_replaces_and_drops_stars(project, fake_brainstorm):
     project.call("generate_post_ideas", project_id=project.pid, confirm_replace=True)
     assert _ideas(project) == ["A new start"]
     with _as(project):
-        assert item_stars.starred_ids(project.pid) == {}
+        assert campaign_store.stars(project.pid) == {}
 
 
 def test_an_unreadable_reply_changes_nothing(project, fake_brainstorm):
@@ -122,7 +122,7 @@ def test_update_keeps_star_and_draft(project, fake_brainstorm):
     assert result["idea"]["title"] == "The big fire"
     assert result["idea"]["starred"] and result["idea"]["has_draft"]
     with _as(project):
-        stored = next(i for i in get_raw_ideas(project.pid) if i["id"] == target)
+        stored = campaigns.raw_ideas(project.pid)[target]
     assert "starred" not in stored and "generated_content" not in stored  # overlays not saved
 
 

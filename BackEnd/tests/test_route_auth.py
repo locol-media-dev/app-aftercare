@@ -82,13 +82,13 @@ def test_authenticated_route_rejects_a_missing_token():
     # 401, not 403: FastAPI's HTTPBearer returns HTTP_401_UNAUTHORIZED with a
     # WWW-Authenticate header. Older versions returned 403 and much of the
     # documentation still says so.
-    response = TestClient(main.app).get("/api/get-projects/")
+    response = TestClient(main.app).get("/api/v2/projects")
     assert response.status_code == 401
     assert response.headers.get("WWW-Authenticate") == "Bearer"
 
 
 def test_authenticated_route_rejects_a_malformed_token(jwt_keys):
     response = TestClient(main.app).get(
-        "/api/get-projects/", headers={"Authorization": "Bearer not-a-real-token"}
+        "/api/v2/projects", headers={"Authorization": "Bearer not-a-real-token"}
     )
     assert response.status_code == 401

@@ -315,6 +315,16 @@ def delete_channel(channel_id: str):
     """Delete a channel configuration. 404 for an id the user doesn't have."""
     conn = get_db_connection()
     _require_row(conn, "channels", channel_id)
+    # Post ideas store their channel's id (step 4), so deleting one in use would leave
+    # its ideas on no channel (BR-CHAN-02). Disabling it is the way to retire it.
+    from domains.campaigns import public as campaigns
+    in_use = campaigns.ideas_using_channel(channel_id)
+    if in_use:
+        conn.close()
+        raise HTTPException(status_code=409, detail={
+            "code": "channel_in_use",
+            "message": f"{in_use} post idea{'s' if in_use != 1 else ''} use this channel. "
+                       "Move or delete them first, or disable the channel instead."})
     cursor = conn.cursor()
     cursor.execute("DELETE FROM channels WHERE id = ?", (channel_id,))
     cursor.execute("DELETE FROM channel_tags WHERE channel_id = ?", (channel_id,))

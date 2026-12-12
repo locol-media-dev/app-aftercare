@@ -6,7 +6,7 @@ import db_manager
 import rag_run
 from html_markdown import html_to_markdown, markdown_to_html
 from mcp_server import lookups
-from project_brainstorming_ideas import save_project_brainstorm_ideas
+from drafting_helpers import store_ideas
 
 
 @pytest.fixture
@@ -34,7 +34,7 @@ def fake_writer(monkeypatch):
 def ideas(mcp):
     pid = mcp.call("create_project", question_set="Tell your story", name="Origins")["project_id"]
     with db_manager.user_context(mcp.user_id):
-        save_project_brainstorm_ideas(pid, [
+        store_ideas(pid, [
             {"id": f"i{n}", "title": f"Post {n}", "description": "d", "content_type": "story",
              "platform": "Blog", "goal": "g"} for n in range(1, 6)])
     mcp.pid = pid

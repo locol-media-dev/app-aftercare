@@ -23,7 +23,7 @@ def test_api_docs_are_off_by_default(path):
 
 def test_the_openapi_document_stays_published():
     response = TestClient(main.app).get("/openapi.json")
-    assert response.status_code == 200 and "/api/get-projects/" in response.json()["paths"]
+    assert response.status_code == 200 and "/api/v2/projects" in response.json()["paths"]
 
 
 def test_api_docs_flag(monkeypatch):

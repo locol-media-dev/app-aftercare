@@ -4,10 +4,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 import db_manager
-import item_stars
 import main
 import user_preferences
-from project_brainstorming_ideas import save_project_brainstorm_ideas
+from domains.campaigns import repository as campaign_store
+from drafting_helpers import store_ideas
 
 
 @pytest.fixture(autouse=True)
@@ -85,22 +85,22 @@ def test_each_user_has_their_own(client):
 
 
 def test_hot_list_shows_what_catch_me_up_shows(mcp, monkeypatch):
-    """CORE-46: the Hot List reads GET /api/working-items with no recent_limit; that has
+    """CORE-46: the Hot List reads GET /api/v2/working-list with no recent; that has
     to stay the same pair of lists get_overview hands an assistant."""
     from jwt_utils import create_jwt_token
 
     monkeypatch.setenv("AFTERCARE_RECENT_ITEMS_LIMIT", "2")
     with db_manager.user_context(mcp.user_id):
-        save_project_brainstorm_ideas("p1", [
+        store_ideas("p1", [
             {"id": i, "title": f"Idea {i}", "description": "d", "content_type": "story",
              "platform": "Blog", "goal": "g"} for i in ("a", "b", "c", "d")
         ])
         from drafting_helpers import insert_version
         for n, item in enumerate(("a", "b", "c", "d")):
             insert_version("p1", item, f"2026-11-0{n + 1}T10:00:00", "<p>x</p>")
-        item_stars.set_star("p1", "b", True)
+        campaign_store.set_star("p1", "b", True)
 
-    rest = mcp.http.get("/api/working-items",
+    rest = mcp.http.get("/api/v2/working-list",
                         headers={"Authorization": f"Bearer {create_jwt_token(mcp.user_id)}"})
     assert rest.status_code == 200
     overview = mcp.call("get_overview")

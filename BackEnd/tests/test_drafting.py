@@ -85,8 +85,7 @@ def test_one_current_draft_whatever_the_channel(api):
         insert_version("p1", "a", "9999-01-01T00:00:00+00:00", "<p>Two on another channel</p>")
     current = api.get(f"{BASE}/ideas/a/draft").json()
     assert "Two" in current["html"] and current["id"] != v1["id"]
-    card = api.get("/api/get-project-brainstorming-ideas", params={"project_id": "p1"}).json()
-    ideas = card["data"]["brainstorm_ideas"] if isinstance(card, dict) and "data" in card else card
+    ideas = api.get("/api/v2/projects/p1/ideas").json()["items"]
     shown = next(i for i in ideas if i.get("id") == "a")
     assert "Two" in (shown.get("generated_content") or str(shown))
 
