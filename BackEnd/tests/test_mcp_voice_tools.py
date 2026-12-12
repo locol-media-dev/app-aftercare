@@ -6,7 +6,7 @@ from limits import parse as parse_limit
 import db_manager
 import find_your_voice as fyv
 import main
-from voice_manager import get_voices
+from domains.voice.public import list_voices as get_voices
 
 ENOUGH = "I write the way I talk. Short sentences, plain words. " * 8
 
@@ -53,7 +53,7 @@ def test_length_limits_use_core_31_messages_without_an_llm_call(mcp, fake_llm, s
 
 def test_analyse_shares_the_find_your_voice_budget(mcp, fake_llm):
     for _ in range(20):
-        main.limiter.limiter.hit(parse_limit("20/minute"), f"user:{mcp.user_id}", "main._find_your_voice")
+        main.limiter.limiter.hit(parse_limit("20/minute"), f"user:{mcp.user_id}", "api.v2.voices.analyse")
     assert "Too many AI requests" in mcp.call_error("analyse_writing_samples", samples=ENOUGH)
     assert fake_llm == []
 

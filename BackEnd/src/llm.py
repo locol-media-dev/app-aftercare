@@ -22,7 +22,7 @@ DEBUG = os.environ.get("DEBUG", "").lower() in ("true", "1", "yes")
 T = TypeVar('T')
 
 # System prompt every agent falls back to when the caller doesn't supply one. Exposed
-# as a constant so callers that need to layer something on top - voice_manager's
+# as a constant so callers that need to layer something on top - domains/voice's
 # compose_system_prompt() - build on the exact text used here rather than a copy of it.
 DEFAULT_SYSTEM_PROMPT = (
     'You are a professional digital marketing expert. '

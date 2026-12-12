@@ -74,15 +74,13 @@ def _channel(platform: str) -> dict:
 
 
 def _project_voice_id(project_id: str) -> Optional[str]:
-    from voice_manager import get_project_voice
-    return (get_project_voice(project_id) or {}).get("voice_id")
+    from domains.campaigns.public import project_voice_id
+    return project_voice_id(project_id)
 
 
 def _voice_prompt(voice_id: Optional[str]) -> Optional[str]:
-    if not voice_id:
-        return None
-    from voice_manager import get_voice_prompt
-    return get_voice_prompt(voice_id)
+    from domains.voice.public import prompt_for
+    return prompt_for(voice_id)
 
 
 def _context(project_id: str) -> str:
@@ -229,15 +227,14 @@ def compose_revision(project_id: str, idea_id: str, instruction: str,
     """The assistant's revise (MCP revise_draft): the instruction placed into the idea's
     editor template (or the one named, or BUILT_IN_REVISE) with {Content} the current
     draft. Returns (prompt_text, template or None)."""
-    import json
-    from prompt import fill_draft_template, get_prompt_templates
+    from prompt import fill_draft_template, templates_for_channel
     idea = require_idea(project_id, idea_id)
     latest = repository.current(project_id, idea_id)
     if latest is None:
         raise _problem(400, "no_draft", "Draft this idea first.")
     channel = _channel(idea.get("platform", ""))
     channel_id = channel.get("id") or idea.get("platform", "")
-    templates = json.loads(get_prompt_templates(channel_id) or "[]")
+    templates = templates_for_channel(channel_id)
     template = None
     if template_id:
         template = next((t for t in templates if t["id"] == template_id), None)
@@ -280,8 +277,8 @@ async def draft_batch(project_id: str, idea_ids: List[str], voice_id: Optional[s
     if unknown:
         raise _problem(404, "idea_not_found", f"No idea with that id: {', '.join(unknown)}.")
     if voice_id is not None:
-        from voice_manager import get_voices
-        if not any(v["id"] == voice_id for v in get_voices()):
+        from domains.voice.public import get_or_none
+        if get_or_none(voice_id) is None:
             raise _problem(404, "voice_not_found", "No voice with that id.")
     voice_id = voice_id or _project_voice_id(project_id)
     context = _context(project_id)

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from prompt import DRAFT_PLACEHOLDERS, get_prompt_templates
+from prompt import DRAFT_PLACEHOLDERS, templates_for_channel
 
 SEED = Path(__file__).resolve().parents[1] / "config" / "default"
 EDITOR_PLACEHOLDERS = ("Content", "Additional_Context", "Prefered_Length")
@@ -97,7 +97,7 @@ def test_old_reddit_tagged_social_templates_are_gone():
 
 
 def _editor_template_names(channel_id):
-    return {row["name"] for row in json.loads(get_prompt_templates(channel_id))}
+    return {row["name"] for row in templates_for_channel(channel_id)}
 
 
 def test_editor_templates_for_linkedin(user_db):

@@ -9,7 +9,7 @@ import db_manager
 import main
 from drafting_helpers import save_profile, store_stories
 from persist_data import get_project_data
-from voice_manager import SaveVoiceRequest, save_voice
+from domains.voice.public import create_voice
 
 
 def _as(mcp):
@@ -97,7 +97,7 @@ def test_survey_answers_are_validated(mcp):
 def test_project_voice(mcp):
     pid = mcp.call("create_project", question_set="Tell your story", name="Origins")["project_id"]
     with _as(mcp):
-        voice_id = save_voice(SaveVoiceRequest(name="Plain", voice_prompt="Plainly."))["id"]
+        voice_id = create_voice("Plain", "Plainly.")["id"]
     assert mcp.call("set_project_voice", project_id=pid, voice_id=voice_id)["voice"] == "Plain"
     assert mcp.call("get_project", project_id=pid)["voice"]["name"] == "Plain"
     assert mcp.call("set_project_voice", project_id=pid, voice_id=None)["voice"] is None

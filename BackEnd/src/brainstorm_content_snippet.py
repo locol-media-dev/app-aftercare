@@ -7,7 +7,7 @@ idea_snippets table). The idea's fields come from what is stored, never from the
 from typing import Optional
 
 from llm import LLM
-from voice_manager import compose_system_prompt, get_voice_prompt
+from domains.voice.public import compose_system_prompt, prompt_for
 
 SYSTEM_PROMPT = (
     "You are a creative marketing strategist helping brainstorm and develop campaign ideas. "
@@ -20,7 +20,7 @@ async def brainstorm_on_idea(idea: dict, prompt: str, voice_id: Optional[str] = 
     """One model call about one stored idea. Returns the reply text."""
     system_prompt = SYSTEM_PROMPT
     # A voice deleted since it was selected resolves to None and is simply skipped.
-    voice_prompt = get_voice_prompt(voice_id) if voice_id else None
+    voice_prompt = prompt_for(voice_id)
     if voice_prompt:
         system_prompt = compose_system_prompt(system_prompt, voice_prompt)
 

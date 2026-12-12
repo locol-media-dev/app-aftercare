@@ -425,12 +425,25 @@ def _v4_story_discovery(cur: sqlite3.Cursor) -> None:
         cur.execute(f"DROP TABLE IF EXISTS {table}")
 
 
+def _v5_project_voice(cur: sqlite3.Cursor) -> None:
+    """Step 6, D5 voice and D2 (04a §2.4). Which voice a project writes in becomes
+    projects.voice_id, owned by D2, in place of the project_voices table. A voice_id
+    whose voice was deleted reads as no voice (D2 resolves it through D5), so deleting a
+    voice writes nothing in D2's tables. Rows of project_voices are not carried over
+    (NFR-DATA-01)."""
+    columns = {row[1] for row in cur.execute("PRAGMA table_info(projects)").fetchall()}
+    if "voice_id" not in columns:
+        cur.execute("ALTER TABLE projects ADD COLUMN voice_id TEXT")
+    cur.execute("DROP TABLE IF EXISTS project_voices")
+
+
 # Index n holds the migration that takes a file from version n to n + 1.
 MIGRATIONS: List[Callable[[sqlite3.Cursor], None]] = [
     _v1_initial_schema,
     _v2_draft_versions,
     _v3_campaigns,
     _v4_story_discovery,
+    _v5_project_voice,
 ]
 
 LATEST_VERSION = len(MIGRATIONS)

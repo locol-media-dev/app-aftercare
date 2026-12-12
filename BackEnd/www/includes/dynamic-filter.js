@@ -199,7 +199,7 @@ function filterByTags(promptArray, tags) {
     
     // Filter promptArray based on search criteria
     promptArray.forEach(item => {
-        searchArray = JSON.parse(item.tag_array)
+        searchArray = item.tags || []
             // Check if any tag in tag_string matches any search criteria
             const hasMatch = searchArray.some(tag => 
                 searchCriteria.includes(tag)

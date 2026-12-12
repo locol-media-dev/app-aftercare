@@ -60,7 +60,9 @@ Source lives in `src/`, grouped by concern:
   > The marker name couples the code to `config/default/llms/llm.yaml` — change one and you must change the other, or provisioning silently finds nothing.
 - `persist_data.py`, `persist_history.py` — generic dropdown/table persistence and LLM-invocation history.
 - `buttons_handler.py` — thin wrappers used by the front-end dropdown lists.
-- `business_models.py`, `voice_manager.py`, `brainstorm_models.py`, `generate_items_models.py`, `models.py` — survey value helpers, saved "voice" presets (including which voice a project generates in, and layering that voice onto an agent's system prompt), and brainstorm/request models.
+- `domains/voice/` — D5 voice (v2 refactor step 6): saved writing styles (name ≤ 80, prompt ≤ 5,000 characters), the writing-sample analyser and layering a voice onto an agent's system prompt. Served by `api/v2/voices.py` and the MCP voice tools. A project's voice is `projects.voice_id` (D2).
+- `llm_urls.py` — which URL a user's LLM row may name (http(s); private addresses refused with `AFTERCARE_LLM_URL_DENY_PRIVATE`).
+- `business_models.py`, `brainstorm_models.py`, `generate_items_models.py`, `models.py` — survey value helpers and request models.
 - `quill_delta.py`, `quill_op.py`, `quill_html_to_delta.py` — convert LLM HTML output to/from the Quill editor's Delta format, so generated content drops straight into the Content Editor.
 
 **LLM invocation**
@@ -105,6 +107,7 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
 | `AFTERCARE_PASSWORD_MAX_LENGTH` | `64` | Longest, in characters. A fixed 72-byte limit (bcrypt) applies on top. Invalid values: both fall back to 6/64, with an `[ERROR]`. |
 | `AFTERCARE_QUESTION_SETS_LOCATION` | `../Web/question-sets` (from `BackEnd/`) | Where BackEnd reads the survey question sets, for the MCP survey tools. The default is the directory Web reads, which is also where k8s mounts the question-sets ConfigMap, so it rarely needs setting. See `src/question_sets.py`. |
 | `AFTERCARE_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list returns (**🔥 Hot List**, MCP "Catch me up"), 1–20. See `src/domains/campaigns/service.py`. |
+| `AFTERCARE_LLM_URL_DENY_PRIVATE` | *(unset — off)* | When `true`, an LLM row's URL must resolve to public addresses: localhost, dotless in-cluster names (`bifrost`, `sqlite-web`) and private ranges are refused with 422 `invalid_url`. The k8s ConfigMap sets it; Compose leaves it off so a local model server works. Any URL must be http(s). See `src/llm_urls.py`. |
 | `AFTERCARE_LLM_RATE_LIMIT` | `20/minute` | Per-user ceiling on each route that calls an LLM (drafting, re-prompting, story and post ideas, voice analysis). MCP tools that reach an LLM share it. |
 | `AFTERCARE_LLM_BATCH_RATE_LIMIT` | `5/minute` | Per-user ceiling on `POST /api/v2/projects/{id}/drafts:generate`, which makes one LLM call per selected idea, and on MCP `generate_drafts`. |
 | `AFTERCARE_MCP_ENABLED` | *(unset — off)* | The MCP interface for AI assistants: `/api/mcp` and the assistant token routes, and Web's **🔌 Connect an AI assistant** page. Read by Web too. Compose turns it on. See [docs/mcp.md](../docs/mcp.md). |
@@ -195,7 +198,8 @@ A representative (non-exhaustive) list of endpoints:
 - **Projects (v2):** `GET/POST /api/v2/projects` (`?archived=true` for archived ones), `GET/PATCH/DELETE /api/v2/projects/{project_id}` (rename, set voice; delete cascades ideas, stars, snippets and drafts), `POST /api/v2/projects/{project_id}:archive` and `:restore`. Survey answers: `POST /api/save-project` (the question set stays the one chosen at creation)
 - **Post ideas (v2):** under `/api/v2/projects/{project_id}`: `GET /ideas` (`{items, version}`), `POST /ideas:generate` (`{confirm_replace}`; 409 `confirm_required` when ideas exist), `POST /ideas` (add one), `PATCH`/`DELETE /ideas/{idea_id}`, `PUT /ideas/{idea_id}/star`, `GET`/`POST /ideas/{idea_id}/snippets`. Idea writes take an optional `If-Match` with the list version and answer 412 `version_mismatch` when it's stale. `GET /api/v2/working-list?recent=1-20` is the Hot List
 - **Preferences:** `GET`/`PUT /api/start-page` (`home` or `hot_list`: the screen to land on after logging in, CORE-47)
-- **Voice/story tools:** `POST /api/findYourVoice`, `GET/POST/PUT/DELETE /api/voices`, `GET/PUT /api/projects/{project_id}/voice`
+- **Voices (v2):** `POST /api/v2/voices:analyse` (`{samples}` → `{suggested_prompt}`; 422 `invalid_samples`), `GET/POST /api/v2/voices`, `GET/PATCH/DELETE /api/v2/voices/{voice_id}` (404 `voice_not_found`). A project's voice: `PATCH /api/v2/projects/{project_id}` `{voice_id}`
+- **Defaults and templates (v2):** `POST /api/v2/defaults:restore` (`{kinds: [channels, llms, templates]}`: adds missing seed rows only, never updates or deletes), `GET /api/v2/channels/{channel}/templates` (the editor's templates, by channel id or name)
 - **Choosing the LLM:** `GET/PUT /api/llm-selection`
 - **Plugin UI actions:** `GET /api/plugin-ui/actions`, `POST /api/plugin-ui/actions/{plugin}/{action_id}`
 - **AI assistants** (with `AFTERCARE_MCP_ENABLED`): `GET/POST /api/assistant-tokens`, `DELETE /api/assistant-tokens/{token_id}`, and the MCP endpoint `/api/mcp`, which takes an assistant token, not a session JWT

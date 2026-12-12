@@ -11,7 +11,7 @@ def _seed_records(kind, yaml_dir):
     from config_manager import load_seed_records, load_yaml_records
     return load_yaml_records(yaml_dir) if yaml_dir else load_seed_records(kind)
 
-def sync_prompts_table(db_path, yaml_dir=None):
+def sync_prompts_table(db_path, yaml_dir=None, only_missing=False):
     """
     Syncs the 'prompts' table and its related 'prompt_tags' table in SQLite with data from multiple YAML files.
     - Updates existing records
@@ -21,6 +21,9 @@ def sync_prompts_table(db_path, yaml_dir=None):
 
     :param db_path: Path to the SQLite database file (ignored, uses user-specific db)
     :param yaml_dir: Directory containing YAML files
+    only_missing (step 6, POST /api/v2/defaults:restore): insert the seed records whose
+    id isn't there and touch nothing else - no update, no delete (BR-TMPL-01, fixes
+    L-09). Returns how many records were inserted (0 when the seed is empty).
     """
     conn = get_db_connection()
     cursor = conn.cursor()
@@ -46,7 +49,7 @@ def sync_prompts_table(db_path, yaml_dir=None):
     if not new_data:
         print("Prompts seed is empty or missing, skipping sync")
         conn.close()
-        return
+        return 0
 
     # Get existing records (id) from the database
     cursor.execute(f"SELECT id FROM {table_name}")
@@ -65,6 +68,8 @@ def sync_prompts_table(db_path, yaml_dir=None):
         template = record.get('template', None)  # Required field
         tags = record.get('tags', [])  # Get tags list (default to empty list)
 
+        if only_missing and record_id in existing_ids:
+            continue
         if record_id in existing_ids:
             # Update existing record using id
             update_query = f"""
@@ -93,7 +98,7 @@ def sync_prompts_table(db_path, yaml_dir=None):
             cursor.execute(tag_insert_query, (record_id, tag))
 
     # Automatically delete obsolete records and their tags
-    if ids_to_remove:
+    if ids_to_remove and not only_missing:
         cursor.execute(f"DELETE FROM {table_name} WHERE id IN ({','.join(['?']*len(ids_to_remove))})", list(ids_to_remove))
         cursor.execute(f"DELETE FROM {tag_table_name} WHERE prompt_id IN ({','.join(['?']*len(ids_to_remove))})", list(ids_to_remove))
         print(f"Deleted {len(ids_to_remove)} outdated records and related tags.")
@@ -101,6 +106,7 @@ def sync_prompts_table(db_path, yaml_dir=None):
     # Commit changes and close connection
     conn.commit()
     conn.close()
+    return len(new_ids - existing_ids)
 
 
 # Main function

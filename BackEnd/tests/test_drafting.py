@@ -140,10 +140,11 @@ def test_history_pages(api):
 
 def test_revise_applies_the_project_voice(api):
     """F-13, DRAFT-FR-008: the editor sends no voice; the project's is used anyway."""
-    from voice_manager import SaveVoiceRequest, SetProjectVoiceRequest, save_voice, set_project_voice
+    from domains.campaigns.public import update_project
+    from domains.voice.public import create_voice
     with db_manager.user_context(api.user_id):
-        voice = save_voice(SaveVoiceRequest(name="Warm", voice_prompt="BMVOICE warm and short"))
-        set_project_voice("p1", SetProjectVoiceRequest(voice_id=voice["id"]))
+        voice = create_voice("Warm", "BMVOICE warm and short")
+        update_project("p1", voice_id=voice["id"], set_voice=True)
     base = _save(api, "a", "<p>Start</p>").json()["id"]
     r = api.post(f"{BASE}/ideas/a/drafts:revise", json={"instruction": "REVISE it",
                                                         "base_version_id": base})

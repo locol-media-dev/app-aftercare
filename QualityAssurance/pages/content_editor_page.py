@@ -162,7 +162,7 @@ class ContentEditorPage:
         self.channel_dropdown.locator(".locol-single-entry").first.click()
         self.channel_dropdown.locator(f'.aftercare-entry:text-is("{name}")').first.click()
         expect(self.channel_dropdown.locator(".locol-single-entry").first).to_have_text(name)
-        # The list is rebuilt from /api/get-prompt-templates/<channel>; wait for it.
+        # The list is rebuilt from /api/v2/channels/<channel>/templates; wait for it.
         self.page.wait_for_load_state("networkidle")
 
     def prompt_names(self) -> list[str]:

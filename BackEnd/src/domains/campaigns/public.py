@@ -20,6 +20,8 @@ from domains.campaigns.service import (  # noqa: F401
     list_projects,
     project_channels,
     project_names,
+    project_voice,
+    project_voice_id,
     raw_ideas,
     require_project,
     save_survey,

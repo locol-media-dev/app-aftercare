@@ -54,7 +54,7 @@ def _idea(row) -> PostIdea:
 
 def list_projects(archived: Optional[bool]) -> List[dict]:
     """In creation order. archived None = all, True = archived only, False = active only."""
-    sql = "SELECT id, name, create_datetime, replace_datetime, archived_at FROM projects"
+    sql = "SELECT id, name, create_datetime, replace_datetime, archived_at, voice_id FROM projects"
     if archived is True:
         sql += " WHERE archived_at IS NOT NULL"
     elif archived is False:
@@ -71,7 +71,7 @@ def get_project(project_id: str) -> Optional[dict]:
     conn = _connect()
     try:
         row = conn.execute(
-            "SELECT id, name, create_datetime, replace_datetime, archived_at FROM projects WHERE id = ?",
+            "SELECT id, name, create_datetime, replace_datetime, archived_at, voice_id FROM projects WHERE id = ?",
             (project_id,)).fetchone()
     finally:
         conn.close()
@@ -87,12 +87,13 @@ def insert_project(project_id: str, name: str) -> dict:
     except sqlite3.IntegrityError:
         raise problem(409, "project_exists", "A project with that id already exists.")
     return {"id": project_id, "name": name, "create_datetime": stamp,
-            "replace_datetime": stamp, "archived_at": None}
+            "replace_datetime": stamp, "archived_at": None, "voice_id": None}
 
 
 def update_project(project_id: str, **fields) -> bool:
-    """Set name and/or archived_at (None clears it). False if there is no such project."""
-    allowed = {k: v for k, v in fields.items() if k in ("name", "archived_at")}
+    """Set name, archived_at and/or voice_id (None clears the last two). False if there
+    is no such project."""
+    allowed = {k: v for k, v in fields.items() if k in ("name", "archived_at", "voice_id")}
     sets = ", ".join(f"{k} = ?" for k in allowed)
     with _transaction() as cur:
         cur.execute(f"UPDATE projects SET {sets}, replace_datetime = ? WHERE id = ?",
@@ -102,14 +103,13 @@ def update_project(project_id: str, **fields) -> bool:
 
 def delete_project(project_id: str) -> bool:
     """The project and everything that belongs to it, in one transaction: its survey,
-    voice choice, ideas, list version, stars, snippets and drafts."""
+    ideas, list version, stars, snippets and drafts."""
     from domains.drafting import public as drafting
     with _transaction() as cur:
         cur.execute("DELETE FROM projects WHERE id = ?", (project_id,))
         if cur.rowcount == 0:
             return False
-        for table, column in (("project_data", "id"), ("project_voices", "project_id"),
-                              ("post_ideas", "project_id"), ("idea_list_versions", "project_id"),
+        for table, column in (("project_data", "id"), ("post_ideas", "project_id"), ("idea_list_versions", "project_id"),
                               ("idea_stars", "project_id"), ("idea_snippets", "project_id")):
             cur.execute(f"DELETE FROM {table} WHERE {column} = ?", (project_id,))
         drafting.delete_for_project(cur, project_id)

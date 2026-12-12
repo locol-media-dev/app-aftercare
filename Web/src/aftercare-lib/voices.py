@@ -8,7 +8,9 @@ created or deleted on one page is reflected on the other.
 import requests
 import streamlit as st
 
-from apiClient import api_get, api_put
+from urllib.parse import quote
+
+from apiClient import api_get, api_patch
 from apiClient import AFTERCARE_API_URL, get_api_headers
 
 # Label for "generate in the neutral house style". Not a voice name - the picker
@@ -20,12 +22,12 @@ def fetch_voices():
     """Return every saved voice, newest first, or [] if the backend is unreachable."""
     try:
         response = api_get(
-            f"{AFTERCARE_API_URL}/api/voices",
+            f"{AFTERCARE_API_URL}/api/v2/voices",
             headers=get_api_headers(),
             timeout=10,
         )
         if response.status_code == 200:
-            return response.json()
+            return response.json().get("items", [])
     except Exception:
         pass
     return []
@@ -52,12 +54,12 @@ def name_exists(name: str, exclude_id: str = None) -> bool:
 def fetch_project_voice(project_id: str):
     """Return the voice id selected for a project, or None.
 
-    The backend joins through to the voice itself, so a selection left behind by a
-    deleted voice comes back as no selection.
+    The project carries its voice_id (GET /api/v2/projects/{id}); BackEnd resolves it
+    through the voice, so a selection left behind by a deleted voice comes back as none.
     """
     try:
         response = api_get(
-            f"{AFTERCARE_API_URL}/api/projects/{project_id}/voice",
+            f"{AFTERCARE_API_URL}/api/v2/projects/{quote(project_id, safe='')}",
             headers=get_api_headers(),
             timeout=10,
         )
@@ -71,13 +73,13 @@ def fetch_project_voice(project_id: str):
 def save_project_voice(project_id: str, voice_id):
     """Persist (or clear, with voice_id None) the voice a project generates in."""
     try:
-        response = api_put(
-            f"{AFTERCARE_API_URL}/api/projects/{project_id}/voice",
+        response = api_patch(
+            f"{AFTERCARE_API_URL}/api/v2/projects/{quote(project_id, safe='')}",
             json={"voice_id": voice_id},
             headers=get_api_headers(),
             timeout=10,
         )
-        return response.status_code == 200 and response.json().get("success", False)
+        return response.status_code == 200
     except Exception:
         return False
 

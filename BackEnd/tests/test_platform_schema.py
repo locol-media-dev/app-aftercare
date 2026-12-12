@@ -19,7 +19,9 @@ DROPPED_TABLES = {"query_history",   # migration 2, step 3: replaced by draft_ve
                   # migration 3, step 4: replaced by post_ideas, idea_stars, idea_snippets
                   "project_brainstorm_ideas", "item_stars", "brainstorm_content_snippets", "items",
                   # migration 4, step 5: replaced by business_profile and stories
-                  "business_survey_data", "story_ideas"}
+                  "business_survey_data", "story_ideas",
+                  # migration 5, step 6: replaced by projects.voice_id
+                  "project_voices"}
 
 SCHEMA_FILES = {
     "aftercare_platform/db/migrations.py",
@@ -128,7 +130,7 @@ def test_a_new_account_has_every_table_before_its_first_request(registered_user)
 def test_reads_on_a_new_account_change_nothing(registered_user):
     import db_manager
     from domains.campaigns import public as campaigns
-    import voice_manager
+    from domains.voice import public as voice
 
     user_id = registered_user()
     path = db_manager.get_user_db_path(user_id)
@@ -142,10 +144,10 @@ def test_reads_on_a_new_account_change_nothing(registered_user):
 
     before = fingerprint()
     with db_manager.user_context(user_id):
-        voice_manager.get_voices()
+        voice.list_voices()
         campaigns.working_list()
         campaigns.list_projects()
-        voice_manager.get_project_voice("no-such-project")
+        voice.get_or_none("no-such-voice")
     assert fingerprint() == before
 
 

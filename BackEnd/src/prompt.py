@@ -35,28 +35,30 @@ def prompt(question):
     return template
 
 
-def get_prompt_templates(selected):
+def templates_for_channel(channel_id: str) -> list:
+    """The templates sharing a tag with the channel, as [{id, name, template, tags}].
+
+    The Content Editor lists these (GET /api/v2/channels/{id}/templates) and the
+    assistant's revise picks from them. Before step 6 the route returned this as a JSON
+    *string* inside the JSON body, with each template's tags a JSON string again
+    (TMPL-API-001, benchmark A-027)."""
     conn = get_db_connection()
     conn.row_factory = sqlite3.Row
-    sql = f'''
-	 SELECT DISTINCT p.id,p.name,p.template,
-	  JSON_GROUP_ARRAY(t.tag) AS tag_array
-	    FROM prompts p 
-        JOIN prompt_tags t on t.prompt_id = p.id
-       WHERE p.id IN (
-	   SELECT DISTINCT p.id
-    	FROM prompts p 
-        JOIN prompt_tags t on t.prompt_id = p.id
-        WHERE t.tag IN (
-            SELECT tag FROM channel_tags ct
-            WHERE channel_id = ?))
-       GROUP BY p.id,p.name,p.template;
-    '''
-    cur = conn.cursor()
-    cur.execute(sql,[selected])
-    rows = cur.fetchall()
-    conn.close()
-    return json.dumps([dict(row) for row in rows])
+    sql = """
+        SELECT p.id, p.name, p.template, JSON_GROUP_ARRAY(t.tag) AS tag_array
+          FROM prompts p
+          JOIN prompt_tags t ON t.prompt_id = p.id
+         WHERE p.id IN (SELECT pt.prompt_id FROM prompt_tags pt
+                         WHERE pt.tag IN (SELECT tag FROM channel_tags WHERE channel_id = ?))
+         GROUP BY p.id, p.name, p.template
+         ORDER BY p.name
+    """
+    try:
+        rows = conn.execute(sql, [channel_id]).fetchall()
+    finally:
+        conn.close()
+    return [{"id": r["id"], "name": r["name"], "template": r["template"],
+             "tags": json.loads(r["tag_array"] or "[]")} for r in rows]
 
 # Tag conventions for drafting templates (CORE-28). Any other tag - a channel's own name
 # tag, a category such as Social/Owned, or tone:... - marks an editor template instead.

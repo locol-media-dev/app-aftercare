@@ -373,6 +373,7 @@ set any of them:
 | `AFTERCARE_MCP_MAX_DRAFTS_PER_CALL` | `3` | Ideas one MCP `generate_drafts` call may draft. |
 | `AFTERCARE_MCP_RATE_LIMIT` | `120/minute` | Ceiling on all MCP calls per assistant token. |
 | `AFTERCARE_QUESTION_SETS_LOCATION` | `../Web/question-sets` | Where BackEnd reads the question sets (MCP survey tools). The default is Web's own directory. |
+| `AFTERCARE_LLM_URL_DENY_PRIVATE` | *(unset — off)* | Refuse LLM URLs on private or in-cluster addresses. Leave it off locally, where a local model server is common. |
 | `AFTERCARE_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list shows, 1–20. |
 | `AFTERCARE_PLUGINS_ENABLED` | *(unset — off)* | Webhook plugins ([plugins.md](./plugins.md)). Local runs normally leave it off. To try it, the [echo plugin's README](../examples/plugins/echo/README.md) lists the other variables to set (`AFTERCARE_PLUGINS_CONFIG_LOCATION`, `AFTERCARE_PLUGINS_SECRETS_LOCATION`, `AFTERCARE_WEB_URL`, `AFTERCARE_PLUGINS_ALLOW_HTTP_HOSTS`). |
 

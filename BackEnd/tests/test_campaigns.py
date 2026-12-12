@@ -114,7 +114,7 @@ def test_rename_archive_restore(api):
 
 
 def test_patch_sets_and_clears_the_voice(api):
-    voice = api.post("/api/voices", json={"name": "Warm", "prompt": "Write warmly."}).json()
+    voice = api.post("/api/v2/voices", json={"name": "Warm", "prompt": "Write warmly."}).json()
     voice_id = voice.get("id") or voice.get("voice_id")
     assert api.patch("/api/v2/projects/p1", json={"voice_id": voice_id}).json()["voice_id"] == voice_id
     assert api.patch("/api/v2/projects/p1", json={"voice_id": None}).json()["voice_id"] is None

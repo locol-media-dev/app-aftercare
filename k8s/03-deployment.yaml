@@ -163,6 +163,14 @@ spec:
               name: aftercare-config
               key: AFTERCARE_RECENT_ITEMS_LIMIT
               optional: true
+        # Private-address check on users' LLM URLs (src/llm_urls.py). Optional: unset
+        # means off.
+        - name: AFTERCARE_LLM_URL_DENY_PRIVATE
+          valueFrom:
+            configMapKeyRef:
+              name: aftercare-config
+              key: AFTERCARE_LLM_URL_DENY_PRIVATE
+              optional: true
         # MCP interface (docs/mcp.md). Read by BackEnd and Web, which share this
         # container. Optional: unset means off.
         - name: AFTERCARE_MCP_ENABLED

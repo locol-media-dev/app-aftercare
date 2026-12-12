@@ -158,7 +158,7 @@ sequenceDiagram
     A-->>B: DraftVersion (or 404 no_draft)
     Note over B: selects that version's<br/>channel and LLM
 
-    B->>A: GET /api/get-prompt-templates/{channel_id}
+    B->>A: GET /api/v2/channels/{channel_id}/templates
     A->>D: JOIN prompts / prompt_tags / channel_tags
     A-->>B: [{id,name,template,tag_array}]
 
@@ -175,7 +175,7 @@ sequenceDiagram
 |---|---|---|---|
 | **Project** | `refreshItemDropdown` | `GET /api/v2/projects/{project_id}/ideas` | Lists the project's post ideas (by title); clears item, channel and LLM selections. |
 | **Item** | `checkItemLLMChannelCombos` | `GET /api/v2/projects/{p}/ideas/{item_id}/draft` | Selects the channel and LLM of the idea's current draft (its newest version); clears both when it has none. |
-| **Channel** | `refreshPromptList` | `GET /api/get-prompt-templates/{channel_id}` | Loads matching prompt templates and builds the tag-filter dropdowns. |
+| **Channel** | `refreshPromptList` | `GET /api/v2/channels/{channel_id}/templates` | Loads matching prompt templates (a JSON array of `{id, name, template, tags}`) and builds the tag-filter dropdowns. |
 | **LLM** | `openSelectedLLM` | `GET /api/open-llm/{llm}` | Validates that the model and its key are usable, so a bad config surfaces at selection time rather than on the first Submit. Retains no state — a re-prompt builds its own agent from the `llm_id` it sends. |
 | *(any)* | `refreshScreenContent` | `GET /api/v2/projects/{p}/ideas/{item}/drafts` | Loads the idea's versions (newest first) and restores the current one. |
 

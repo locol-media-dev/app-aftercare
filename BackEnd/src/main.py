@@ -29,12 +29,6 @@ from user_models import (
 )
 from rag_run import content_agent_create
 from brainstorm_agent import brainstorm_agent_create
-from find_your_voice import find_your_voice_invoke, FindYourVoiceRequest
-from voice_manager import (
-    SaveVoiceRequest, UpdateVoiceRequest, SetProjectVoiceRequest,
-    save_voice, get_voices, update_voice, delete_voice,
-    get_project_voice, set_project_voice,
-)
 from user_management import register_user as register_user_db, login_user as login_user_db
 from db_manager import set_current_user, get_current_user, get_db_connection, ensure_user_defaults_seeded
 import shared_db
@@ -49,10 +43,12 @@ from plugins import ui_actions as plugin_ui_actions
 from plugins import ui_submissions as plugin_ui_submissions
 from plugins.service_api import build_router as build_plugin_router
 from mcp_server import runtime as mcp_runtime
-from prompt import get_prompt_templates
 from api.v2 import campaigns as api_v2_campaigns
+from api.v2 import channels as api_v2_channels
+from api.v2 import defaults as api_v2_defaults
 from api.v2 import drafting as api_v2_drafting
 from api.v2 import story_discovery as api_v2_story_discovery
+from api.v2 import voices as api_v2_voices
 from buttons_handler import get_channels,get_llms
 
 
@@ -201,15 +197,14 @@ async def ensure_user_context(user_id: str = Depends(get_current_user_from_token
 # GET /api/load-buttons/{button} was removed in the v2 refactor's step 1 (04a §8,
 # L-09, API-GAP-18): a GET that replaced the user's LLM rows (keys included) and
 # channels from the seed YAML, with no caller left. POST /api/v2/defaults:restore,
-# which only adds missing rows, replaces it in step 6.
+# which only adds missing rows, replaced it in step 6 (api/v2/defaults.py).
 
 
 # Drafting moved to /api/v2/projects/{project_id}/... in step 3 (api/v2/drafting.py):
 # /api/llm-invoke/, /api/persist-content/ and /api/get-history/ are gone.
 
-@app.get("/api/get-prompt-templates/{selected}")
-async def _get_prompt_templates(selected: str, user_id: str = Depends(ensure_user_context)):
-    return get_prompt_templates(selected)
+# GET /api/get-prompt-templates/{channel} answered with a JSON string; step 6 replaced it
+# with GET /api/v2/channels/{channel}/templates (api/v2/channels.py).
 
 # Projects and post ideas moved to /api/v2 in step 4 (api/v2/campaigns.py):
 # /api/persist-projects/ (E-007, the replace-the-whole-list save), /api/get-projects/,
@@ -429,38 +424,9 @@ async def _open_brainstorm_agent(llm: str, user_id: str = Depends(ensure_user_co
 # /api/open-story-creation-agent, /api/invoke-story-creation-llm and /api/get-story-ideas
 # moved to /api/v2/stories in step 5 (api/v2/story_discovery.py).
 
-@app.post("/api/findYourVoice")
-@limiter.limit(LLM_RATE_LIMIT, key_func=_user_rate_limit_key)
-async def _find_your_voice(request: Request, body: FindYourVoiceRequest, user_id: str = Depends(ensure_user_context)):
-    """Analyse pasted writing samples and recommend a voice prompt (CORE-31)."""
-    response = await find_your_voice_invoke(body)
-    return response
-
-@app.post("/api/voices")
-async def _save_voice(body: SaveVoiceRequest, user_id: str = Depends(ensure_user_context)):
-    return save_voice(body)
-
-@app.get("/api/voices")
-async def _get_voices(user_id: str = Depends(ensure_user_context)):
-    return get_voices()
-
-@app.put("/api/voices/{voice_id}")
-async def _update_voice(voice_id: str, body: UpdateVoiceRequest, user_id: str = Depends(ensure_user_context)):
-    return update_voice(voice_id, body)
-
-@app.delete("/api/voices/{voice_id}")
-async def _delete_voice(voice_id: str, user_id: str = Depends(ensure_user_context)):
-    return delete_voice(voice_id)
-
-@app.get("/api/projects/{project_id}/voice")
-async def _get_project_voice(project_id: str, user_id: str = Depends(ensure_user_context)):
-    """The voice a project's content is generated in, or {} if none is selected"""
-    return get_project_voice(project_id)
-
-@app.put("/api/projects/{project_id}/voice")
-async def _set_project_voice(project_id: str, body: SetProjectVoiceRequest, user_id: str = Depends(ensure_user_context)):
-    """Select (or clear, with a null voice_id) the voice a project generates in"""
-    return set_project_voice(project_id, body)
+# /api/findYourVoice, /api/voices, /api/voices/{id} and /api/projects/{id}/voice moved
+# in step 6: /api/v2/voices (api/v2/voices.py), and a project's voice is
+# PATCH /api/v2/projects/{id} {voice_id}.
 
 @app.post("/api/save-project")
 async def _save_project(body: SaveProjectRequest, user_id: str = Depends(ensure_user_context)):
@@ -824,6 +790,11 @@ app.include_router(build_plugin_router(limiter))
 app.include_router(api_v2_story_discovery.build_router(
     limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key,
     llm_limit=LLM_RATE_LIMIT))
+app.include_router(api_v2_voices.build_router(
+    limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key,
+    llm_limit=LLM_RATE_LIMIT))
+app.include_router(api_v2_channels.build_router(ensure_user_context=ensure_user_context))
+app.include_router(api_v2_defaults.build_router(ensure_user_context=ensure_user_context))
 app.include_router(api_v2_campaigns.build_router(
     limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key,
     llm_limit=LLM_RATE_LIMIT))

@@ -170,7 +170,9 @@ def get_all_llms():
     return rows
 
 def create_llm(config: LLMConfig):
-    """Create a new LLM configuration"""
+    """Create a new LLM configuration. 422 invalid_url for a URL it may not use (llm_urls)."""
+    from llm_urls import check_llm_url
+    check_llm_url(config.APIurl)
     conn = get_db_connection()
     cursor = conn.cursor()
     try:
@@ -189,6 +191,14 @@ def update_llm(llm_id: str, config: LLMConfigUpdate):
     """Update an LLM configuration. 404 for an id the user doesn't have."""
     conn = get_db_connection()
     _require_row(conn, "llms", llm_id)
+    if config.APIurl is not None:
+        from llm_urls import check_llm_url
+        stored = conn.execute("SELECT APIurl FROM llms WHERE id = ?", (llm_id,)).fetchone()
+        try:
+            check_llm_url(config.APIurl, current=stored[0] if stored else None)
+        except HTTPException:
+            conn.close()
+            raise
     cursor = conn.cursor()
     updates = []
     values = []

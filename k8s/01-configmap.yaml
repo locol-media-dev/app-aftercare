@@ -127,6 +127,12 @@ data:
   # "Working on", MCP "Catch me up"), 1-20. BackEnd only. Default shown.
   # AFTERCARE_RECENT_ITEMS_LIMIT: "5"
 
+  # Refuse LLM URLs that point at private or in-cluster addresses (localhost, a dotless
+  # service name such as bifrost or sqlite-web, 10.x, ...) when a user adds or edits an
+  # LLM row (src/llm_urls.py). There is no NetworkPolicy, so the cloud turns it on.
+  # BackEnd only. Unset (the image default) allows them, for a local model server.
+  AFTERCARE_LLM_URL_DENY_PRIVATE: "true"
+
   # ---- MCP interface for AI assistants (off by default) -----------------------
   # Serves /api/mcp and the Connect an AI assistant page (docs/mcp.md). Read by
   # BackEnd and Web, which share the container. 03-deployment.yaml reads every key

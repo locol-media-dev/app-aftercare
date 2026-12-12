@@ -3,7 +3,7 @@ domains/drafting in step 3; this module only builds the request-scoped agent."""
 
 
 from llm import LLM, DEFAULT_SYSTEM_PROMPT
-from voice_manager import compose_system_prompt
+from domains.voice.public import compose_system_prompt
 import logging
 import os
 

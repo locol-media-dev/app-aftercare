@@ -108,12 +108,11 @@ Choose the saved voice a project's drafts are written in, or pass voice_id null 
 back to the house style. See list_voices.
 """)
 def set_project_voice(project_id: str, voice_id: Optional[str] = None) -> dict:
-    from voice_manager import SetProjectVoiceRequest, get_voices, set_project_voice as set_voice
+    from domains.campaigns.public import project_voice, update_project
+    from domains.voice.public import get_or_none
     lookups.require_project(project_id)
-    voice = None
-    if voice_id is not None:
-        voice = next((v for v in get_voices() if v["id"] == voice_id), None)
-        if voice is None:
-            raise HTTPException(status_code=404, detail=lookups.NO_VOICE)
-    set_voice(project_id, SetProjectVoiceRequest(voice_id=voice_id))
+    if voice_id is not None and get_or_none(voice_id) is None:
+        raise HTTPException(status_code=404, detail=lookups.NO_VOICE)
+    update_project(project_id, voice_id=voice_id, set_voice=True)
+    voice = project_voice(project_id)
     return {"project_id": project_id, "voice": voice["name"] if voice else None}

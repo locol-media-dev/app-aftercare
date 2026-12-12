@@ -158,15 +158,17 @@ function doNothing() {
   }
 
   function refreshPromptList(selected) {
-    fetch(`/api/get-prompt-templates/${selected}`, {
+    // GET /api/v2/channels/{channel}/templates: a JSON array of {id, name, template,
+    // tags} (step 6). It used to be a JSON string with each template's tags a string again.
+    fetch(`/api/v2/channels/${encodeURIComponent(selected)}/templates`, {
       method: 'GET',
       headers: getAPIHeaders()
-      }).then(res => res.json())
+      }).then(res => res.ok ? res.json() : [])
       .then(res => {
-        promptArray = JSON.parse(res);
+        promptArray = Array.isArray(res) ? res : [];
           // refresh prompt list
           refreshFilteredPromptList(promptArray)
-          const tag_array = [...new Set(promptArray.flatMap(obj => JSON.parse(obj.tag_array)))]
+          const tag_array = [...new Set(promptArray.flatMap(obj => obj.tags || []))]
             locolPromptFilterGenerateDropdowns(tag_array);
       }
       );

@@ -1,7 +1,7 @@
 import requests
 import streamlit as st
 
-from apiClient import api_post, api_put, api_delete
+from apiClient import api_post, api_patch, api_delete
 from apiClient import AFTERCARE_API_URL, LLM_REQUEST_TIMEOUT, get_api_headers
 from helpLinks import title_with_help
 from voices import fetch_voices, name_exists
@@ -47,7 +47,7 @@ if st.button("Analyse Voice", type="primary"):
         with st.spinner("Analysing your writing style..."):
             try:
                 response = api_post(
-                    f"{AFTERCARE_API_URL}/api/findYourVoice",
+                    f"{AFTERCARE_API_URL}/api/v2/voices:analyse",
                     json={"samples": samples},
                     headers=get_api_headers(),
                     timeout=LLM_REQUEST_TIMEOUT,
@@ -91,12 +91,12 @@ if st.session_state.get("voice_prompt"):
         else:
             try:
                 resp = api_post(
-                    f"{AFTERCARE_API_URL}/api/voices",
+                    f"{AFTERCARE_API_URL}/api/v2/voices",
                     json={"name": voice_name.strip(), "voice_prompt": st.session_state.voice_prompt},
                     headers=get_api_headers(),
                     timeout=10,
                 )
-                if resp.status_code == 200 and resp.json().get("success"):
+                if resp.status_code == 201:
                     st.success(f"Voice '{voice_name.strip()}' saved!")
                     del st.session_state["voice_prompt"]
                     st.session_state.pop("voice_name_input", None)
@@ -144,12 +144,12 @@ if created:
     else:
         try:
             resp = api_post(
-                f"{AFTERCARE_API_URL}/api/voices",
+                f"{AFTERCARE_API_URL}/api/v2/voices",
                 json={"name": new_voice_name.strip(), "voice_prompt": new_voice_prompt.strip()},
                 headers=get_api_headers(),
                 timeout=10,
             )
-            if resp.status_code == 200 and resp.json().get("success"):
+            if resp.status_code == 201:
                 st.success(f"Voice '{new_voice_name.strip()}' created!")
                 st.session_state.pop("voices_cache", None)
                 st.rerun()
@@ -215,12 +215,12 @@ else:
                             else:
                                 try:
                                     resp = api_post(
-                                        f"{AFTERCARE_API_URL}/api/voices",
+                                        f"{AFTERCARE_API_URL}/api/v2/voices",
                                         json={"name": new_name.strip(), "voice_prompt": edit_prompt.strip()},
                                         headers=get_api_headers(),
                                         timeout=10,
                                     )
-                                    if resp.status_code == 200 and resp.json().get("success"):
+                                    if resp.status_code == 201:
                                         st.session_state.editing_voice_id = None
                                         st.session_state.saveas_mode_id = None
                                         st.session_state.voices_cache = fetch_voices()
@@ -243,13 +243,13 @@ else:
                                 st.error(f"A voice named '{edit_name.strip()}' already exists. Please choose a different name.")
                             else:
                                 try:
-                                    resp = api_put(
-                                        f"{AFTERCARE_API_URL}/api/voices/{vid}",
+                                    resp = api_patch(
+                                        f"{AFTERCARE_API_URL}/api/v2/voices/{vid}",
                                         json={"name": edit_name.strip(), "voice_prompt": edit_prompt.strip()},
                                         headers=get_api_headers(),
                                         timeout=10,
                                     )
-                                    if resp.status_code == 200 and resp.json().get("success"):
+                                    if resp.status_code == 200:
                                         st.session_state.editing_voice_id = None
                                         st.session_state.voices_cache = fetch_voices()
                                         st.rerun()
@@ -276,11 +276,11 @@ else:
                     if st.button("🗑 Yes, Delete", key=f"confirm_del_{vid}", type="primary"):
                         try:
                             resp = api_delete(
-                                f"{AFTERCARE_API_URL}/api/voices/{vid}",
+                                f"{AFTERCARE_API_URL}/api/v2/voices/{vid}",
                                 headers=get_api_headers(),
                                 timeout=10,
                             )
-                            if resp.status_code == 200 and resp.json().get("success"):
+                            if resp.status_code == 204:
                                 st.session_state.confirm_delete_id = None
                                 st.session_state.voices_cache = fetch_voices()
                                 st.rerun()

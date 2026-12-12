@@ -9,7 +9,7 @@ import db_manager
 from persist_data import save_project_data
 from domains.campaigns import public as campaigns
 from drafting_helpers import save_profile, seed_project
-from voice_manager import SaveVoiceRequest, SetProjectVoiceRequest, save_voice, set_project_voice
+from domains.voice.public import create_voice
 
 
 def _history(project_id, item_id, when, html, origin="generated", llm="default"):
@@ -33,8 +33,8 @@ def campaign(mcp):
             {"id": "i3", "title": "Flour", "description": "d", "content_type": "how-to",
              "platform": "Blog", "goal": "g"},
         ])
-        voice = save_voice(SaveVoiceRequest(name="Plain", voice_prompt="Write plainly."))
-        set_project_voice("p1", SetProjectVoiceRequest(voice_id=voice["id"]))
+        voice = create_voice("Plain", "Write plainly.")
+        campaigns.update_project("p1", voice_id=voice["id"], set_voice=True)
         _history("p1", "i2", "2026-11-02T10:00:00", "<p>First <strong>draft</strong></p>")
         _history("p1", "i2", "2026-11-03T10:00:00", "<h2>Fire</h2><p>Second</p>",
                  origin="assistant_revised")

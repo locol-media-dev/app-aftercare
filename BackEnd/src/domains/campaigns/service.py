@@ -109,6 +109,21 @@ def _summary(row: dict) -> dict:
             "updated_at": row["replace_datetime"], "archived_at": row["archived_at"]}
 
 
+def project_voice_id(project_id: str, row: Optional[dict] = None) -> Optional[str]:
+    """The id of the voice the project writes in, or None. A voice deleted since it was
+    chosen reads as none (D5 resolves it), so no generation uses a dangling id."""
+    from domains.voice.public import get_or_none
+    row = row or repository.get_project(project_id)
+    voice = get_or_none((row or {}).get("voice_id"))
+    return voice["id"] if voice else None
+
+
+def project_voice(project_id: str) -> Optional[dict]:
+    """The project's voice as D5 shows it ({id, name, prompt, ...}), or None."""
+    from domains.voice.public import get_or_none
+    return get_or_none(project_voice_id(project_id))
+
+
 def list_projects(archived: Optional[bool] = False) -> dict:
     return {"items": [_summary(r) for r in repository.list_projects(archived)]}
 
@@ -117,11 +132,10 @@ def get_project(project_id: str) -> dict:
     row = require_project(project_id)
     data = _survey(project_id)
     ideas, version = repository.list_ideas(project_id)
-    from voice_manager import get_project_voice
     return {**_summary(row),
             "question_set": data.get("question_set") or DEFAULT_SET,
             "survey_data": data.get("survey_data") or {},
-            "voice_id": (get_project_voice(project_id) or {}).get("voice_id"),
+            "voice_id": project_voice_id(project_id, row),
             "stage": _stage(project_id, data, ideas),
             "idea_count": len(ideas),
             "ideas_version": str(version)}
@@ -170,10 +184,11 @@ def update_project(project_id: str, name: Optional[str] = None, voice_id: Option
     if name is not None:
         repository.update_project(project_id, name=clean_name(name))
     if set_voice:
-        from voice_manager import SetProjectVoiceRequest, get_voices, set_project_voice
-        if voice_id and not any(v["id"] == voice_id for v in get_voices()):
-            raise problem(404, "voice_not_found", "No voice with that id.")
-        set_project_voice(project_id, SetProjectVoiceRequest(voice_id=voice_id))
+        from domains.voice.public import get_voice
+        voice_id = (voice_id or "").strip() or None
+        if voice_id:
+            get_voice(voice_id)  # 404 voice_not_found
+        repository.update_project(project_id, voice_id=voice_id)
     return get_project(project_id)
 
 
@@ -419,12 +434,11 @@ async def brainstorm(project_id: str, idea_id: str, prompt: str) -> dict:
     """Ask the AI about one idea. The idea is read from storage (SNIP-FR-002) and the
     project's voice applies. The reply is saved as a snippet of that idea."""
     from brainstorm_content_snippet import brainstorm_on_idea
-    from voice_manager import get_project_voice
     require_project(project_id)
     idea = raw_ideas(project_id).get(idea_id)
     if idea is None:
         raise problem(404, "idea_not_found", NO_IDEA)
-    voice_id = (get_project_voice(project_id) or {}).get("voice_id")
+    voice_id = project_voice_id(project_id)
     response = await brainstorm_on_idea(idea, prompt, voice_id)
     return repository.insert_snippet(str(uuid.uuid4()), project_id, idea_id, prompt, response)
 

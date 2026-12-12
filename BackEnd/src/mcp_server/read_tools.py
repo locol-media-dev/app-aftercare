@@ -53,7 +53,7 @@ Lead your answer with the starred and recent ideas. Doesn't use AI credit.
 def get_overview() -> dict:
     from domains.campaigns.public import working_list
     from llm_selection import get_selection
-    from voice_manager import get_project_voice
+    from domains.campaigns.public import project_voice
 
     survey = lookups.business_survey()
     status = survey_status(survey["answers"])
@@ -67,7 +67,7 @@ def get_overview() -> dict:
             "project_id": project_id,
             "name": name,
             "question_set": data.get("question_set"),
-            "voice": (get_project_voice(project_id) or {}).get("name"),
+            "voice": (project_voice(project_id) or {}).get("name"),
             "post_ideas": len(project_ideas),
             "drafted": sum(1 for idea in project_ideas if idea["has_draft"]),
             "starred": sum(1 for idea in project_ideas if idea["starred"]),
@@ -133,16 +133,16 @@ and the voice its drafts are written in.
 """)
 def get_project(project_id: str) -> dict:
     from persist_data import get_project_data
-    from voice_manager import get_project_voice
+    from domains.campaigns.public import project_voice
     name = lookups.require_project(project_id)
     data = get_project_data(project_id) or {}
-    voice = get_project_voice(project_id) or {}
+    voice = project_voice(project_id) or {}
     return {
         "project_id": project_id,
         "name": name,
         "question_set": data.get("question_set"),
         "survey_answers": lookups.flatten_project_survey(project_id, data.get("survey_data") or {}),
-        "voice": {"voice_id": voice.get("voice_id"), "name": voice.get("name")} if voice else None,
+        "voice": {"voice_id": voice.get("id"), "name": voice.get("name")} if voice else None,
     }
 
 
@@ -186,9 +186,9 @@ def get_draft_history(project_id: str, idea_id: str, limit: int = 10,
 @user_tool(scope="read", read_only=True, idempotent=True, story="CORE-36",
            description="The user's saved voices: id, name and the voice prompt drafts are written in.")
 def list_voices() -> dict:
-    from voice_manager import get_voices
-    return lookups.capped([{"voice_id": v["id"], "name": v["name"], "prompt": v["voice_prompt"],
-                            "updated_at": v.get("updated_at")} for v in get_voices()])
+    from domains.voice.public import list_voices as voices
+    return lookups.capped([{"voice_id": v["id"], "name": v["name"], "prompt": v["prompt"],
+                            "updated_at": v.get("updated_at")} for v in voices()])
 
 
 def _channels() -> list:
@@ -237,8 +237,8 @@ def channels_resource() -> list:
 @user_tool(scope="read", kind="resource", uri="aftercare://voices", story="CORE-36",
            name="voices", description="The user's saved voices.")
 def voices_resource() -> list:
-    from voice_manager import get_voices
-    return [{"voice_id": v["id"], "name": v["name"], "prompt": v["voice_prompt"]} for v in get_voices()]
+    from domains.voice.public import list_voices as voices
+    return [{"voice_id": v["id"], "name": v["name"], "prompt": v["prompt"]} for v in voices()]
 
 
 @user_tool(scope="read", kind="resource", uri="aftercare://projects/{project_id}", story="CORE-36",
