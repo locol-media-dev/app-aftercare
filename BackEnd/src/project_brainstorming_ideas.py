@@ -77,6 +77,10 @@ def get_project_brainstorm_ideas(project_id: str) -> List[dict]:
         # (item_stars.py, CORE-44). Overlaid here, at read time, like generated_content.
         from item_stars import starred_ids
         stars = starred_ids(project_id)
+        # The card shows the idea's current draft: the same one the editor opens and
+        # get_draft returns (D3, one definition of current - fixes L-06).
+        from domains.drafting import public as drafting
+        drafts = drafting.current_for_project(project_id)
 
         for row in rows:
             idea_dict = dict(row)
@@ -89,20 +93,14 @@ def get_project_brainstorm_ideas(project_id: str) -> List[dict]:
             else:
                 idea_dict["idea_data"] = {}
             
-            # Check query_history for the latest entry with raw_output for this idea
+            # A copy Web saved back into idea_data is never the draft: only draft_versions is.
+            idea_dict["idea_data"].pop("generated_content", None)
             item_id = idea_dict.get("id")
             if item_id:
-                cursor.execute("""
-                    SELECT raw_output FROM query_history 
-                    WHERE project_id = ? AND item_id = ? AND raw_output IS NOT NULL AND raw_output != ''
-                    ORDER BY query_datetime DESC 
-                    LIMIT 1
-                """, (project_id, item_id))
-                
-                history_row = cursor.fetchone()
-                if history_row and history_row["raw_output"]:
-                    # Add the raw_output as generated_content in idea_data
-                    idea_dict["idea_data"]["generated_content"] = history_row["raw_output"]
+                draft = drafts.get(item_id)
+                if draft is not None and draft.html:
+                    idea_dict["idea_data"]["generated_content"] = draft.html
+                    idea_dict["idea_data"]["draft_version_id"] = draft.id
 
                 idea_dict["idea_data"]["starred"] = item_id in stars
 

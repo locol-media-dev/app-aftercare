@@ -296,9 +296,41 @@ def _v1_initial_schema(cur: sqlite3.Cursor) -> None:
     """)
 
 
+def _v2_draft_versions(cur: sqlite3.Cursor) -> None:
+    """Step 3, D3 drafting: one append-only table of draft versions replaces
+    query_history (04a §2.3). The newest row for an idea is its current draft; origin
+    is recorded, not guessed (L-07); the prompt context the editor used to copy into
+    every row (content, fields, panel_fractions) is not kept. query_history's rows are
+    not carried over (NFR-DATA-01): the rebuild has no production data."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS draft_versions (
+            id TEXT PRIMARY KEY,
+            project_id TEXT NOT NULL,
+            idea_id TEXT NOT NULL,
+            channel_id TEXT NOT NULL DEFAULT '',
+            origin TEXT NOT NULL CHECK (origin IN ('generated', 'revised', 'manual',
+                'assistant_generated', 'assistant_revised', 'assistant_saved')),
+            html TEXT NOT NULL,
+            delta_json TEXT NOT NULL DEFAULT '[]',
+            template_id TEXT,
+            llm_id TEXT,
+            voice_id TEXT,
+            instruction TEXT,
+            context_hash TEXT,
+            created_at TEXT NOT NULL
+        )
+    """)
+    cur.execute("""
+        CREATE INDEX IF NOT EXISTS draft_versions_by_idea
+        ON draft_versions (project_id, idea_id, created_at)
+    """)
+    cur.execute("DROP TABLE IF EXISTS query_history")
+
+
 # Index n holds the migration that takes a file from version n to n + 1.
 MIGRATIONS: List[Callable[[sqlite3.Cursor], None]] = [
     _v1_initial_schema,
+    _v2_draft_versions,
 ]
 
 LATEST_VERSION = len(MIGRATIONS)

@@ -62,7 +62,7 @@ def test_key_flags(user_db):
     ("story_creation_agent", "story"),
     ("brainstorm_agent", "brainstorm"),
     ("brainstorm_content_snippet", "snippet"),
-    ("generate_project_items", "drafts"),
+    ("domains.drafting.service", "drafts"),
 ])
 def test_pipeline_steps_use_the_chosen_llm(user_db, monkeypatch, module, call):
     import importlib
@@ -84,15 +84,10 @@ def test_pipeline_steps_use_the_chosen_llm(user_db, monkeypatch, module, call):
     target = importlib.import_module(module)
     if call == "drafts":
         import rag_run
+        from drafting_helpers import idea, seed_project
         monkeypatch.setattr(rag_run, "LLM", FakeLLM)
-        monkeypatch.setattr(rag_run, "insert_query_history", lambda *a, **k: None, raising=False)
-        monkeypatch.setattr(target, "persist_items", lambda *a, **k: None)
-        monkeypatch.setattr(target, "get_items", lambda *a, **k: [])
-        from generate_items_models import GenerateItemsRequest
-        request = GenerateItemsRequest(project_id="p", selected_ideas=[{
-            "id": "i", "title": "T", "description": "D", "content_type": "story",
-            "platform": "Reddit", "goal": "G"}])
-        asyncio.run(target.process_generate_project_items(request))
+        seed_project("p", [idea("i", "Reddit")])
+        asyncio.run(target.draft_batch("p", ["i"]))
         assert used and set(used) == {"claude-x"}
         return
 

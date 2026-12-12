@@ -12,8 +12,8 @@ starring an idea over MCP. Here the replace-all save only ever *removes* stars, 
 ideas that are no longer in the list (prune_missing), and never needs to know about them
 otherwise.
 
-"Recent" is draft activity only - a query_history row for the item (a draft generated,
-a re-prompt, a save in the Content Editor). Ideas' create_datetime can't be used: the
+"Recent" is draft activity only - a draft version for the idea (a draft generated, a
+re-prompt, a save in the Content Editor; domains/drafting). Ideas' create_datetime can't be used: the
 replace-all save restamps every idea with "now", so after any Web save every idea would
 look new.
 
@@ -152,15 +152,9 @@ def working_items(recent_limit: Optional[int] = None) -> Dict[str, object]:
         cursor = conn.cursor()
         names = _project_names(cursor)
 
-        # Last draft activity per item, for both lists.
-        cursor.execute("""
-            SELECT project_id, item_id, MAX(query_datetime) AS last_activity,
-                   SUM(CASE WHEN raw_output IS NOT NULL AND raw_output != '' THEN 1 ELSE 0 END) AS drafts
-            FROM query_history
-            WHERE item_id IS NOT NULL AND item_id != ''
-            GROUP BY project_id, item_id
-        """)
-        activity = {(p, i): (last, drafts) for p, i, last, drafts in cursor.fetchall()}
+        # Last draft activity per idea, for both lists (D3: every version is a draft).
+        from domains.drafting import public as drafting
+        activity = {key: (last, 1) for key, last in drafting.activity().items()}
 
         def entry(project_id, item_id, idea_json, starred_at):
             idea = _idea_fields(idea_json)

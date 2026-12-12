@@ -116,11 +116,8 @@ def test_update_keeps_star_and_draft(project, fake_brainstorm):
     target = ideas[1]["idea_id"]
     project.call("set_post_idea_star", project_id=project.pid, idea_id=target, starred=True)
     with _as(project):
-        conn = db_manager.get_db_connection()
-        conn.execute("INSERT INTO query_history (id, project_id, item_id, raw_output, query_datetime) "
-                     "VALUES (?, ?, ?, '<p>x</p>', '2026-11-01T10:00:00')", (str(uuid.uuid4()), project.pid, target))
-        conn.commit()
-        conn.close()
+        from drafting_helpers import insert_version
+        insert_version(project.pid, target, "2026-11-01T10:00:00", "<p>x</p>")
     result = project.call("update_post_idea", project_id=project.pid, idea_id=target, title="The big fire")
     assert result["idea"]["title"] == "The big fire"
     assert result["idea"]["starred"] and result["idea"]["has_draft"]

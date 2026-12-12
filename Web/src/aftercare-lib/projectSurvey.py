@@ -9,6 +9,7 @@ import requests
 import yaml
 import os
 import pandas as pd
+from urllib.parse import quote
 from uuid_utils import uuid7
 from apiClient import api_get, api_post, api_put
 from apiClient import (
@@ -1797,43 +1798,14 @@ def generate_content_for_selected_ideas(df):
         return
 
 
-    # Convert selected ideas back to the format expected by the API
-    ideas_for_generation = []
-    for _, row in selected_ideas.iterrows():
-        ideas_for_generation.append({
-            'id': row['ID'],
-            'title': row['Title'],
-            'description': row['Description'], 
-            'content_type': row['Content Type'],
-            'platform': row['Platform'],
-            'goal': row['Goal']
-        })
-    
-    # Call the generate-project-items API
-    try:
-        # Get business survey data
-        business_data = get_business_survey_data()
-        
-        # Extract only value fields from business survey data
-        business_survey_values = {}
-        if business_data:
-            for key, field_data in business_data.items():
-                if isinstance(field_data, dict) and 'value' in field_data:
-                    business_survey_values[key] = field_data['value']
-                else:
-                    business_survey_values[key] = field_data
-        
-        # Voice chosen in the picker above; None means the neutral house style.
-        voice_id = st.session_state.get(f"project_voice_{st.session_state.selected_project}")
+    # The drafts are written from what's saved - the business survey, the project's
+    # answers and each idea - so only the ids are sent (step 3, DRAFT-FR-003).
+    idea_ids = [row['ID'] for _, row in selected_ideas.iterrows()]
+    project_id = st.session_state.selected_project
 
-        payload = {
-            "project_id": st.session_state.selected_project,
-            "business_survey": business_survey_values,
-            "strategic_survey": st.session_state.strategic_survey_data,
-            "selected_ideas": ideas_for_generation,
-            "voice_id": voice_id,
-            "timestamp": datetime.now().isoformat()
-        }
+    try:
+        # Voice chosen in the picker above; None means the project's voice, if any.
+        voice_id = st.session_state.get(f"project_voice_{project_id}")
 
         voice_note = ""
         if voice_id:
@@ -1844,49 +1816,39 @@ def generate_content_for_selected_ideas(df):
             if voice_name:
                 voice_note = f" in the voice of {voice_name}"
 
-        with st.spinner(f"🤖 Generating content for {len(ideas_for_generation)} selected idea(s){voice_note}..."):
+        with st.spinner(f"🤖 Generating content for {len(idea_ids)} selected idea(s){voice_note}..."):
             response = api_post(
-                f"{AFTERCARE_API_URL}/api/generate-project-items",
-                json=payload,
+                f"{AFTERCARE_API_URL}/api/v2/projects/{quote(project_id, safe='')}/drafts:generate",
+                json={"idea_ids": idea_ids, "voice_id": voice_id},
                 headers=get_api_headers(),
                 timeout=LLM_REQUEST_TIMEOUT
             )
-        
+
         if response.status_code == 200:
             result = response.json()
-            st.success(f"✅ Successfully generated content for {len(ideas_for_generation)} idea(s)!")
-            
-            # Update brainstorm data with generated content
-            if isinstance(result, dict) and 'data' in result and 'items_dict' in result['data']:
-                items_dict = result['data']['items_dict']
-                
-                # Update the brainstorming_data with generated content
-                if (st.session_state.brainstorming_data and 
-                    'data' in st.session_state.brainstorming_data and 
-                    'brainstorm_ideas' in st.session_state.brainstorming_data['data']):
-                    
-                    for i, idea in enumerate(st.session_state.brainstorming_data['data']['brainstorm_ideas']):
-                        idea_id = idea.get('id')
-                        if idea_id in items_dict:
-                            item_data = items_dict[idea_id]
-                            # Add generated content to the idea
-                            st.session_state.brainstorming_data['data']['brainstorm_ideas'][i]['generated_content'] = item_data.get('generated_content', '')
-                            st.session_state.brainstorming_data['data']['brainstorm_ideas'][i]['prompt_template_used'] = item_data.get('prompt_template_used', '')
-                            st.session_state.brainstorming_data['data']['brainstorm_ideas'][i]['timestamp'] = item_data.get('timestamp', '')
-                            
-                            # Handle generation errors
-                            if 'generation_error' in item_data:
-                                st.session_state.brainstorming_data['data']['brainstorm_ideas'][i]['generation_error'] = item_data['generation_error']
-                # Save updated brainstorm data to database
-                if hasattr(st.session_state, 'selected_project') and st.session_state.selected_project:
-                    save_brainstorming_ideas_to_db(st.session_state.selected_project, st.session_state.brainstorming_data['data'])
-                
-                # Force a rerun to refresh the display with new content
-                st.rerun()
-            else:
-                st.info("Content generated successfully but no structured response received")
-                st.json(result)
-            
+            drafted = result.get('drafted', 0)
+            if drafted:
+                st.success(f"✅ Successfully generated content for {drafted} idea(s)!")
+            if result.get('failed'):
+                st.warning(f"{result['failed']} idea(s) could not be drafted; see each idea below.")
+
+            by_id = {r['idea_id']: r for r in result.get('results', [])}
+            ideas = (st.session_state.brainstorming_data or {}).get('data', {}).get('brainstorm_ideas', [])
+            for idea in ideas:
+                r = by_id.get(idea.get('id'))
+                if not r:
+                    continue
+                version = r.get('version') or {}
+                idea['generated_content'] = version.get('html', '')
+                idea['prompt_template_used'] = r.get('template') or ''
+                idea['timestamp'] = version.get('created_at', '')
+                if r.get('reason'):
+                    idea['generation_error'] = r['reason']
+                else:
+                    idea.pop('generation_error', None)
+            # The drafts are stored as draft versions already; nothing to save back.
+            st.rerun()
+
         else:
             st.error(f"❌ Failed to generate content: HTTP {response.status_code}")
             st.error(f"Response: {response.text}")

@@ -129,9 +129,14 @@ def _hit(limit_string: str, key: str, scope: str) -> bool:
 
 
 def _user_facing(exc: HTTPException) -> Optional[str]:
-    """A 4xx with a string detail is a message our own modules wrote for the user."""
-    if 400 <= exc.status_code < 500 and isinstance(exc.detail, str) and exc.status_code != 401:
+    """A 4xx with a string detail is a message our own modules wrote for the user. So is
+    the "message" of a domain's {code, message} detail (the v2 domains, step 3 on)."""
+    if not (400 <= exc.status_code < 500) or exc.status_code == 401:
+        return None
+    if isinstance(exc.detail, str):
         return exc.detail
+    if isinstance(exc.detail, dict) and isinstance(exc.detail.get("message"), str):
+        return exc.detail["message"]
     return None
 
 

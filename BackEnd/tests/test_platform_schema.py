@@ -14,6 +14,9 @@ SRC = Path(__file__).resolve().parent.parent / "src"
 _CREATE = re.compile(r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[\"`]?(\w+)[\"`]?\s*\(", re.I)
 
 # The only files allowed to create tables: the per-user migrations and the shared DB.
+# Created by an early migration and dropped by a later one.
+DROPPED_TABLES = {"query_history"}   # migration 2, step 3: replaced by draft_versions
+
 SCHEMA_FILES = {
     "aftercare_platform/db/migrations.py",
     "shared_db.py",
@@ -56,7 +59,7 @@ def test_migrate_builds_every_table_and_records_the_version(tmp_path):
     assert migrations.schema_version(conn) == migrations.LATEST_VERSION
 
     per_user = {n for n, files in _creates().items()
-                if files == ["aftercare_platform/db/migrations.py"]}
+                if files == ["aftercare_platform/db/migrations.py"]} - DROPPED_TABLES
     assert per_user and per_user <= _tables(conn)
 
 
@@ -110,7 +113,8 @@ def test_a_new_account_has_every_table_before_its_first_request(registered_user)
 
     user_id = registered_user()
     conn = sqlite3.connect(db_manager.get_user_db_path(user_id))
-    assert {"voices", "item_stars", "apps", "scan_runs", "query_history"} <= _tables(conn)
+    assert {"voices", "item_stars", "apps", "scan_runs", "draft_versions"} <= _tables(conn)
+    assert "query_history" not in _tables(conn)   # dropped by migration 2 (step 3)
     assert migrations.schema_version(conn) == migrations.LATEST_VERSION
     # Seeded defaults are still copied in.
     for table in ("channels", "llms", "prompts"):

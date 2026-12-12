@@ -629,7 +629,7 @@ Schemas: `schemas/events/llm.*.v1.schema.json`, `schemas/llm-*-answer.schema.jso
   model the provider offers that user, with **✅ Use for generation**. These aren't
   rows in the user's `llms` table: there's nothing to seed, edit or delete. A model's
   id is `plugin:<plugin>/<model>`, and that's what `user_settings.pipeline_llm_id` and
-  `query_history.llm` hold when it's used.
+  a draft version's `llm_id` hold when it's used.
 - **The LLM in use** is resolved in this order (`llm_selection.py`):
   1. the user's own choice;
   2. the first `default_when_ready` provider that's ready and accepts them, using its

@@ -6,7 +6,7 @@ from typing import Optional, Dict, Any, List
 from datetime import datetime
 
 
-# Must match MAX_IDEAS_PER_BATCH in BackEnd/src/generate_items_models.py - the
+# Must match MAX_IDEAS_PER_BATCH in BackEnd/src/domains/drafting/service.py - the
 # backend generates one LLM call per idea and rejects an over-long list with a
 # 422. Kept here so the UI can say something useful before the request is sent.
 MAX_IDEAS_PER_BATCH = 25

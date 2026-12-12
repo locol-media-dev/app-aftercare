@@ -1,6 +1,6 @@
 """Drafts as Markdown for AI assistants, and back again (CORE-36, CORE-40).
 
-Drafts are stored as HTML (query_history.raw_output) plus a Quill Delta. An assistant
+Drafts are stored as HTML (draft_versions.html) plus a Quill Delta. An assistant
 works better with Markdown, so the MCP tools convert. Only the small tag set Quill and
 the drafting prompts produce needs handling - p, h1-h3, strong/b, em/i, u, s, a, br,
 ul/ol/li, blockquote, code - so this is a short converter over BeautifulSoup (already a

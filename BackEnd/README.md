@@ -106,7 +106,7 @@ FastAPI wiring lives in `main.py`: CORS, `slowapi` rate limiting (5/hour registr
 | `AFTERCARE_QUESTION_SETS_LOCATION` | `../Web/question-sets` (from `BackEnd/`) | Where BackEnd reads the survey question sets, for the MCP survey tools. The default is the directory Web reads, which is also where k8s mounts the question-sets ConfigMap, so it rarely needs setting. See `src/question_sets.py`. |
 | `AFTERCARE_RECENT_ITEMS_LIMIT` | `5` | How many recently worked-on post ideas the working list returns (**🔥 Hot List**, MCP "Catch me up"), 1–20. See `src/item_stars.py`. |
 | `AFTERCARE_LLM_RATE_LIMIT` | `20/minute` | Per-user ceiling on each route that calls an LLM (drafting, re-prompting, story and post ideas, voice analysis). MCP tools that reach an LLM share it. |
-| `AFTERCARE_LLM_BATCH_RATE_LIMIT` | `5/minute` | Per-user ceiling on `/api/generate-project-items`, which makes one LLM call per selected idea, and on MCP `generate_drafts`. |
+| `AFTERCARE_LLM_BATCH_RATE_LIMIT` | `5/minute` | Per-user ceiling on `POST /api/v2/projects/{id}/drafts:generate`, which makes one LLM call per selected idea, and on MCP `generate_drafts`. |
 | `AFTERCARE_MCP_ENABLED` | *(unset — off)* | The MCP interface for AI assistants: `/api/mcp` and the assistant token routes, and Web's **🔌 Connect an AI assistant** page. Read by Web too. Compose turns it on. See [docs/mcp.md](../docs/mcp.md). |
 | `AFTERCARE_MCP_OAUTH_ENABLED` | *(unset — off)* | OAuth 2.1 sign-in for MCP clients that connect only that way (claude.ai connectors). Needs `AFTERCARE_MCP_ENABLED` and `AFTERCARE_WEB_URL`. Read by Web too, for the consent screen. See `src/mcp_oauth.py`. |
 | `AFTERCARE_MCP_MAX_TOKENS_PER_USER` | `10` | Live assistant tokens one user may hold. See `src/assistant_tokens.py`. |
@@ -190,8 +190,8 @@ A representative (non-exhaustive) list of endpoints:
 - **Plugin service API:** `/api/plugin/v1/*` — plugin token, not a user token; see [docs/plugins.md §9](../docs/plugins.md#9-the-plugin-service-api)
 - **LLM config:** `GET/POST/PUT/DELETE /api/llms`, `/api/llms/{llm_id}`
 - **Channel/prompt config:** `GET/POST/PUT/DELETE /api/channels`, `/api/prompts` (and their `{id}` variants)
-- **Content generation:** `POST /api/llm-invoke/`, `POST /api/persist-content/`, `POST /api/get-history/`
-- **Brainstorming/projects:** `POST /api/brainstorm-idea`, `GET /api/get-project-brainstorming-ideas`, `POST /api/generate-project-items`, `POST /api/save-project`
+- **Drafts (v2):** under `/api/v2/projects/{project_id}`: `POST /drafts:generate` (up to 25 idea ids), `GET /ideas/{idea_id}/draft` (current), `GET /ideas/{idea_id}/drafts` (history, paged), `POST /ideas/{idea_id}/drafts:revise`, `POST /ideas/{idea_id}/drafts` (save by hand). Saves and re-prompts send `base_version_id` and get 409 `stale_version` when it isn't current
+- **Brainstorming/projects:** `POST /api/brainstorm-idea`, `GET /api/get-project-brainstorming-ideas`, `POST /api/save-project`
 - **Projects and stars:** `POST /api/projects` (create one), `PUT /api/projects/{project_id}/ideas/{idea_id}/star`, `GET /api/working-items`
 - **Preferences:** `GET`/`PUT /api/start-page` (`home` or `hot_list`: the screen to land on after logging in, CORE-47)
 - **Voice/story tools:** `POST /api/findYourVoice`, `GET/POST/PUT/DELETE /api/voices`, `GET/PUT /api/projects/{project_id}/voice`, `GET /api/get-story-ideas`

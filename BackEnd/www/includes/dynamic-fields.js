@@ -117,38 +117,93 @@ function assemblePrompt(templateText, liveContentHtml) {
   return prompt;
 }
 
+// ---- D3 drafting (step 3): draft versions over /api/v2 ------------------------------
+// The editor no longer sends prompt context to be stored with each draft (content,
+// fields, template text, panel sizes). It says which version its text started from
+// (base_version_id), and the server refuses a save or re-prompt from an outdated one
+// with 409. Field values, panel sizes, the chosen template and LLM are layout, kept in
+// this browser's localStorage per idea.
+
+let currentVersionId = null;   // the version on screen: the base of the next save or re-prompt
+
+function draftsBase() {
+  return `/api/v2/projects/${encodeURIComponent(projectDropdown.selectedEntry)}` +
+         `/ideas/${encodeURIComponent(itemDropdown.selectedEntry)}`;
+}
+
+function editorStateKey() {
+  return `aftercare.editor.${projectDropdown.selectedEntry}.${itemDropdown.selectedEntry}`;
+}
+
+function saveEditorState() {
+  try {
+    localStorage.setItem(editorStateKey(), JSON.stringify({
+      fields: content_save,
+      panels: getPanelFractions(),
+      prompt_id: prompt_template ? prompt_template.id : null,
+      llm: llmDropdown ? llmDropdown.selectedEntry : null
+    }));
+  } catch (e) {
+    console.warn(`Could not keep the editor layout: ${e.message}`);
+  }
+}
+
+function loadEditorState() {
+  try {
+    return JSON.parse(localStorage.getItem(editorStateKey()) || 'null');
+  } catch (e) {
+    return null;
+  }
+}
+
+function draftFailed(res, body, what) {
+  // 409: another tab or the user's assistant saved a newer version since this one opened.
+  if (res.status === 409) {
+    if (confirm('This draft changed since you opened it (a newer version was saved ' +
+                'elsewhere). Load the newest version now? Text you have not saved will be ' +
+                'replaced, so copy anything you want to keep first.')) {
+      refreshScreenContent();
+    }
+    return;
+  }
+  const message = (body && body.detail && body.detail.message) ||
+                  (body && typeof body.detail === 'string' && body.detail) ||
+                  `HTTP ${res.status}`;
+  alert(`Could not ${what}: ${message}`);
+}
+
 function pushPromt2Backend() {
-  // fill out prmopt template
-  // submit it
+  // fill out the prompt template and send it as the instruction
+  if (!projectDropdown.selectedEntry || !itemDropdown.selectedEntry) {
+    alert('Choose a project and an idea first.');
+    return;
+  }
   const promptEditor = document.getElementById('prompt-editor');
-  const liveContent = getLiveQuillContent('quill-editor');
   const liveContentHtml = getLiveQuillHtml('quill-editor');
   const prompt = assemblePrompt(promptEditor.innerText, liveContentHtml);
-
   let currentPanels = getPanelFractions();
 
-  fetch('/api/llm-invoke/', {
+  fetch(`${draftsBase()}/drafts:revise`, {
     method: 'POST',
     headers: getAPIHeaders(),
     body: JSON.stringify({
-      "project_id": projectDropdown.selectedEntry,
-      "item_id": itemDropdown.selectedEntry,
-      "channel_id": channelDropdown.selectedEntry,
-      "prompt_id": prompt_template ? prompt_template.id : null,
-      "content": liveContent,
-      "fields": JSON.stringify(content_save),
-      "llm": llmDropdown.selectedEntry,
-      "prompt_template": getLiveQuillContent('prompt-editor'),
-      "query": prompt,
-      "panel_fractions": JSON.stringify(currentPanels),
-      "rag_on_off": false
+      "instruction": prompt,
+      "base_version_id": currentVersionId,
+      "template_id": prompt_template ? prompt_template.id : null,
+      "llm_id": llmDropdown.selectedEntry || null
     })
-  }).then(res => res.json())
-    .then(res => {
-      quillEditor.content = res.content
-      appendHistoryDisplay(res.timestamp, quillEditor.content)
-      setPanelFractions(currentPanels)
-    });
+  }).then(async res => {
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      draftFailed(res, body, 're-prompt this draft');
+      return;
+    }
+    currentVersionId = body.id;
+    quillEditor.content = JSON.stringify(body.delta);
+    appendHistoryDisplay(body.created_at, quillEditor.content);
+    setPanelFractions(currentPanels);
+    saveEditorState();
+  });
 }
 
 function getLiveQuillInstance(customElementId) {
@@ -190,102 +245,87 @@ function getLiveQuillHtml(customElementId) {
 }
 
 function saveContent2Backend() {
-  // Save current content to history without LLM invocation
-  const promptEditor = document.getElementById('prompt-editor');
+  // Save what's on screen as the idea's newest version, without an AI call
+  if (!projectDropdown.selectedEntry || !itemDropdown.selectedEntry) {
+    alert('Choose a project and an idea first.');
+    return;
+  }
   const liveContent = getLiveQuillContent('quill-editor');
   const liveContentHtml = getLiveQuillHtml('quill-editor');
-  const prompt = assemblePrompt(promptEditor.innerText, liveContentHtml);
-
   let currentPanels = getPanelFractions();
+  let delta = null;
+  try { delta = JSON.parse(liveContent); } catch (e) { delta = null; }
 
-  fetch('/api/persist-content/', {
+  fetch(`${draftsBase()}/drafts`, {
     method: 'POST',
     headers: getAPIHeaders(),
     body: JSON.stringify({
-      "project_id": projectDropdown.selectedEntry,
-      "item_id": itemDropdown.selectedEntry,
-      "channel_id": channelDropdown.selectedEntry,
-      "prompt_id": prompt_template ? prompt_template.id : null,
-      "content": liveContent,
-      "fields": JSON.stringify(content_save),
-      "llm": llmDropdown.selectedEntry,
-      "prompt_template": getLiveQuillContent('prompt-editor'),
-      "query": prompt,
-      "panel_fractions": JSON.stringify(currentPanels),
-      "rag_on_off": false
+      "html": liveContentHtml,
+      "delta": Array.isArray(delta) ? delta : null,
+      "base_version_id": currentVersionId
     })
-  }).then(res => res.json())
-    .then(res => {
-      appendHistoryDisplay(res.timestamp, liveContent)
-      setPanelFractions(currentPanels)
-    });
+  }).then(async res => {
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      draftFailed(res, body, 'save this draft');
+      return;
+    }
+    currentVersionId = body.id;
+    appendHistoryDisplay(body.created_at, liveContent);
+    setPanelFractions(currentPanels);
+    saveEditorState();
+  });
 }
 
 function refreshScreenContent() {
   if (
     projectDropdown && projectDropdown.selectedEntry != null &&
-    itemDropdown && itemDropdown.selectedEntry != null &&
-    channelDropdown && channelDropdown.selectedEntry != null
+    itemDropdown && itemDropdown.selectedEntry != null
   ) {
-    fetch('/api/get-history/', {
-      method: 'POST',
-      headers: getAPIHeaders(),
-      body: JSON.stringify(
-        {
-          "project_id": projectDropdown.selectedEntry,
-          "item_id": itemDropdown.selectedEntry,
-          "channel_id": channelDropdown.selectedEntry
-        }
-
-      )
+    fetch(`${draftsBase()}/drafts?limit=50`, {
+      method: 'GET',
+      headers: getAPIHeaders()
     }).then(res => {
       if (!res.ok) {
-        // Without this the error body falls through to the success path below:
-        // {"detail": ...} has no .length, and `undefined != 0` is true, so the
-        // handler would index res[0] and throw into a dangling promise - which
-        // is how a failing endpoint used to present as two silently empty panes.
-        throw new Error(`get-history failed: HTTP ${res.status} ${res.statusText}`);
+        // Without this the error body would fall through to the success path below.
+        throw new Error(`draft history failed: HTTP ${res.status} ${res.statusText}`);
       }
       return res.json();
     })
-      .then(res => {
-        if (!Array.isArray(res)) {
-          // Log the shape, not the payload - a get-history body carries the
-          // user's saved content.
-          console.error(`get-history returned a non-array payload (${typeof res}); not restoring.`);
+      .then(page => {
+        const versions = page && Array.isArray(page.items) ? page.items : null;
+        if (!versions) {
+          // Log the shape, not the payload - a draft carries the user's content.
+          console.error('draft history returned an unexpected payload; not restoring.');
           return;
         }
-        if (res.length === 0) {
-          console.log('get-history returned no rows for this project/item/channel; nothing to restore.');
+        if (versions.length === 0) {
+          currentVersionId = null;
+          console.log('This idea has no draft yet; nothing to restore.');
           return;
         }
 
-        let history_data = res[0]
-
-        // Populate both panes FIRST. Everything below is a best-effort restore,
-        // and each step is isolated so one failure can't blank the panes.
-        quillEditor.content = history_data.response
-        quillView.content = ''
-        for (let i = res.length - 1; i >= 0; i--) {
-          appendHistoryDisplay(res[i].query_datetime, res[i].response)
+        // Newest first: the first one is the current draft (one definition, L-06).
+        currentVersionId = versions[0].id;
+        quillEditor.content = JSON.stringify(versions[0].delta);
+        quillView.content = '';
+        for (let i = versions.length - 1; i >= 0; i--) {
+          appendHistoryDisplay(versions[i].created_at, JSON.stringify(versions[i].delta));
         }
 
-        // restore dynamic fields before restoring prompt
+        // Layout and field values from this browser, best effort, each step isolated.
+        const state = loadEditorState() || {};
+        content_save = Array.isArray(state.fields) ? state.fields : [];
+        const promptId = state.prompt_id || versions[0].template_id;
         try {
-          content_save = history_data.fields ? JSON.parse(history_data.fields) : [];
-        } catch (e) {
-          console.warn(`Error parsing fields JSON, using empty array: ${e.message}`);
-          content_save = [];
-        }
-
-        try {
-          let promptSelected = findPromptById(history_data.prompt_id);
-          if (promptSelected) {  // give it a second if the channel button has to be refreshed
+          let promptSelected = findPromptById(promptId);
+          if (promptSelected) {
             selectPromptEntry(promptSelected);
-          } else {
+          } else if (promptId) {
             setTimeout(() => {
               try {
-                selectPromptEntry(findPromptById(history_data.prompt_id));
+                const later = findPromptById(promptId);
+                if (later) selectPromptEntry(later);
               } catch (e) {
                 console.warn(`Error restoring prompt template: ${e.message}`);
               }
@@ -294,18 +334,16 @@ function refreshScreenContent() {
         } catch (e) {
           console.warn(`Error restoring prompt template: ${e.message}`);
         }
-
-        // todo: retrieve grid panes from history_data.panel_fractions
         try {
-          if (history_data.panel_fractions) {
-            setPanelFractions(JSON.parse(history_data.panel_fractions));
+          if (state.panels) {
+            setPanelFractions(state.panels);
           }
         } catch (e) {
-          console.warn(`Error parsing panel_fractions JSON: ${e.message}`);
+          console.warn(`Error restoring panel sizes: ${e.message}`);
         }
-
         try {
-          llmDropdown.updateSelectedLLM(history_data.llm)
+          const llm = state.llm || versions[0].llm_id;
+          if (llm) llmDropdown.updateSelectedLLM(llm);
         } catch (e) {
           console.warn(`Error restoring LLM selection: ${e.message}`);
         }

@@ -105,29 +105,14 @@ def test_create_and_update_refuse_unsafe_templates(user_db):
 
 def test_generation_continues_past_an_idea_with_no_template(user_db, monkeypatch):
     """One idea with no template fails with the new message; the others still draft."""
-    import generate_project_items as gpi
-    from generate_items_models import GenerateItemsRequest
+    from domains.drafting import public as drafting
+    from drafting_helpers import fake_agent, idea, seed_project
 
     _delete_tag("platform:*")
+    fake_agent(monkeypatch, reply=lambda text: "<p>drafted</p>")
+    seed_project("p", [idea("one", "Nowhere"), idea("two", "Reddit")])
 
-    async def fake_invoke(query):
-        class R:
-            output = f"<p>{query.prompt_id}</p>"
-            timestamp = "t"
-        return R()
-
-    monkeypatch.setattr(gpi, "invoke", fake_invoke)
-    monkeypatch.setattr(gpi, "persist_items", lambda *a, **k: None)
-    monkeypatch.setattr(gpi, "get_items", lambda *a, **k: [])
-
-    def idea(i, platform):
-        return {"id": i, "title": "T", "description": "D", "content_type": "story",
-                "platform": platform, "goal": "G"}
-
-    request = GenerateItemsRequest(project_id="p", selected_ideas=[
-        idea("one", "Nowhere"), idea("two", "Reddit")])
-    result = asyncio.run(gpi.process_generate_project_items(request))
-    items = result.data["items_dict"]
-    assert items["one"]["generated_content"] is None
-    assert "platform:Nowhere" in items["one"]["generation_error"]
-    assert items["two"]["generated_content"]
+    results = {r["idea_id"]: r for r in asyncio.run(drafting.draft_batch("p", ["one", "two"]))}
+    assert results["one"]["version"] is None
+    assert "platform:Nowhere" in results["one"]["reason"]
+    assert results["two"]["status"] == "drafted" and results["two"]["version"].html

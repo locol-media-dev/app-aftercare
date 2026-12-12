@@ -303,21 +303,23 @@ def test_not_ready_during_generation_drops_the_cached_status(provider):
 
 
 def test_drafting_shows_the_providers_reason(provider, monkeypatch):
-    import generate_project_items as gpi
+    from domains.drafting import public as drafting
+    from drafting_helpers import idea, seed_project
+    import prompt
+    import rag_run
 
-    async def refuse(query):
-        raise llm_provider.ProviderUnavailable("Sign in again.")
+    class Refusing:
+        llm_selected = {"id": "x"}
 
-    monkeypatch.setattr(gpi, "invoke", refuse)
-    monkeypatch.setattr(gpi, "resolve_draft_template",
+        async def invoke(self, messages):
+            raise llm_provider.ProviderUnavailable("Sign in again.")
+
+    monkeypatch.setattr(rag_run, "content_agent_create", lambda *a, **k: Refusing())
+    monkeypatch.setattr(prompt, "resolve_draft_template",
                         lambda platform: ({"id": "t", "name": "T", "template": "{Title}"}, False))
-    monkeypatch.setattr(gpi, "get_items", lambda project_id: [])
-    monkeypatch.setattr(gpi, "persist_items", lambda *a, **k: None)
-    from generate_items_models import GenerateItemsRequest, SelectedIdea
-    request = GenerateItemsRequest(project_id="p1", selected_ideas=[SelectedIdea(
-        id="i1", title="T", description="D", content_type="post", platform="Blog", goal="G")])
-    response = asyncio.run(gpi.process_generate_project_items(request))
-    assert "Sign in again." in json.dumps(response.model_dump() if hasattr(response, "model_dump") else response.dict())
+    seed_project("p1", [idea("i1", "Blog")])
+    results = asyncio.run(drafting.draft_batch("p1", ["i1"]))
+    assert results[0]["status"] == "failed" and results[0]["reason"] == "Sign in again."
 
 
 # ---- the route ----------------------------------------------------------------------

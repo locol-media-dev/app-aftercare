@@ -212,36 +212,36 @@ function persistDropdownList(dropdown,jsonArray,parent) {
         }
 
 function checkItemLLMChannelCombos(itemId) {
-  if (!itemId) {
-    // If no item selected, clear LLM and channel selections
+  // When an idea is chosen, select the channel and LLM of its current draft (its newest
+  // version, GET .../draft). An idea with no draft clears them.
+  if (!itemId || !projectDropdown || !projectDropdown.selectedEntry) {
     clearLLMAndChannelSelections();
     return;
   }
-  
-  fetch(`/api/check-item-llm-channel/${itemId}`, {
+
+  fetch(`/api/v2/projects/${encodeURIComponent(projectDropdown.selectedEntry)}` +
+        `/ideas/${encodeURIComponent(itemId)}/draft`, {
     method: 'GET',
     headers: getAPIHeaders()
   })
   .then(response => {
+    if (response.status === 404) {
+      return null;   // no draft yet (or the idea is gone)
+    }
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
     }
     return response.json();
   })
-  .then(data => {
-    console.log(`LLM-Channel combinations for item: ${(data.combinations || []).length} found`);
-    
-    if (data.success && data.combinations && data.combinations.length === 1) {
-      // Only one combination found, set both LLM and channel
-      const combo = data.combinations[0];
-      setLLMAndChannelSelections(combo.llm, combo.channel_id);
+  .then(version => {
+    if (version) {
+      setLLMAndChannelSelections(version.llm_id, version.channel_id);
     } else {
-      // Multiple combinations or no combinations, clear selections
       clearLLMAndChannelSelections();
     }
   })
   .catch(error => {
-    console.error(`Error checking LLM-Channel combinations: ${error.message}`);
+    console.error(`Error reading the current draft: ${error.message}`);
     clearLLMAndChannelSelections();
   });
 }

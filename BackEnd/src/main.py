@@ -16,22 +16,20 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from jwt_auth import get_current_user_from_token, get_user_from_header
 
-from models import LLMQuery,DropDowndropdownList,HistoryQuery,SaveProjectRequest,LLMConfig,LLMConfigUpdate,ChannelConfig,ChannelConfigUpdate,PromptConfig,PromptConfigUpdate
+from models import DropDowndropdownList,SaveProjectRequest,LLMConfig,LLMConfigUpdate,ChannelConfig,ChannelConfigUpdate,PromptConfig,PromptConfigUpdate
 from config_manager import (
     get_all_llms, create_llm, update_llm, delete_llm,
     get_all_channels, create_channel, update_channel, delete_channel,
     get_all_prompts, create_prompt, update_prompt, delete_prompt
 )
 from brainstorm_models import BrainstormRequest, SaveBrainstormIdeasRequest, SaveBrainstormIdeasResponse
-from generate_items_models import GenerateItemsRequest, GenerateItemsResponse
-from generate_project_items import process_generate_project_items 
 from business_models import SaveBusinessSurveyRequest, GetBusinessSurveyResponse
 from user_models import (
     RegisterUserRequest, RegisterUserResponse, LoginUserRequest, LoginUserResponse,
     HoldInfo, RedeemHoldRequest, RedeemHoldResponse,
     ResendHoldLinkRequest, ResendHoldLinkResponse,
 )
-from rag_run import invoke, save_content, content_agent_create
+from rag_run import content_agent_create
 from brainstorm_agent import brainstorm_agent_create, brainstorm_agent_invoke
 from story_creation_models import StoryCreationRequest
 from story_creation_agent import story_creation_agent_create, story_creation_agent_invoke
@@ -43,7 +41,7 @@ from voice_manager import (
     save_voice, get_voices, update_voice, delete_voice,
     get_project_voice, set_project_voice,
 )
-from persist_data import save_project_data, get_project_data, check_item_for_llm_channel
+from persist_data import save_project_data, get_project_data
 from project_brainstorming_ideas import get_project_brainstorming_ideas_endpoint, save_project_brainstorming_ideas_endpoint
 from business_survey import save_business_survey_data, get_business_survey_data
 from user_management import register_user as register_user_db, login_user as login_user_db
@@ -61,7 +59,7 @@ from plugins import ui_submissions as plugin_ui_submissions
 from plugins.service_api import build_router as build_plugin_router
 from mcp_server import runtime as mcp_runtime
 from prompt import get_prompt_templates
-from persist_history import retrieve_query_history
+from api.v2 import drafting as api_v2_drafting
 from buttons_handler import get_projects,persist_projects,get_items,persist_items,get_channels,get_llms
 
 
@@ -213,20 +211,8 @@ async def ensure_user_context(user_id: str = Depends(get_current_user_from_token
 # which only adds missing rows, replaces it in step 6.
 
 
-@app.post("/api/llm-invoke/")
-@limiter.limit(LLM_RATE_LIMIT, key_func=_user_rate_limit_key)
-async def _llm_invoke(request: Request, body: LLMQuery, user_id: str = Depends(ensure_user_context)):
-    response = await invoke(body)
-    return response
-
-@app.post("/api/persist-content/")
-async def _persist_content(body: LLMQuery, user_id: str = Depends(ensure_user_context)):
-    response = await save_content(body)
-    return response
-
-@app.post("/api/get-history/")
-async def _retrieve_query_history(body: HistoryQuery, user_id: str = Depends(ensure_user_context)):
-    return retrieve_query_history(body)
+# Drafting moved to /api/v2/projects/{project_id}/... in step 3 (api/v2/drafting.py):
+# /api/llm-invoke/, /api/persist-content/ and /api/get-history/ are gone.
 
 @app.get("/api/get-prompt-templates/{selected}")
 async def _get_prompt_templates(selected: str, user_id: str = Depends(ensure_user_context)):
@@ -478,7 +464,7 @@ def _llm_config_summary(agent):
 async def _open_llm(llm: str, user_id: str = Depends(ensure_user_context)):
     """Validate that the selected LLM is usable.
 
-    Agents are built per request inside rag_run.invoke() now, so nothing is retained
+    Agents are built per request (domains/drafting/service.py), so nothing is retained
     here - this only surfaces a bad model or key at selection time rather than on the
     user's first Submit Prompt.
     """
@@ -590,18 +576,6 @@ async def get_project_brainstorming_ideas_route(project_id: str = Query(..., des
 async def save_project_brainstorming_ideas_route(request: SaveBrainstormIdeasRequest, user_id: str = Depends(ensure_user_context)):
     return await save_project_brainstorming_ideas_endpoint(request, user_id)
 
-@app.post("/api/generate-project-items", response_model=GenerateItemsResponse)
-@limiter.limit(LLM_BATCH_RATE_LIMIT, key_func=_user_rate_limit_key)
-async def generate_project_items_endpoint(request: Request, body: GenerateItemsRequest, user_id: str = Depends(ensure_user_context)):
-    """Generate and merge project items from selected ideas.
-
-    One LLM call per selected idea, so this gets the lower batch limit - and
-    GenerateItemsRequest caps selected_ideas, without which a single request
-    could ask for an unbounded number of generations. The body parameter is
-    named 'body' rather than 'request' because slowapi requires the Starlette
-    Request under that name."""
-    return await process_generate_project_items(body)
-
 @app.post("/api/save-business-survey")
 async def _save_business_survey(body: SaveBusinessSurveyRequest, user_id: str = Depends(ensure_user_context)):
     """Save business survey data"""
@@ -613,25 +587,6 @@ async def _get_business_survey(user_id: str = Depends(ensure_user_context)):
     """Get the business survey data"""
     result = get_business_survey_data()
     return result
-
-@app.get("/api/check-item-llm-channel/{item_id}")
-async def _check_item_for_llm_channel(item_id: str, user_id: str = Depends(ensure_user_context)):
-    """Check what LLM and channel combinations are available for a specific item"""
-    try:
-        combinations = check_item_for_llm_channel(item_id)
-        return {
-            "success": True,
-            "item_id": item_id,
-            "combinations": combinations,
-            "count": len(combinations)
-        }
-    except Exception as e:
-        return {
-            "success": False,
-            "item_id": item_id,
-            "error": str(e),
-            "combinations": []
-        }
 
 @app.post("/api/register-user", response_model=RegisterUserResponse)
 @limiter.limit("5/hour")
@@ -973,6 +928,10 @@ async def _run_all_scanners(request: Request, app_id: str, user_id: str = Depend
 # Always mounted; every route answers 401 unless plugins are enabled and the token is
 # valid (plugins/service_api.py).
 app.include_router(build_plugin_router(limiter))
+# D3 drafting (step 3). The draft batch shares the batch limit, revise the LLM limit.
+app.include_router(api_v2_drafting.build_router(
+    limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key,
+    llm_limit=LLM_RATE_LIMIT, batch_limit=LLM_BATCH_RATE_LIMIT))
 
 # OAuth sign-in for remote MCP clients (CORE-43). The metadata and /oauth/* routes are
 # public by necessity and rate-limited per IP; the two /api/oauth/* routes Web calls for
@@ -1061,7 +1020,7 @@ if __name__ == "__main__":
     # reload is dev-only and off by default. This same entry point is what supervisord
     # runs in the container (`uv run python src/main.py`), so a hardcoded reload=True
     # shipped the file-watcher and its worker-respawn path into every published image.
-    # DEBUG is the switch llm.py, rag_run.py and generate_project_items.py already read.
+    # DEBUG is the switch llm.py, rag_run.py and the drafting service already read.
     # Note run-web-debug.ps1 does not come through here - it launches the uvicorn CLI
     # with its own --reload --reload-dir src, so local debugging is unaffected.
     uvicorn.run(

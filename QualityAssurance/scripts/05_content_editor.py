@@ -22,14 +22,13 @@ Four things about the editor decide how this is written:
   dropdown to stop reading "None" before it checks anything.
 * **The dropdowns are not `<select>`s.** They are divs whose current choice is
   the text of a `.locol-single-entry` child.
-* **The channel and LLM auto-select only when the item has exactly one
-  combination** in its history (`/api/check-item-llm-channel`). A freshly
-  drafted idea has one, so they fill in; an idea drafted repeatedly against
-  different channels would not, and the editor would open with them unset.
+* **The channel and LLM auto-select from the idea's current draft** (its newest
+  version, `GET /api/v2/projects/{p}/ideas/{i}/draft`). An idea with no draft
+  opens with them unset.
 * **Saving adds a version rather than overwriting one.** Save Content POSTs to
-  `/api/persist-content/`, which inserts a `query_history` row; the project page
-  then shows the newest row's text as the idea's draft, because
-  `get_project_brainstorm_ideas()` overlays it (see BackEnd/src/rag_run.py).
+  `/api/v2/projects/{p}/ideas/{i}/drafts`, which appends a draft version; the
+  project page then shows the newest version as the idea's draft, because
+  `get_project_brainstorm_ideas()` overlays it (BackEnd/src/domains/drafting).
   That is why the edit is visible back in Streamlit after 🔄 Refresh Content,
   and why an earlier draft is never destroyed - it stays in the History pane.
 
@@ -315,7 +314,7 @@ def run(headed: bool, slow_mo: int, project_name: str | None,
                     if probe_title in projects.idea_titles():
                         projects.idea(probe_title).edit().delete()
                         print(f"\nDeleted the probe idea {probe_title!r}")
-                        print("  (its query_history rows stay behind - the editor keeps "
+                        print("  (its draft versions stay behind - the editor keeps "
                               "every save, and nothing in the UI deletes them)")
                 except Exception as cleanup_error:  # noqa: BLE001 - diagnostics only
                     print(f"\nCould not delete the probe idea {probe_title!r}: {cleanup_error}")

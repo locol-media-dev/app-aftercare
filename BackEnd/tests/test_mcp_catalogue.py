@@ -96,7 +96,9 @@ def test_llm_tools_are_generate_scoped_and_rate_limited(catalogue):
             assert spec.scope == "generate", spec.name
             route, _ = spec.llm_limit
             import main
-            assert hasattr(main, route.split(".", 1)[1]), f"{spec.name} shares a budget with a route that doesn't exist"
+            # slowapi keys each decorated route as "<module>.<function>".
+            assert route in main.limiter._route_limits, \
+                f"{spec.name} shares a budget with a route that doesn't exist"
     generating = {n for n, (scope, _, _) in TOOLS.items() if scope == "generate"}
     assert generating == {n for n, s in _of_kind(catalogue, "tool").items() if s.llm_limit}
 

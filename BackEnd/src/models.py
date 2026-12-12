@@ -2,32 +2,6 @@ from pydantic import BaseModel, Field
 from typing import List,Optional,Dict,Any
 from datetime import datetime
 
-class LLMQuery(BaseModel):
-    project_id: str
-    item_id: str
-    channel_id: str
-    prompt_id: Optional[str] = None
-    content: str
-    fields: str
-    llm: str
-    prompt_template: str
-    query: str
-    panel_fractions: str
-    rag_on_off: bool
-    # Saved voice to write in, resolved to its prompt text at generation time.
-    # Optional: the Content Editor front end doesn't send one.
-    voice_id: Optional[str] = None
-
-class LLMResponse(BaseModel):
-    content: str
-    timestamp: datetime
-    output: str
-
-class HistoryQuery(BaseModel):
-    project_id: str
-    item_id: str
-    channel_id: str
-
 class DropDownItem(BaseModel):
     id: str
     name: str

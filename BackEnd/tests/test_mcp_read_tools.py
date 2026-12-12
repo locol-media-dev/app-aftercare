@@ -16,15 +16,9 @@ from project_brainstorming_ideas import save_project_brainstorm_ideas
 from voice_manager import SaveVoiceRequest, SetProjectVoiceRequest, save_voice, set_project_voice
 
 
-def _history(project_id, item_id, when, html, fields="", query="q", prompt_id=None, llm="default"):
-    conn = db_manager.get_db_connection()
-    conn.execute(
-        "INSERT INTO query_history (id, project_id, item_id, prompt_id, fields, llm, query, "
-        "raw_output, query_datetime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (str(uuid.uuid4()), project_id, item_id, prompt_id, fields, llm, query, html, when),
-    )
-    conn.commit()
-    conn.close()
+def _history(project_id, item_id, when, html, origin="generated", llm="default"):
+    from drafting_helpers import insert_version
+    insert_version(project_id, item_id, when, html, origin=origin, llm_id=llm)
 
 
 @pytest.fixture
@@ -50,7 +44,7 @@ def campaign(mcp):
         set_project_voice("p1", SetProjectVoiceRequest(voice_id=voice["id"]))
         _history("p1", "i2", "2026-11-02T10:00:00", "<p>First <strong>draft</strong></p>")
         _history("p1", "i2", "2026-11-03T10:00:00", "<h2>Fire</h2><p>Second</p>",
-                 fields="mcp:revised")
+                 origin="assistant_revised")
         item_stars.set_star("p1", "i3", True)
     return mcp
 

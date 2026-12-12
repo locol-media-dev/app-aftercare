@@ -90,8 +90,10 @@ def test_save_draft_round_trips_markdown(ideas):
     latest = ideas.call("get_draft", project_id=ideas.pid, idea_id="i1")["draft"]
     assert latest["text"] == text and latest["source"] == "saved by hand"
     with db_manager.user_context(ideas.user_id):
-        row = lookups.latest_draft_row(ideas.pid, "i1")
-    assert '"insert"' in row["content"]  # a Quill Delta, which the editor loads
+        from domains.drafting import public as drafting
+        version = drafting.current(ideas.pid, "i1")
+    assert version.origin == "assistant_saved"
+    assert any("insert" in op for op in version.delta)  # a Quill Delta, which the editor loads
 
 
 def test_save_draft_strips_html_it_doesnt_allow(ideas):

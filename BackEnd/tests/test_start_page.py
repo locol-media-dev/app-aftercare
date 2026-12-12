@@ -95,15 +95,9 @@ def test_hot_list_shows_what_catch_me_up_shows(mcp, monkeypatch):
             {"id": i, "title": f"Idea {i}", "description": "d", "content_type": "story",
              "platform": "Blog", "goal": "g"} for i in ("a", "b", "c", "d")
         ])
-        conn = db_manager.get_db_connection()
+        from drafting_helpers import insert_version
         for n, item in enumerate(("a", "b", "c", "d")):
-            conn.execute(
-                "INSERT INTO query_history (id, project_id, item_id, raw_output, query_datetime) "
-                "VALUES (?, 'p1', ?, '<p>x</p>', ?)",
-                (f"h{n}", item, f"2026-11-0{n + 1}T10:00:00"),
-            )
-        conn.commit()
-        conn.close()
+            insert_version("p1", item, f"2026-11-0{n + 1}T10:00:00", "<p>x</p>")
         item_stars.set_star("p1", "b", True)
 
     rest = mcp.http.get("/api/working-items",

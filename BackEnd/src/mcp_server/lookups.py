@@ -27,8 +27,6 @@ NO_STORY_IDEA = "No story idea with that id."
 MAX_LIST = 200
 MAX_DRAFT_CHARS = 50_000
 
-MANUAL_SAVE_QUERY = "Content saved manually"  # rag_run.save_content's marker
-MCP_FIELD_PREFIX = "mcp:"                       # set on rows MCP writes (CORE-40)
 
 
 def _rows(sql: str, params=()) -> List[sqlite3.Row]:
@@ -107,18 +105,21 @@ def require_idea(project_id: str, idea_id: str) -> dict:
 
 
 # ---- drafts ----------------------------------------------------------------
+# D3 drafting owns drafts (domains/drafting, step 3). These keep the MCP tools' output
+# shapes - version_id, saved_at, source labels - over its versions.
+
+# How a version was made, in the words the MCP tools have always used (CORE-36).
+SOURCE_LABELS = {
+    "generated": "generated", "assistant_generated": "generated",
+    "revised": "revised", "assistant_revised": "revised",
+    "manual": "saved by hand", "assistant_saved": "saved by hand",
+}
+
 
 def draft_activity(project_id: str) -> Dict[str, str]:
-    """{item_id: time of the latest version with content} for one project."""
-    rows = _rows(
-        """
-        SELECT item_id, MAX(query_datetime) AS last FROM query_history
-        WHERE project_id = ? AND raw_output IS NOT NULL AND raw_output != ''
-        GROUP BY item_id
-        """,
-        (project_id,),
-    )
-    return {row["item_id"]: row["last"] for row in rows}
+    """{idea_id: time of its newest version} for one project."""
+    from domains.drafting import public as drafting
+    return {idea_id: v.created_at for idea_id, v in drafting.current_for_project(project_id).items()}
 
 
 def _names(table: str) -> Dict[str, str]:
@@ -126,34 +127,10 @@ def _names(table: str) -> Dict[str, str]:
     return {row["id"]: row["name"] for row in _rows(f"SELECT id, name FROM {table}")}
 
 
-def _draft_template_ids() -> set:
-    return {row["prompt_id"] for row in _rows(
-        "SELECT prompt_id FROM prompt_tags WHERE tag LIKE 'platform:%'")}
-
-
-def version_source(row, draft_templates: Optional[set] = None) -> str:
-    """generated / revised / saved by hand, for one query_history row.
-
-    MCP-written rows say so in `fields` (CORE-40). Rows from the web app are inferred:
-    rag_run.save_content marks manual saves in `query`, and a drafting template
-    (tagged platform:…) means the pipeline generated it.
-    """
-    fields = row["fields"] or ""
-    if fields.startswith(MCP_FIELD_PREFIX):
-        return {"mcp:generated": "generated", "mcp:revised": "revised",
-                "mcp:saved": "saved by hand"}.get(fields, "revised")
-    if (row["query"] or "") == MANUAL_SAVE_QUERY:
-        return "saved by hand"
-    templates = draft_templates if draft_templates is not None else _draft_template_ids()
-    if row["prompt_id"] and row["prompt_id"] in templates:
-        return "generated"
-    return "revised"
-
-
 def _render(html: str, fmt: str) -> Dict[str, object]:
     from html_markdown import html_to_markdown, html_to_text
     if fmt == "html":
-        text = html or ""
+        text = html or ""      # already restricted to the safe tag set when written
     elif fmt == "text":
         text = html_to_text(html)
     else:
@@ -162,46 +139,24 @@ def _render(html: str, fmt: str) -> Dict[str, object]:
 
 
 def draft_versions(project_id: str, idea_id: str, limit: int, fmt: str = "markdown") -> List[dict]:
-    rows = _rows(
-        """
-        SELECT id, llm, prompt_id, fields, query, raw_output, query_datetime
-        FROM query_history
-        WHERE project_id = ? AND item_id = ? AND raw_output IS NOT NULL AND raw_output != ''
-        ORDER BY query_datetime DESC, rowid DESC LIMIT ?
-        """,
-        (project_id, idea_id, limit),
-    )
-    llm_names, template_names, draft_templates = _names("llms"), _names("prompts"), _draft_template_ids()
-    versions = []
-    for row in rows:
-        versions.append({
-            "version_id": row["id"],
-            "saved_at": row["query_datetime"],
-            "source": version_source(row, draft_templates),
-            "llm": llm_names.get(row["llm"]) if row["llm"] else None,
-            "template": template_names.get(row["prompt_id"]) if row["prompt_id"] else None,
-            # Never the prompt sent to the LLM: it carries the whole survey.
-            **_render(row["raw_output"], fmt),
-        })
-    return versions
+    from domains.drafting import public as drafting
+    versions, _ = drafting.history(project_id, idea_id, limit)
+    llm_names, template_names = _names("llms"), _names("prompts")
+    return [{
+        "version_id": v.id,
+        "saved_at": v.created_at,
+        "source": SOURCE_LABELS.get(v.origin, "revised"),
+        "origin": v.origin,
+        "llm": llm_names.get(v.llm_id) if v.llm_id else None,
+        "template": template_names.get(v.template_id) if v.template_id else None,
+        # Never the prompt sent to the LLM: it carries the whole survey.
+        **_render(v.html, fmt),
+    } for v in versions]
 
 
 def latest_draft(project_id: str, idea_id: str, fmt: str = "markdown") -> Optional[dict]:
     versions = draft_versions(project_id, idea_id, 1, fmt)
     return versions[0] if versions else None
-
-
-def latest_draft_row(project_id: str, idea_id: str) -> Optional[sqlite3.Row]:
-    """The raw latest row (Delta content, channel, template), for revise (CORE-40)."""
-    rows = _rows(
-        """
-        SELECT * FROM query_history
-        WHERE project_id = ? AND item_id = ? AND raw_output IS NOT NULL AND raw_output != ''
-        ORDER BY query_datetime DESC, rowid DESC LIMIT 1
-        """,
-        (project_id, idea_id),
-    )
-    return rows[0] if rows else None
 
 
 # ---- business survey -------------------------------------------------------

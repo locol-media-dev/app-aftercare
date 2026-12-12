@@ -23,15 +23,9 @@ def _ideas(project_id, *ids):
 
 
 def _history(project_id, item_id, when, raw_output="<p>draft</p>"):
-    """A query_history row at a fixed time, so ordering doesn't depend on the clock."""
-    conn = get_db_connection()
-    conn.execute(
-        "INSERT INTO query_history (id, project_id, item_id, raw_output, query_datetime) "
-        "VALUES (?, ?, ?, ?, ?)",
-        (str(uuid.uuid4()), project_id, item_id, raw_output, when),
-    )
-    conn.commit()
-    conn.close()
+    """A draft version at a fixed time, so ordering doesn't depend on the clock."""
+    from drafting_helpers import insert_version
+    insert_version(project_id, item_id, when, raw_output)
 
 
 def _starred(project_id):

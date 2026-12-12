@@ -64,12 +64,12 @@ Three things ride on that URL, and they are the entire contract:
 (default `http://localhost:8000`). The editor itself needs no environment
 variables at all.
 
-**Why `item_id` is the idea id.** When the user generates content for selected
-ideas, [`generate_project_items.py`](../BackEnd/src/generate_project_items.py)
-persists each idea as a `DropDownItem` whose `id` is the idea's own id and whose
-`parent` is the project. That shared identifier is what lets the editor's item
-dropdown, the `query_history` rows, and the Web idea card all refer to the same
-thing.
+**Why `item_id` is the idea id.** When the user drafts selected ideas, the draft
+batch ([`domains/drafting/service.py`](../BackEnd/src/domains/drafting/service.py))
+adds each drafted idea to the editor's item list as a `DropDownItem` whose `id` is the
+idea's own id and whose `parent` is the project. That shared identifier is what lets
+the editor's item dropdown, the draft versions and the Web idea card all refer to the
+same thing. (Step 4 replaces the item list with the post ideas themselves.)
 
 On load, `captureSessionToken()` in
 [`auth.js`](../FrontEnd/src/includes/auth.js) — the first script the page
@@ -150,10 +150,10 @@ sequenceDiagram
     A-->>B: [{id,name,parent}]
     B->>B: auto-select item (deferred 300 ms)
 
-    B->>A: GET /api/check-item-llm-channel/{item_id}
-    A->>D: SELECT DISTINCT llm, channel_id FROM query_history
-    A-->>B: combinations[]
-    Note over B: sets LLM + channel only if<br/>exactly one combination
+    B->>A: GET /api/v2/projects/{p}/ideas/{item_id}/draft
+    A->>D: newest row in draft_versions for the idea
+    A-->>B: DraftVersion (or 404 no_draft)
+    Note over B: selects that version's<br/>channel and LLM
 
     B->>A: GET /api/get-prompt-templates/{channel_id}
     A->>D: JOIN prompts / prompt_tags / channel_tags
@@ -162,19 +162,19 @@ sequenceDiagram
     B->>A: GET /api/open-llm/{llm_id}
     Note over A: validates the config only —<br/>agents are built per request
 
-    B->>A: POST /api/get-history/
-    A->>D: SELECT * FROM query_history ORDER BY query_datetime DESC
-    A-->>B: rows[]
-    Note over B: restores content, fields, prompt,<br/>panel fractions, LLM
+    B->>A: GET /api/v2/projects/{p}/ideas/{item_id}/drafts?limit=50
+    A->>D: draft_versions, newest first
+    A-->>B: {items: DraftVersion[], next_cursor}
+    Note over B: editor ← newest version;<br/>fields, template, panes and LLM<br/>from this browser's localStorage
 ```
 
 | Selection | `refreshSelection` callback | Endpoint | Effect |
 |---|---|---|---|
 | **Project** | `refreshItemDropdown` | `GET /api/get-items/{parent}` | Repopulates the item list; clears item, channel and LLM selections. |
-| **Item** | `checkItemLLMChannelCombos` | `GET /api/check-item-llm-channel/{item_id}` | Auto-selects LLM + channel **only if exactly one** `(llm, channel_id)` combination exists in `query_history`; otherwise clears both. |
+| **Item** | `checkItemLLMChannelCombos` | `GET /api/v2/projects/{p}/ideas/{item_id}/draft` | Selects the channel and LLM of the idea's current draft (its newest version); clears both when it has none. |
 | **Channel** | `refreshPromptList` | `GET /api/get-prompt-templates/{channel_id}` | Loads matching prompt templates and builds the tag-filter dropdowns. |
-| **LLM** | `openSelectedLLM` | `GET /api/open-llm/{llm}` | Validates that the model and its key are usable, so a bad config surfaces at selection time rather than on the first Submit. Retains no state — `llm-invoke` builds its own agent from the `llm` in the request body. |
-| *(any)* | `refreshScreenContent` | `POST /api/get-history/` | Restores the last saved state for `(project, item, channel)`. |
+| **LLM** | `openSelectedLLM` | `GET /api/open-llm/{llm}` | Validates that the model and its key are usable, so a bad config surfaces at selection time rather than on the first Submit. Retains no state — a re-prompt builds its own agent from the `llm_id` it sends. |
+| *(any)* | `refreshScreenContent` | `GET /api/v2/projects/{p}/ideas/{item}/drafts` | Loads the idea's versions (newest first) and restores the current one. |
 
 ### Deep-link auto-selection
 
@@ -197,18 +197,18 @@ round trip. Tags without a colon land in a "General Items" group.
 
 ### `refreshScreenContent()` — restoring prior state
 
-Guarded on project, item **and** channel all being selected
-([`dynamic-fields.js:220-224`](../FrontEnd/src/includes/dynamic-fields.js#L220-L224)),
-it POSTs to `/api/get-history/` and, from the newest row, restores:
+Guarded on project and item being selected (the channel is not part of the key any
+more: an idea has one current draft whichever channel it was written for), it reads
+`GET /api/v2/projects/{project_id}/ideas/{item_id}/drafts?limit=50` and:
 
-- the editor body (`response`, a Quill Delta),
-- the dynamic field values (`fields`),
-- the prompt template selection (`prompt_id`, retried once after 1 s if the
-  prompt list hasn't loaded yet),
-- the pane layout (`panel_fractions`),
-- the LLM dropdown (`llm`).
-
-It also rebuilds the History pane by replaying every row oldest-first.
+- puts the newest version's `delta` in the editor body and remembers its `id` as
+  `currentVersionId`, the base of the next save or re-prompt;
+- rebuilds the History pane by replaying the versions oldest-first;
+- restores the dynamic field values, the template selection (retried once after 1 s
+  if the prompt list hasn't loaded yet), the pane layout and the LLM from this
+  browser's `localStorage` (`aftercare.editor.<project>.<item>`), falling back to the
+  version's `template_id` and `llm_id`. These are layout, not drafts, so the server
+  no longer stores them (04a §2.3).
 
 ## 4. Prompt assembly
 
@@ -233,7 +233,7 @@ This is the least obvious part of the interface and worth stating precisely.
 3. **Substitute and submit.** On submit, the *live* Prompt Editor text (the user
    may have edited the template in place) is re-scanned, each `{Name}` is
    replaced with its textarea's value, and the assembled string is sent as
-   `query`. `{Content}` is the exception: it takes the live editor body as
+   `instruction`. `{Content}` is the exception: it takes the live editor body as
    semantic HTML from `getLiveQuillHtml()`
    ([`dynamic-fields.js:182-194`](../FrontEnd/src/includes/dynamic-fields.js#L182-L194)).
    HTML rather than plain text because the model is told to reply in the same
@@ -242,11 +242,13 @@ This is the least obvious part of the interface and worth stating precisely.
 
 ## 5. The two write paths
 
-Both buttons POST the same eleven-field
-[`LLMQuery`](../BackEnd/src/models.py#L5-L16), built from the same live reads of
-the two Quill panes, and both end up inserting a row into `query_history`. The
-only difference is the endpoint: whether an LLM is involved, and what lands in
-`content` / `response` / `raw_output`.
+Both buttons write a new **draft version** for the idea through D3 drafting
+([`domains/drafting/service.py`](../BackEnd/src/domains/drafting/service.py), routes in
+[`api/v2/drafting.py`](../BackEnd/src/api/v2/drafting.py)). Each sends
+`base_version_id`, the version the editor's text started from. If another tab or the
+user's assistant has saved a newer version since, the server refuses with
+**409 `stale_version`** and the editor offers to load the newest one, instead of the
+later write silently burying the earlier (DRAFT-FR-007).
 
 ```mermaid
 flowchart TD
@@ -255,113 +257,81 @@ flowchart TD
         SC["Save Content<br/><code>saveContent2Backend()</code>"]
     end
 
-    SP -->|"POST /api/llm-invoke/"| INV["rag_run.invoke()"]
-    SC -->|"POST /api/persist-content/"| SAV["rag_run.save_content()"]
+    SP -->|"POST …/ideas/{id}/drafts:revise<br/>{instruction, base_version_id, template_id, llm_id}"| REV["drafting.revise()"]
+    SC -->|"POST …/ideas/{id}/drafts<br/>{html, delta, base_version_id}"| SAV["drafting.save_manual()"]
 
-    INV --> CRE["content_agent_create(query.llm)<br/>built fresh per request"]
-    CRE --> RUN["prompt() wrapper →<br/>pydantic-ai agent<br/>+ 429 retry/backoff"]
-    RUN --> H2D["html_to_delta(res.output)"]
-    H2D --> IQH
+    REV --> VOICE["project voice → system prompt<br/>agent built fresh per request"]
+    VOICE --> RUN["prompt() wrapper → model<br/>+ 429 retry/backoff"]
+    RUN --> CLEAN["extract_html → restrict_html<br/>→ html_to_delta"]
+    CLEAN --> DB
 
-    SAV --> D2P["delta_to_plain_text(query.content)"]
-    D2P --> IQH["insert_query_history(...)"]
+    SAV --> CLEAN2["restrict_html(html)"]
+    CLEAN2 --> DB[("draft_versions<br/>(per-user SQLite)")]
 
-    IQH --> DB[("query_history<br/>(per-user SQLite)")]
-
-    IQH -->|"{content, timestamp, output}"| RESP["LLMResponse"]
-    RESP --> UI["editor body ← res.content<br/>History pane ← appended"]
-
-    DB -.->|"latest non-empty raw_output"| WEB["Web idea card<br/>generated_content"]
+    DB -->|"DraftVersion {id, html, delta, origin, …}"| UI["editor body ← delta<br/>History pane ← appended<br/>currentVersionId ← id"]
+    DB -.->|"newest version"| WEB["Web idea card, MCP get_draft"]
 ```
 
-### Submit Prompt → `POST /api/llm-invoke/`
+### Submit Prompt → `POST /api/v2/projects/{p}/ideas/{i}/drafts:revise`
 
-- The assembled `query` is wrapped in the HTML-constrained system prompt from
-  [`prompt.py:23-34`](../BackEnd/src/prompt.py#L23-L34) — the LLM is told to
-  emit only `p, b, i, em, u, a, ul, ol, br, h1, h2`.
-- The pydantic-ai agent runs with exponential backoff on HTTP 429, honouring a
-  server-supplied `Retry-After` when present
-  ([`llm.py:162-254`](../BackEnd/src/llm.py#L162-L254)).
-- The reply is first trimmed by
-  [`extract_html()`](../BackEnd/src/quill_html_to_delta.py), which drops any
-  preamble, markdown code fence and trailing chatter the model wrapped around the
-  HTML. The result is converted to a Quill Delta by
-  [`html_to_delta()`](../BackEnd/src/quill_html_to_delta.py) and stored as
-  `response`; the trimmed HTML is stored as `raw_output`.
-- The Delta returns as `res.content` and **replaces** the editor body, and is
-  appended to the History pane under a timestamp separator.
+- The assembled prompt is the `instruction`. It is wrapped in the HTML-constrained
+  prompt from [`prompt.py`](../BackEnd/src/prompt.py), and the **project's voice** is
+  layered onto the system prompt (DRAFT-FR-008: the editor used to send none).
+- The agent runs with exponential backoff on HTTP 429
+  ([`llm.py`](../BackEnd/src/llm.py)).
+- The reply is trimmed by `extract_html()`, reduced to the allowed tag set by
+  `restrict_html()` (BR-DRAFT-02), converted to a Delta, and stored with
+  `origin = "revised"`, the template, LLM and voice ids.
+- The new version comes back and **replaces** the editor body.
 
-### Save Content → `POST /api/persist-content/`
+### Save Content → `POST /api/v2/projects/{p}/ideas/{i}/drafts`
 
-- No LLM call. The Delta comes from the same `getLiveQuillContent()` read and is
-  stored as both `content` and `response`.
-- `raw_output` is set to `delta_to_plain_text(content)`
-  ([`quill_op.py:5-19`](../BackEnd/src/quill_op.py#L5-L19)) — deliberately, so a
-  hand-edited draft is visible to the Web round trip described next.
+- No model call. The editor sends the live body as HTML (`getSemanticHTML()`) and as
+  its Delta; the HTML is restricted to the allowed tags and stored with
+  `origin = "manual"`.
 
 > Both paths read the editor through
-> [`getLiveQuillContent()`](../FrontEnd/src/includes/dynamic-fields.js#L170-L180),
-> never the `.content` Stencil prop, which reflects only programmatic writes and
-> so lags whatever the user has typed since.
+> [`getLiveQuillContent()`](../FrontEnd/src/includes/dynamic-fields.js) /
+> `getLiveQuillHtml()`, never the `.content` Stencil prop, which reflects only
+> programmatic writes and so lags whatever the user has typed since.
 
 ## 6. Round trip back to Web
 
-There is exactly one return path, and it is a single query.
+The idea card, the editor and an assistant's `get_draft` all read the same thing: the
+idea's **newest draft version** (one definition of current, fixing L-06).
+[`get_project_brainstorm_ideas()`](../BackEnd/src/project_brainstorming_ideas.py)
+overlays it as the idea's `generated_content` (HTML, already restricted) and its id
+as `draft_version_id`. A `generated_content` copy Web saved into the idea itself is
+ignored.
 
-[`get_project_brainstorm_ideas()`](../BackEnd/src/project_brainstorming_ideas.py#L136-L149)
-loads each stored idea and then overlays the newest non-empty `raw_output` for
-that `(project_id, item_id)`:
-
-```sql
-SELECT raw_output FROM query_history
- WHERE project_id = ? AND item_id = ? AND raw_output IS NOT NULL AND raw_output != ''
- ORDER BY query_datetime DESC
- LIMIT 1
-```
-
-The result becomes the idea's `generated_content`. Two consequences worth
-holding onto:
-
-- It is why `save_content()` bothers to write plain text into `raw_output` at
-  all. If it wrote an empty string, manual edits would be invisible to Web and
-  the card would keep showing the original LLM draft.
-- It is why [`htmlSanitize.py:117-123`](../Web/src/aftercare-lib/htmlSanitize.py#L117-L123)
-  must handle both shapes: **HTML** when the row came from `llm-invoke`, **plain
-  text** when it came from `persist-content`.
-
-Note the granularity: `query_datetime` is stored as
-`"%Y-%m-%d %H:%M:%S"` text, so two writes within the same second order
-arbitrarily.
+Versions are ordered by `created_at` (ISO 8601 with microseconds, UTC) and then by
+row order, so two writes within one second still order correctly.
 
 ## 7. What gets persisted per interaction
 
-Every Submit or Save appends one row to `query_history`
-([`persist_history.py:13-33`](../BackEnd/src/persist_history.py#L13-L33)). It is
-an append-only log — nothing is ever updated in place, and "the current state of
-an item" is by definition its newest row.
+Every Submit or Save appends one row to `draft_versions` (migration 2 in
+[`aftercare_platform/db/migrations.py`](../BackEnd/src/aftercare_platform/db/migrations.py)).
+It is append-only: nothing is updated in place, and the current draft of an idea is
+by definition its newest row.
 
 | Column | Contents |
 |---|---|
-| `project_id`, `item_id`, `channel_id` | The three-part key `get-history` selects on. |
-| `prompt_id` | Selected template, used to re-highlight it on reload. |
-| `content` | Editor body as a live Quill Delta — the same read on both paths. |
-| `fields` | JSON of the `content_save` array — the dynamic textarea values. |
-| `llm` | The LLM id the request asked for, which is the one that served it. |
-| `prompt_template` | Live Delta of the Prompt Editor, i.e. the possibly hand-edited template. Write-only — the reload path restores the template from `prompt_id` instead. |
-| `query` | The fully substituted prompt actually sent to the model. |
-| `response` | Quill Delta shown in the editor. |
-| `panel_fractions` | JSON pane layout captured by [`getPanelFractions()`](../FrontEnd/src/includes/grid-master.js#L99-L118), so the resizable grid is restored per item. |
-| `rag_on_off` | Always `false` from the editor — the RAG toggle is commented out in the UI, and `invoke()`'s RAG branch is a stub (it passes `NO_RETRIEVED_CONTEXT`; no retriever is wired up). |
-| `raw_output` | HTML (LLM path) or plain text (save path) — the one column Web reads. |
+| `project_id`, `idea_id` | Which idea the version belongs to. Drafts exist only for ideas that exist (BR-DRAFT-01). |
+| `channel_id` | The idea's channel when the version was written: metadata, not part of the key. |
+| `origin` | `generated`, `revised`, `manual`, `assistant_generated`, `assistant_revised` or `assistant_saved`: recorded, never guessed (L-07). |
+| `html` | The draft, restricted to `p, h1–h3, strong/b, em/i, u, s, a[href], br, ul, ol, li, blockquote, code, pre`. |
+| `delta_json` | The Quill Delta the editor loads. |
+| `template_id`, `llm_id`, `voice_id` | What produced it, when a model did. |
+| `instruction` | The prompt of a re-prompt. Stored, never returned by the API. |
+| `created_at` | ISO 8601 UTC with microseconds. |
 
-**Rows written by an AI assistant** ([mcp.md](./mcp.md), `generate_drafts`,
-`revise_draft` and `save_draft`) are the same kind of row, so they appear in **History**
-and load into the editor like any other.
-- `fields` holds `mcp:generated`, `mcp:revised` or `mcp:saved` instead of the editor's
-  JSON, so a version's origin is recorded rather than guessed.
-- An assistant's save stores HTML in `raw_output` (not plain text), so the formatting
-  survives.
-- `panel_fractions` is empty, so the editor keeps its current layout for that row.
+The prompt context the editor used to copy into every row (the editor body as
+`content`, the field values, the template text, the pane sizes, `rag_on_off`) is no
+longer stored.
+
+**Versions written by an AI assistant** ([mcp.md](./mcp.md), `generate_drafts`,
+`revise_draft` and `save_draft`) are the same kind of row with an `assistant_*`
+origin, so they appear in **History** and load into the editor like any other.
 
 ## 8. Build and deploy relationship
 
@@ -463,7 +433,7 @@ So:
 - two editor tabs open on the same account will clobber each other's additions —
   last writer wins, wholesale;
 - deleting an item does not cascade to `project_brainstorm_ideas` or
-  `query_history`, leaving orphaned rows that Web continues to render as idea
+  `draft_versions`, leaving orphaned rows that Web continues to render as idea
   cards.
 
 Conversely, projects and items *created* in the editor have no survey or

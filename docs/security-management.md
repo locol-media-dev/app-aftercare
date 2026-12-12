@@ -309,7 +309,7 @@ repeated here.
 | Limit | Applies to | Keyed by |
 |---|---|---|
 | 20/minute | The five interactive LLM endpoints | User |
-| 5/minute | `/api/generate-project-items`, which fans out to one call per idea | User |
+| 5/minute | `POST /api/v2/projects/{id}/drafts:generate`, which fans out to one call per idea | User |
 | 5/hour | `/api/register-user` | IP |
 | 10/minute | `/api/login-user` | IP |
 | 10/minute | `/api/holds/redeem` | IP |
