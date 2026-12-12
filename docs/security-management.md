@@ -608,10 +608,11 @@ written down rather than forgotten.
 > necessarily script-readable
 > ([content-editor-flow.md §1](./content-editor-flow.md#1-the-session-cookie-is-script-readable)).
 >
-> **The API documentation is off by default.** `/docs`, `/redoc` and `/openapi.json`
-> list every route with its schema, unauthenticated, so they are served only when
-> `AFTERCARE_API_DOCS_ENABLED` is set (the v2 refactor, API-GAP-20). Turn it on for
-> local debugging, not on an install others can reach.
+> **The interactive API docs are off by default.** `/docs` and `/redoc` are served only
+> when `AFTERCARE_API_DOCS_ENABLED` is set (the v2 refactor, API-GAP-20): turn it on for
+> local debugging, not on an install others can reach. `/openapi.json` stays published,
+> unauthenticated: it lists every route with its schema, which is the API's contract and
+> no more than this open-source code already shows, and each route still needs a token.
 >
 > **Prompt and response text is printed to standard output on every call.**
 > [llm.py:403](../BackEnd/src/llm.py#L403) and [:411](../BackEnd/src/llm.py#L411) log the

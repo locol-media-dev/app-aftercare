@@ -95,17 +95,18 @@ async def lifespan(app: FastAPI):
     plugin_delivery.close()
 
 
-# FastAPI's interactive docs (/docs, /redoc) and the OpenAPI document they read
-# (/openapi.json) are off unless AFTERCARE_API_DOCS_ENABLED (API-GAP-20, GEN-API-009).
-# They list every route to anyone who can reach the port, without signing in, and
-# Compose publishes that port. app.openapi() still works in-process, which is how
-# scripts/generate_plugin_contract.py publishes the plugin contract's openapi.json.
+# FastAPI's interactive docs (/docs, /redoc) are off unless AFTERCARE_API_DOCS_ENABLED
+# (API-GAP-20): a "try it out" console on a published port is for debugging, not for
+# an install others can reach. The OpenAPI document itself (/openapi.json) stays
+# published (GEN-API-009): it's the API's contract for clients and the benchmark, it
+# describes routes that are in this open-source code anyway, and every route in it
+# still needs a token.
 def api_docs_urls() -> dict:
     """FastAPI's docs_url, redoc_url and openapi_url for the current environment."""
     on = os.environ.get("AFTERCARE_API_DOCS_ENABLED", "").strip().lower() in ("1", "true", "yes", "on")
     return {"docs_url": "/docs" if on else None,
             "redoc_url": "/redoc" if on else None,
-            "openapi_url": "/openapi.json" if on else None}
+            "openapi_url": "/openapi.json"}
 
 
 app = FastAPI(lifespan=lifespan, **api_docs_urls())

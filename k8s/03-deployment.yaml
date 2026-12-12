@@ -222,7 +222,7 @@ spec:
               name: aftercare-config
               key: AFTERCARE_CORS_ALLOW_ORIGINS
               optional: true
-        # Interactive API docs (/docs, /redoc, /openapi.json). Unset means off.
+        # Interactive API docs (/docs, /redoc). Unset means off.
         - name: AFTERCARE_API_DOCS_ENABLED
           valueFrom:
             configMapKeyRef:

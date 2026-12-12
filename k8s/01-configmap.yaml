@@ -110,9 +110,9 @@ data:
   # section 7 explains what an empty allowlist is currently holding up.
   # AFTERCARE_CORS_ALLOW_ORIGINS: ""
 
-  # FastAPI's interactive API docs (/docs, /redoc, /openapi.json). Off unless set: they
-  # list every route to anyone who can reach the ingress, without signing in
-  # (API-GAP-20). Read by BackEnd only; 03-deployment.yaml reads it as optional.
+  # FastAPI's interactive API docs (/docs, /redoc). Off unless set: a "try it out"
+  # console is for debugging, not a public ingress (API-GAP-20). /openapi.json is always
+  # served. Read by BackEnd only; 03-deployment.yaml reads it as optional.
   # AFTERCARE_API_DOCS_ENABLED: "false"
 
   # Password length rule at registration, in characters (BackEnd enforces it, the Web

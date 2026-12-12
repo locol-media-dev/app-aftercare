@@ -102,8 +102,8 @@ services:
       # address as your browser reaches it.
       AFTERCARE_MCP_OAUTH_ENABLED: ${AFTERCARE_MCP_OAUTH_ENABLED:-false}
       AFTERCARE_WEB_URL: ${AFTERCARE_WEB_URL:-http://localhost:8501}
-      # FastAPI's interactive API docs at AFTERCARE_API_URL/docs. Off: they list every
-      # route to anyone who can reach port 8000, without signing in.
+      # FastAPI's interactive API docs at AFTERCARE_API_URL/docs. Off: a "try it out"
+      # console is for debugging, not for an install others can reach.
       AFTERCARE_API_DOCS_ENABLED: ${AFTERCARE_API_DOCS_ENABLED:-false}
       DEBUG: ${DEBUG:-false}
 

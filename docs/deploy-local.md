@@ -361,7 +361,7 @@ set any of them:
 | `AFTERCARE_DB_ENCRYPTION_KEY_LOCATION` | `../keys` | DB encryption key dir (repo-root `keys/`). |
 | `AFTERCARE_LLM_REQUEST_TIMEOUT` | `180` | Seconds the Web app waits on an LLM-backed request. |
 | `AFTERCARE_BIFROST_ENABLED` | *(unset — off)* | Routing through the Bifrost LLM gateway, which local runs don't use. Left off, every LLM call goes straight to the provider using the key seeded from `BackEnd/config/default/llms/llm.yaml`. It's on in K8s. |
-| `AFTERCARE_API_DOCS_ENABLED` | *(unset — off)* | FastAPI's interactive docs at `/docs` (and `/redoc`, `/openapi.json`). `run-web-debug.ps1` turns them on unless you set it. |
+| `AFTERCARE_API_DOCS_ENABLED` | *(unset — off)* | FastAPI's interactive docs at `/docs` and `/redoc`. `run-web-debug.ps1` turns them on unless you set it. `/openapi.json` is always served. |
 | `DEBUG` | *(unset)* | Set `true` for verbose LLM/request logging. |
 | `AFTERCARE_PASSWORD_MIN_LENGTH` | `6` | Shortest password allowed at registration (characters). Read by BackEnd and Web; set on both if you run them separately. |
 | `AFTERCARE_PASSWORD_MAX_LENGTH` | `64` | Longest (characters). Passwords over 72 bytes are refused regardless. Invalid values fall back to 6/64 with an `[ERROR]`. |

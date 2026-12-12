@@ -1,6 +1,7 @@
 """The v2 refactor's step 1, "safety first" (04a §8): what the API no longer exposes.
 
-- FastAPI's interactive docs are off unless AFTERCARE_API_DOCS_ENABLED (API-GAP-20).
+- FastAPI's interactive docs are off unless AFTERCARE_API_DOCS_ENABLED (API-GAP-20); the
+  OpenAPI document stays published (GEN-API-009).
 - GET /api/load-buttons/{button}, a GET that replaced LLMs and channels, is gone (L-09).
 - Updating or deleting an LLM, channel or template the user doesn't have is a 404
   (API-GAP-08, LLM-FR-002), not a success that changed nothing.
@@ -15,14 +16,19 @@ import main
 from models import ChannelConfigUpdate, LLMConfigUpdate, PromptConfigUpdate
 
 
-@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
+@pytest.mark.parametrize("path", ["/docs", "/redoc"])
 def test_api_docs_are_off_by_default(path):
     assert TestClient(main.app).get(path).status_code == 404
 
 
+def test_the_openapi_document_stays_published():
+    response = TestClient(main.app).get("/openapi.json")
+    assert response.status_code == 200 and "/api/get-projects/" in response.json()["paths"]
+
+
 def test_api_docs_flag(monkeypatch):
     monkeypatch.delenv("AFTERCARE_API_DOCS_ENABLED", raising=False)
-    assert main.api_docs_urls() == {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    assert main.api_docs_urls() == {"docs_url": None, "redoc_url": None, "openapi_url": "/openapi.json"}
     monkeypatch.setenv("AFTERCARE_API_DOCS_ENABLED", "true")
     assert main.api_docs_urls() == {"docs_url": "/docs", "redoc_url": "/redoc",
                                     "openapi_url": "/openapi.json"}
