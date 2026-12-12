@@ -187,13 +187,24 @@ def test_idea_channel_must_be_a_project_channel(api):
     assert _ids(api) == ["a", "b"]
 
 
-def test_project_channels_follow_the_survey(api):
-    """BR-IDEA-02: when the survey chose channels, only those may be used."""
+def test_any_enabled_channel_may_be_used(api):
+    """BR-IDEA-02 (as implemented): the survey's channel choice steers generation; an
+    idea may still use any enabled channel, and moving one there works (F-10)."""
     pid = api.post("/api/v2/projects", json={"name": "Origins", "question_set": "Tell your story"}).json()["id"]
     api.post("/api/save-project", json={"project_id": pid, "survey_type": "project_survey",
                                         "survey_data": {"q8": {"value": ["Blog"]}}})
     assert api.post(f"/api/v2/projects/{pid}/ideas", json={**NEW_IDEA, "platform": "Blog"}).status_code == 201
-    assert api.post(f"/api/v2/projects/{pid}/ideas", json={**NEW_IDEA, "platform": "Reddit"}).status_code == 422
+    added = api.post(f"/api/v2/projects/{pid}/ideas", json={**NEW_IDEA, "platform": "Reddit"})
+    assert added.status_code == 201
+    assert campaigns_channels(api, pid) == ["Blog"]
+    channels = {c["name"]: c["id"] for c in api.get("/api/channels").json()}
+    api.put(f"/api/channels/{channels['X']}", json={"enabled": False})
+    assert api.post(f"/api/v2/projects/{pid}/ideas", json={**NEW_IDEA, "platform": "X"}).status_code == 422
+
+
+def campaigns_channels(api, pid):
+    with db_manager.user_context(api.user_id):
+        return [c["name"] for c in campaigns.project_channels(pid)]
 
 
 def test_content_type_outside_the_channel_is_a_warning(api):

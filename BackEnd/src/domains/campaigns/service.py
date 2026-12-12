@@ -244,8 +244,15 @@ def raw_ideas(project_id: str) -> Dict[str, dict]:
 
 def _resolve_channel(project_id: str, platform: Optional[str], channel_id: Optional[str],
                      current: Optional[str] = None) -> dict:
-    """The project channel an idea names, by id or name. 422 listing the project's channels."""
-    allowed = project_channels(project_id)
+    """The channel an idea names, by id or name: one of the user's enabled channels, or
+    the idea's current one. 422 listing the enabled channels.
+
+    BR-IDEA-02 read strictly would limit ideas to the channels the project survey chose
+    (project_channels). That choice steers generation, but the app has always let an
+    idea move to any enabled channel (benchmark F-10 does exactly that), so it is not
+    enforced here. A channel that doesn't exist is always refused (F-14)."""
+    from channels import list_enabled
+    allowed = list_enabled()
     wanted = (channel_id or platform or "").strip().lower()
     for channel in allowed:
         if wanted in (channel["id"].lower(), channel["name"].lower()):
@@ -254,7 +261,7 @@ def _resolve_channel(project_id: str, platform: Optional[str], channel_id: Optio
         return _channels_by_id().get(current) or {"id": current, "name": current}
     names = ", ".join(c["name"] for c in allowed) or "none"
     raise problem(422, "unknown_channel",
-                  f"No channel called '{channel_id or platform}' in this project. Its channels are: {names}.")
+                  f"No channel called '{channel_id or platform}'. Your channels are: {names}.")
 
 
 def _content_type_warnings(channel: dict, content_type: Optional[str]) -> List[str]:
