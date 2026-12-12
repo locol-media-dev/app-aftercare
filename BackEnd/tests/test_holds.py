@@ -133,7 +133,10 @@ def test_held_token_is_refused_when_plugins_enabled(registered_user, jwt_keys, m
 
     response = _get_projects(user_id)
     assert response.status_code == 403
-    assert response.json() == {"detail": "account_on_hold"}
+    # problem+json since step 2: detail unchanged (Web reads it), plus a stable code.
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.json()["detail"] == "account_on_hold"
+    assert response.json()["code"] == "account_on_hold"
 
     holds.lift_hold(user_id, "example_hold")
     assert _get_projects(user_id).status_code == 200

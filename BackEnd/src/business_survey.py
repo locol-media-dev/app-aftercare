@@ -25,52 +25,10 @@ def create_connection(db_file: str = None):
     return None
 
 
-def create_business_survey_table():
-    """Create the business_survey_data table if it doesn't exist, migrating old schema if needed"""
-    conn = create_connection()
-    if conn is None:
-        return False
-
-    try:
-        cursor = conn.cursor()
-
-        # Migrate old schema: if table exists without 'data' column, drop and recreate
-        cursor.execute("PRAGMA table_info(business_survey_data)")
-        cols = {row[1] for row in cursor.fetchall()}
-        if cols and 'data' not in cols:
-            cursor.execute("DROP TABLE business_survey_data")
-
-        create_table_sql = """
-        CREATE TABLE IF NOT EXISTS business_survey_data (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            survey_id TEXT UNIQUE NOT NULL,
-            data TEXT NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        );
-        """
-        cursor.execute(create_table_sql)
-        conn.commit()
-        return True
-    except Error as e:
-        print(f"Error creating table: {e}")
-        return False
-    finally:
-        conn.close()
-
-
 def save_business_survey_data(request: SaveBusinessSurveyRequest) -> SaveBusinessSurveyResponse:
     """Save business survey data to the database, keeping only the latest version"""
 
     print("DEBUG: Starting save_business_survey_data")
-
-    table_created = create_business_survey_table()
-    print(f"DEBUG: Table creation result: {table_created}")
-    if not table_created:
-        return SaveBusinessSurveyResponse(
-            success=False,
-            message="Failed to initialize database table"
-        )
 
     conn = create_connection()
     if conn is None:

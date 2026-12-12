@@ -340,7 +340,7 @@ Everything the application persists sits under one mount point, on one volume.
 | What | Path | Contents |
 |---|---|---|
 | Shared accounts database | `db/persistent_data.sqlite` | Usernames, emails, bcrypt hashes. With plugins enabled also: account holds, redeem-token hashes, and the plugin outbox (envelopes Fernet-encrypted) — see [plugins.md](./plugins.md). With MCP enabled also: assistant-token hashes, and the OAuth clients, pending requests and code hashes — see [mcp.md](./mcp.md). Created by [`shared_db.py`](../BackEnd/src/shared_db.py) at startup |
-| Per-user databases | `db/users/<user_id>.sqlite` | Projects, ideas and their stars, surveys, generated content, voices, history, and that user's channels / LLMs / prompt templates — LLM API keys Fernet-encrypted |
+| Per-user databases | `db/users/<user_id>.sqlite` | Projects, ideas and their stars, surveys, generated content, voices, history, and that user's channels / LLMs / prompt templates — LLM API keys Fernet-encrypted. Every table is defined once, in [`aftercare_platform/db/migrations.py`](../BackEnd/src/aftercare_platform/db/migrations.py); the file's version is `user_settings.schema_version`, and each authenticated request brings it up to date before anything reads it |
 | Bifrost state | `/app/data` on its own PVC | Provider configuration, request logs, optional semantic cache |
 
 Three consequences:
@@ -579,7 +579,9 @@ elsewhere in this document.
 | Concern | Location |
 |---|---|
 | API, routes, middleware | [`BackEnd/src/main.py`](../BackEnd/src/main.py) |
-| Per-user database resolution | [`BackEnd/src/db_manager.py`](../BackEnd/src/db_manager.py) |
+| Per-user database resolution | [`BackEnd/src/db_manager.py`](../BackEnd/src/db_manager.py); the current user and the MCP pin in [`aftercare_platform/tenancy.py`](../BackEnd/src/aftercare_platform/tenancy.py) |
+| Per-user schema | [`BackEnd/src/aftercare_platform/db/migrations.py`](../BackEnd/src/aftercare_platform/db/migrations.py) |
+| Error responses (problem+json) | [`BackEnd/src/api_errors.py`](../BackEnd/src/api_errors.py) |
 | Token verification | [`BackEnd/src/jwt_auth.py`](../BackEnd/src/jwt_auth.py) |
 | Token minting | [`Web/src/jwt_utils.py`](../Web/src/jwt_utils.py) |
 | Web → API client | [`Web/src/aftercare-lib/apiClient.py`](../Web/src/aftercare-lib/apiClient.py) |

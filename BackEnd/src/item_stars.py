@@ -36,51 +36,6 @@ MAX_RECENT_LIMIT = 20
 MAX_STARRED_RETURNED = 50
 
 
-def _ensure_tables(cursor) -> None:
-    """Create item_stars, and the two tables it joins against if they don't exist yet.
-
-    The idea and history tables are owned by project_brainstorming_ideas.py and
-    persist_history.py, which create them lazily the same way; repeating their exact
-    definitions here only ever matters for an account that has never had an idea.
-    """
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS item_stars (
-            project_id TEXT NOT NULL,
-            item_id    TEXT NOT NULL,
-            starred_at TEXT NOT NULL,
-            PRIMARY KEY (project_id, item_id)
-        )
-    """)
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS project_brainstorm_ideas (
-            project_id TEXT NOT NULL,
-            id TEXT NOT NULL,
-            idea_data TEXT NOT NULL,
-            create_datetime TEXT NOT NULL,
-            PRIMARY KEY (project_id, id)
-        )
-    """)
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS query_history (
-            id TEXT PRIMARY KEY,
-            project_id TEXT,
-            item_id TEXT,
-            channel_id TEXT,
-            prompt_id TEXT,
-            content TEXT,
-            fields TEXT,
-            llm TEXT,
-            prompt_template TEXT,
-            query TEXT,
-            response TEXT,
-            panel_fractions TEXT,
-            rag_on_off BOOLEAN,
-            raw_output TEXT,
-            query_datetime TEXT
-        )
-    """)
-
-
 def recent_limit_default() -> int:
     """AFTERCARE_RECENT_ITEMS_LIMIT, clamped to 1..MAX_RECENT_LIMIT; 5 when unset or invalid."""
     try:
@@ -99,7 +54,6 @@ def set_star(project_id: str, item_id: str, starred: bool) -> Dict:
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        _ensure_tables(cursor)
         cursor.execute(
             "SELECT 1 FROM project_brainstorm_ideas WHERE project_id = ? AND id = ?",
             (project_id, item_id),
@@ -136,7 +90,6 @@ def starred_ids(project_id: str) -> Dict[str, str]:
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        _ensure_tables(cursor)
         cursor.execute(
             "SELECT item_id, starred_at FROM item_stars WHERE project_id = ?", (project_id,)
         )
@@ -152,7 +105,6 @@ def prune_missing(cursor, project_id: str, kept_ids: List[str]) -> None:
     and replaces it on regenerate. The idea list is small (tens), so one NOT IN with
     bound parameters is fine.
     """
-    _ensure_tables(cursor)
     if kept_ids:
         placeholders = ",".join("?" for _ in kept_ids)
         cursor.execute(
@@ -165,7 +117,6 @@ def prune_missing(cursor, project_id: str, kept_ids: List[str]) -> None:
 
 def delete_star(cursor, project_id: str, item_id: str) -> None:
     """Drop one idea's star, inside the caller's transaction (single-idea delete)."""
-    _ensure_tables(cursor)
     cursor.execute(
         "DELETE FROM item_stars WHERE project_id = ? AND item_id = ?", (project_id, item_id)
     )
@@ -199,7 +150,6 @@ def working_items(recent_limit: Optional[int] = None) -> Dict[str, object]:
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        _ensure_tables(cursor)
         names = _project_names(cursor)
 
         # Last draft activity per item, for both lists.

@@ -6,36 +6,6 @@ from datetime import datetime
 from db_manager import get_db_connection
 from brainstorm_models import SaveBrainstormIdeasRequest, SaveBrainstormIdeasResponse
 
-def ensure_query_history_table_exists():
-    """Create query_history table if it doesn't exist"""
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS query_history (
-            id TEXT PRIMARY KEY,
-            project_id TEXT,
-            item_id TEXT,
-            channel_id TEXT,
-            prompt_id TEXT,
-            content TEXT,
-            fields TEXT,
-            llm TEXT,
-            prompt_template TEXT,
-            query TEXT,
-            response TEXT,
-            panel_fractions TEXT,
-            rag_on_off BOOLEAN,
-            raw_output TEXT,
-            query_datetime TEXT
-        )
-        """
-    )
-    
-    conn.commit()
-    conn.close()
-
 def save_project_brainstorm_idea(project_id: str, idea_id: str, idea_data: dict):
     """
     Save brainstorm idea to the project_brainstorm_ideas table.
@@ -51,19 +21,7 @@ def save_project_brainstorm_idea(project_id: str, idea_id: str, idea_data: dict)
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # Create table if it doesn't exist
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS project_brainstorm_ideas (
-                project_id TEXT NOT NULL,
-                id TEXT NOT NULL,
-                idea_data TEXT NOT NULL,
-                create_datetime TEXT NOT NULL,
-                PRIMARY KEY (project_id, id)
-            )
-        """)
         
-        # Ensure query_history table exists
-        ensure_query_history_table_exists()
         
         # Insert the brainstorm idea
         cursor.execute("""
@@ -99,19 +57,7 @@ def get_project_brainstorm_ideas(project_id: str) -> List[dict]:
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
         
-        # Create table if it doesn't exist
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS project_brainstorm_ideas (
-                project_id TEXT NOT NULL,
-                id TEXT NOT NULL,
-                idea_data TEXT NOT NULL,
-                create_datetime TEXT NOT NULL,
-                PRIMARY KEY (project_id, id)
-            )
-        """)
         
-        # Ensure query_history table exists
-        ensure_query_history_table_exists()
         
         # Generation order, so the sidebar nav and the idea cards on the Campaign
         # Projects page agree. The rowid tiebreaker matters because
@@ -190,19 +136,7 @@ def save_project_brainstorm_ideas(project_id: str, brainstorm_ideas: list):
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # Create table if it doesn't exist
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS project_brainstorm_ideas (
-                project_id TEXT NOT NULL,
-                id TEXT NOT NULL,
-                idea_data TEXT NOT NULL,
-                create_datetime TEXT NOT NULL,
-                PRIMARY KEY (project_id, id)
-            )
-        """)
         
-        # Ensure query_history table exists
-        ensure_query_history_table_exists()
         
         # Delete existing ideas for this project
         cursor.execute("""
@@ -279,15 +213,6 @@ def get_raw_ideas(project_id: str) -> List[dict]:
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS project_brainstorm_ideas (
-                project_id TEXT NOT NULL,
-                id TEXT NOT NULL,
-                idea_data TEXT NOT NULL,
-                create_datetime TEXT NOT NULL,
-                PRIMARY KEY (project_id, id)
-            )
-        """)
         cursor.execute("""
             SELECT id, idea_data FROM project_brainstorm_ideas
             WHERE project_id = ? ORDER BY create_datetime ASC, rowid ASC

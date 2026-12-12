@@ -202,6 +202,8 @@ A representative (non-exhaustive) list of endpoints:
 
 Nearly all routes require a bearer JWT (see `Web/` for how tokens are issued). The MCP endpoint and the plugin service API each take their own token instead.
 
+Errors are RFC 9457 `application/problem+json`: `{type, title, status, detail, code}`, where `detail` is what the route raised (a string, or a dict such as `{"message", "problems"}`) and `code` is a stable, machine-readable name (`not_found`, `validation_failed`, `rate_limited`, `account_on_hold`, …). Validation failures add `problems: [{field, message}]`; an unexpected server error says only *Something went wrong on our side* and gives a `reference` that matches the log line. See [`src/api_errors.py`](src/api_errors.py).
+
 ## Container / production
 
 The repo-root `Dockerfile` builds both `BackEnd` and `Web`, and `supervisord.conf` runs three processes: the Streamlit `Web` app (default port 8501), this FastAPI service (default 8000), and a `sqlite-web` admin UI (default 8080) over the shared database. Each takes its port from an env var (`AFTERCARE_WEB_PORT`, `AFTERCARE_BACKEND_PORT`, `AFTERCARE_SQLITE_WEB_PORT`) whose default is set in the `Dockerfile` — supervisord won't start if one is unset, so override them rather than clearing them. See [docs/deploy-k8s.md](../docs/deploy-k8s.md) for Kubernetes-specific setup.

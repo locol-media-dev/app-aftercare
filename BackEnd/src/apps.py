@@ -66,28 +66,10 @@ _WINDOWS_ABSOLUTE = re.compile(r"^[A-Za-z]:[\\/]")
 
 # ---- tables -----------------------------------------------------------------
 
-def ensure_tables(cursor) -> None:
-    """Create the apps table (and the scanner tables, scans.py) if they're missing.
-
-    Lazy, like item_stars: an account that never opens My Apps never gets them.
-    """
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS apps (
-            id TEXT PRIMARY KEY,
-            name TEXT NOT NULL COLLATE NOCASE UNIQUE,
-            survey_json TEXT NOT NULL,
-            created_at REAL NOT NULL,
-            updated_at REAL NOT NULL
-        )
-    """)
-    import scans
-    scans.ensure_tables(cursor)
-
-
 def _connect() -> sqlite3.Connection:
-    conn = get_db_connection()
-    ensure_tables(conn.cursor())
-    return conn
+    """The current user's database. Its tables come from the schema migrations
+    (aftercare_platform/db/migrations.py), not from here."""
+    return get_db_connection()
 
 
 # ---- the survey -------------------------------------------------------------

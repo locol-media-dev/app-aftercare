@@ -446,29 +446,9 @@ def get_llm(llm):
             raise HTTPException(status_code=404, detail=f"No LLM configured with id '{llm}'")
         return row
 
+    # The llms table and its seed rows exist by now: every authenticated request runs
+    # ensure_user_defaults_seeded (schema migrations + seeding) first.
     conn = get_db_connection()
-    cur = conn.cursor()
-    
-    # Check if llms table exists
-    cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='llms'")
-    table_exists = cur.fetchone()
-    
-    if not table_exists:
-        # Table doesn't exist, create it and load data
-        from persist_data import _create_table_if_not_exists
-        _create_table_if_not_exists(cur, "llms")
-        conn.commit()
-        conn.close()
-        
-        # Load data from YAML files
-        from load_llms import main as load_llms_main
-        load_llms_main()
-        
-        # Reconnect after loading data
-        conn = get_db_connection()
-        cur = conn.cursor()
-    
-    # Now perform the actual query
     conn.row_factory = sqlite3.Row
     cur = conn.cursor()
     sql = f'''

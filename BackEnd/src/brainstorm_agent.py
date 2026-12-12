@@ -5,33 +5,6 @@ from project_brainstorming_ideas import save_project_brainstorm_idea
 from db_manager import get_db_connection
 from load_prompts import sync_prompts_table
 
-def ensure_prompts_tables_exist():
-    """Create prompts and prompt_tags tables if they don't exist"""
-    conn = get_db_connection()
-    cursor = conn.cursor()
-    
-    # Create prompts table
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS prompts (
-            id TEXT PRIMARY KEY,
-            name TEXT NOT NULL,
-            template TEXT NOT NULL
-        )
-    ''')
-    
-    # Create prompt_tags table
-    cursor.execute('''
-        CREATE TABLE IF NOT EXISTS prompt_tags (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            prompt_id TEXT NOT NULL,
-            tag TEXT NOT NULL,
-            FOREIGN KEY (prompt_id) REFERENCES prompts (id)
-        )
-    ''')
-    
-    conn.commit()
-    conn.close()
-
 def brainstorm_agent_create(llm_name):
     """Build a brainstorm agent for the calling request.
 

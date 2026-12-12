@@ -11,6 +11,7 @@ from typing import Any, Literal, Optional
 
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+import api_errors
 from slowapi.middleware import SlowAPIMiddleware
 
 from jwt_auth import get_current_user_from_token, get_user_from_header
@@ -156,7 +157,12 @@ LLM_BATCH_RATE_LIMIT = os.environ.get("AFTERCARE_LLM_BATCH_RATE_LIMIT", "5/minut
 
 limiter = Limiter(key_func=_rate_limit_key)
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+# Every error is problem+json (api_errors.py, GEN-API-003); the 429 keeps slowapi's headers.
+api_errors.install(app)
+app.add_exception_handler(
+    RateLimitExceeded,
+    lambda request, exc: api_errors.rate_limited(request, exc, _rate_limit_exceeded_handler),
+)
 app.add_middleware(SlowAPIMiddleware)
 # /api/mcp goes to the MCP server (mcp_server/runtime.py), which authenticates with
 # assistant tokens and applies its own limits per tool. Added last, so it is outermost:

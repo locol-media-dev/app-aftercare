@@ -26,32 +26,8 @@ class SetProjectVoiceRequest(BaseModel):
     voice_id: Optional[str] = None
 
 
-def create_voices_table():
-    """Create the voices table if it doesn't exist."""
-    conn = get_db_connection()
-    try:
-        cursor = conn.cursor()
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS voices (
-                id TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                voice_prompt TEXT NOT NULL,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-        conn.commit()
-        return True
-    except Error as e:
-        print(f"Error creating voices table: {e}")
-        return False
-    finally:
-        conn.close()
-
-
 def save_voice(request: SaveVoiceRequest) -> Dict[str, Any]:
     """Insert a new voice record."""
-    create_voices_table()
     conn = get_db_connection()
     try:
         voice_id = str(uuid.uuid4())
@@ -70,7 +46,6 @@ def save_voice(request: SaveVoiceRequest) -> Dict[str, Any]:
 
 def get_voices() -> List[Dict[str, Any]]:
     """Return all voices for the current user, newest first."""
-    create_voices_table()
     conn = get_db_connection()
     try:
         conn.row_factory = sqlite3.Row
@@ -92,7 +67,6 @@ def get_voice_prompt(voice_id: str) -> Optional[str]:
     """
     if not voice_id:
         return None
-    create_voices_table()
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
@@ -128,7 +102,6 @@ def compose_system_prompt(base_prompt: str, voice_prompt: str) -> str:
 
 def update_voice(voice_id: str, request: UpdateVoiceRequest) -> Dict[str, Any]:
     """Update an existing voice record."""
-    create_voices_table()
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
@@ -148,8 +121,6 @@ def update_voice(voice_id: str, request: UpdateVoiceRequest) -> Dict[str, Any]:
 
 def delete_voice(voice_id: str) -> Dict[str, Any]:
     """Delete a voice record by ID, and any project selections pointing at it."""
-    create_voices_table()
-    create_project_voices_table()
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
@@ -167,35 +138,12 @@ def delete_voice(voice_id: str) -> Dict[str, Any]:
         conn.close()
 
 
-def create_project_voices_table():
-    """Create the project_voices table if it doesn't exist."""
-    conn = get_db_connection()
-    try:
-        cursor = conn.cursor()
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS project_voices (
-                project_id TEXT PRIMARY KEY,
-                voice_id TEXT NOT NULL,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-        conn.commit()
-        return True
-    except Error as e:
-        print(f"Error creating project_voices table: {e}")
-        return False
-    finally:
-        conn.close()
-
-
 def get_project_voice(project_id: str) -> Dict[str, Any]:
     """Return the voice selected for a project, or {} if none is selected.
 
     Joins through to voices so a selection left behind by a deleted voice reads as
     no selection at all.
     """
-    create_voices_table()
-    create_project_voices_table()
     conn = get_db_connection()
     try:
         conn.row_factory = sqlite3.Row
@@ -217,8 +165,6 @@ def get_project_voice(project_id: str) -> Dict[str, Any]:
 
 def set_project_voice(project_id: str, request: SetProjectVoiceRequest) -> Dict[str, Any]:
     """Set (or clear, with an empty voice_id) the voice a project generates in."""
-    create_voices_table()
-    create_project_voices_table()
     conn = get_db_connection()
     try:
         cursor = conn.cursor()

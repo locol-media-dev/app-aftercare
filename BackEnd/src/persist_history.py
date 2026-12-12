@@ -4,38 +4,6 @@ import uuid
 from models import HistoryQuery
 from db_manager import get_db_connection
 
-def create_table():
-    # Connect to the SQLite database (or create it if it doesn't exist)
-    conn = get_db_connection()
-    cursor = conn.cursor()
-
-    # Create the table if it doesn't exist
-    cursor.execute(
-        """
-        CREATE TABLE IF NOT EXISTS query_history (
-            id TEXT PRIMARY KEY,
-            project_id TEXT,
-            item_id TEXT,
-            channel_id TEXT,
-            prompt_id TEXT,
-            content TEXT,
-            fields TEXT,
-            llm TEXT,
-            prompt_template TEXT,
-            query TEXT,
-            response TEXT,
-            panel_fractions TEXT,
-            rag_on_off BOOLEAN,
-            raw_output TEXT,
-            query_datetime TEXT
-        )
-        """
-    )
-
-    # Commit and close the connection
-    conn.commit()
-    conn.close()
-
 def insert_query_history(project_id, item_id, channel_id, prompt_id, content, fields, llm, prompt_template, query, response,panel_fractions,rag_on_off,raw_output):
     # Connect to the SQLite database
     conn = get_db_connection()

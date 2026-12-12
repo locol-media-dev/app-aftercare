@@ -23,8 +23,6 @@ def replace_dropdown_values(table_name, records: List[DropDownItem],parent: Opti
         conn = get_db_connection()
         cursor = conn.cursor()
 
-        # Create table if it doesn't exist
-        _create_table_if_not_exists(cursor, table_name)
 
         if parent is not None:
             # delete all records with this parent first
@@ -67,38 +65,6 @@ def replace_dropdown_values(table_name, records: List[DropDownItem],parent: Opti
             conn.close()
 
 
-def _create_table_if_not_exists(cursor, table_name):
-    """
-    Create table if it doesn't exist based on the table name.
-    Uses standard dropdown format for generic tables (projects, items, etc).
-
-    channels/llms are deliberately NOT created here: they're seeded with default
-    data during user database initialization (db_manager.init_user_database /
-    ensure_user_defaults_seeded), which always runs before any authenticated
-    request reaches this code. Creating an empty placeholder here would
-    permanently short-circuit that seeding logic (it only seeds a table the
-    first time it's created), silently leaving the user with no defaults.
-    """
-    if table_name in ("channels", "llms"):
-        cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name=?", (table_name,))
-        if not cursor.fetchone():
-            raise RuntimeError(
-                f"Table '{table_name}' is missing but should have been seeded during "
-                f"user database initialization. Refusing to silently create an empty one."
-            )
-    else:
-        # For projects, items, and any other table, use the standard dropdown format
-        cursor.execute(f"""
-            CREATE TABLE IF NOT EXISTS {quote_identifier(table_name)} (
-                id TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                parent TEXT,
-                create_datetime TEXT,
-                replace_datetime TEXT
-            )
-        """)
-
-
 def retrieve_dropdown_values(table_name,parent=None):
     """
     Retrieve all items from the SQLite table.
@@ -123,8 +89,6 @@ def retrieve_dropdown_values(table_name,parent=None):
         conn.row_factory = sqlite3.Row
         cursor = conn.cursor()
 
-        # Create table if it doesn't exist
-        _create_table_if_not_exists(cursor, table_name)
 
         # Use parameterized query to prevent SQL injection
         # Order by create_datetime to maintain insertion order
@@ -189,17 +153,6 @@ def save_project_data(project_id: str, survey_type: str, survey_data: dict, ques
         conn = get_db_connection()
         cursor = conn.cursor()
         
-        # Create projects table if it doesn't exist
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS project_data (
-                id TEXT PRIMARY KEY,
-                survey_type TEXT,
-                survey_data TEXT,
-                question_set TEXT,
-                create_datetime TEXT,
-                update_datetime TEXT
-            )
-        """)
         
         # Insert or update project data
         cursor.execute("""

@@ -30,12 +30,10 @@ MAX_NAME_LENGTH = 120
 
 def add_project(project_id: str, name: str) -> Dict[str, str]:
     """Insert one project row. Never deletes or rewrites any other."""
-    from persist_data import _create_table_if_not_exists
     now = datetime.now().isoformat()
     conn = get_db_connection()
     try:
         cursor = conn.cursor()
-        _create_table_if_not_exists(cursor, "projects")
         cursor.execute(
             f"INSERT INTO {quote_identifier('projects')} "
             "(id, name, parent, create_datetime, replace_datetime) VALUES (?, ?, NULL, ?, ?)",

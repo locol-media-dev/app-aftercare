@@ -19,30 +19,8 @@ class IdeaBrainstormRequest(BaseModel):
     voice_id: Optional[str] = None
 
 
-def create_brainstorm_content_snippets_table():
-    """Create the brainstorm_content_snippets table if it doesn't exist."""
-    conn = get_db_connection()
-    try:
-        cursor = conn.cursor()
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS brainstorm_content_snippets (
-                id TEXT PRIMARY KEY,
-                idea_id TEXT NOT NULL,
-                prompt TEXT NOT NULL,
-                response TEXT NOT NULL,
-                create_datetime TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-        conn.commit()
-    except Error as e:
-        print(f"Error creating brainstorm_content_snippets table: {e}")
-    finally:
-        conn.close()
-
-
 def save_brainstorm_content_snippet(idea_id: str, prompt: str, response: str) -> None:
     """Persist a prompt/response pair for a given idea_id."""
-    create_brainstorm_content_snippets_table()
     conn = get_db_connection()
     try:
         snippet_id = str(uuid.uuid4())
@@ -60,7 +38,6 @@ def save_brainstorm_content_snippet(idea_id: str, prompt: str, response: str) ->
 
 def get_brainstorm_content_snippets(idea_id: str) -> List[Dict[str, Any]]:
     """Return all content snippets for a given idea_id, newest first."""
-    create_brainstorm_content_snippets_table()
     conn = get_db_connection()
     try:
         conn.row_factory = sqlite3.Row

@@ -17,23 +17,12 @@ def _get_conn():
         return None
 
 
-def _ensure_table(cursor):
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS story_ideas (
-            id TEXT PRIMARY KEY,
-            idea_data TEXT NOT NULL,
-            create_datetime TEXT NOT NULL
-        )
-    """)
-
-
 def save_story_idea(idea_id: str, idea_data: Dict[str, Any]) -> bool:
     conn = _get_conn()
     if conn is None:
         return False
     try:
         cursor = conn.cursor()
-        _ensure_table(cursor)
         cursor.execute(
             "INSERT OR REPLACE INTO story_ideas (id, idea_data, create_datetime) VALUES (?, ?, ?)",
             (idea_id, json.dumps(idea_data), datetime.now().isoformat())
@@ -53,7 +42,6 @@ def get_story_ideas() -> List[Dict[str, Any]]:
         return []
     try:
         cursor = conn.cursor()
-        _ensure_table(cursor)
         cursor.execute("SELECT idea_data FROM story_ideas ORDER BY create_datetime DESC")
         return [json.loads(row[0]) for row in cursor.fetchall()]
     except Error as e:
@@ -69,7 +57,6 @@ def delete_story_ideas() -> bool:
         return False
     try:
         cursor = conn.cursor()
-        _ensure_table(cursor)
         cursor.execute("DELETE FROM story_ideas")
         conn.commit()
         return True

@@ -187,7 +187,8 @@ attached.
 The routes behind it are ordinary user routes (`Depends(ensure_user_context)`):
 `GET /api/plugin-ui/actions` (what Web draws) and
 `POST /api/plugin-ui/actions/{plugin}/{action_id}` `{screen, values}` (→ `{success,
-submission_id, message}`, `404` unknown, `422 {"detail": {"problems": [...]}}`).
+submission_id, message}`, `404` unknown, `422 {"detail": {"problems": [...]}}`). Errors are
+`application/problem+json`: the same `detail`, plus `type`, `title`, `status` and a stable `code`.
 
 ### Environment
 
