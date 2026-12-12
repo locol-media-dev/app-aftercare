@@ -1,37 +1,10 @@
-# business_models.py - Pydantic models for business survey API calls
+# business_models.py - survey value helpers.
+#
+# The business survey's request/response models went with its routes in step 5 (the
+# profile is D1's, domains/story_discovery). What stays is the unwrapping of Web's
+# StreamlitSurvey format, which project surveys are still stored in.
 
-from pydantic import BaseModel, Field
-from typing import Optional, Dict, Any
-from datetime import datetime
-
-
-class SaveBusinessSurveyRequest(BaseModel):
-    """Request model for saving business survey data"""
-    survey_data: Dict[str, Any] = Field(..., description="Business survey form data")
-    timestamp: str = Field(..., description="ISO format timestamp when data was saved")
-
-
-class SaveBusinessSurveyResponse(BaseModel):
-    """Response model for saving business survey data"""
-    success: bool = Field(..., description="Whether the save operation was successful")
-    message: str = Field(..., description="Success or error message")
-    survey_id: Optional[str] = Field(None, description="Unique identifier for the saved survey")
-    timestamp: Optional[str] = Field(None, description="Server timestamp of when data was saved")
-
-
-class GetBusinessSurveyResponse(BaseModel):
-    """Response model for retrieving business survey data"""
-    success: bool = Field(..., description="Whether the retrieval was successful")
-    survey_data: Optional[Dict[str, Any]] = Field(None, description="Business survey form data")
-    last_updated: Optional[str] = Field(None, description="ISO format timestamp of last update")
-    survey_id: Optional[str] = Field(None, description="Unique identifier for the survey")
-
-
-class BusinessSurveyError(BaseModel):
-    """Error model for business survey operations"""
-    error_code: str = Field(..., description="Error code")
-    error_message: str = Field(..., description="Human readable error message")
-    details: Optional[Dict[str, Any]] = Field(None, description="Additional error details")
+from typing import Any, Dict
 
 
 def extract_survey_values(raw_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -50,12 +23,3 @@ def extract_survey_values(raw_data: Dict[str, Any]) -> Dict[str, Any]:
         else:
             clean_data[field_name] = str(field_data)
     return clean_data
-
-
-def prepare_survey_for_api(survey_data: Dict[str, Any]) -> SaveBusinessSurveyRequest:
-    """Prepare survey data for API submission"""
-    clean_data = extract_survey_values(survey_data)
-    return SaveBusinessSurveyRequest(
-        survey_data=clean_data,
-        timestamp=datetime.now().isoformat()
-    )

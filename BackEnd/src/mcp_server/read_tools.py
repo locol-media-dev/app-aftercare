@@ -27,8 +27,8 @@ def _story_idea(idea: dict) -> dict:
 
 
 def story_ideas() -> list:
-    from story_ideas import get_story_ideas
-    return [_story_idea(idea) for idea in get_story_ideas()]
+    from domains.story_discovery.public import list_stories
+    return [_story_idea(idea) for idea in list_stories()["items"]]
 
 
 def survey_status(answers: dict) -> str:

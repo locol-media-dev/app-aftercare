@@ -22,7 +22,6 @@ from config_manager import (
     get_all_channels, create_channel, update_channel, delete_channel,
     get_all_prompts, create_prompt, update_prompt, delete_prompt
 )
-from business_models import SaveBusinessSurveyRequest, GetBusinessSurveyResponse
 from user_models import (
     RegisterUserRequest, RegisterUserResponse, LoginUserRequest, LoginUserResponse,
     HoldInfo, RedeemHoldRequest, RedeemHoldResponse,
@@ -30,16 +29,12 @@ from user_models import (
 )
 from rag_run import content_agent_create
 from brainstorm_agent import brainstorm_agent_create
-from story_creation_models import StoryCreationRequest
-from story_creation_agent import story_creation_agent_create, story_creation_agent_invoke
-from story_ideas import get_story_ideas
 from find_your_voice import find_your_voice_invoke, FindYourVoiceRequest
 from voice_manager import (
     SaveVoiceRequest, UpdateVoiceRequest, SetProjectVoiceRequest,
     save_voice, get_voices, update_voice, delete_voice,
     get_project_voice, set_project_voice,
 )
-from business_survey import save_business_survey_data, get_business_survey_data
 from user_management import register_user as register_user_db, login_user as login_user_db
 from db_manager import set_current_user, get_current_user, get_db_connection, ensure_user_defaults_seeded
 import shared_db
@@ -57,6 +52,7 @@ from mcp_server import runtime as mcp_runtime
 from prompt import get_prompt_templates
 from api.v2 import campaigns as api_v2_campaigns
 from api.v2 import drafting as api_v2_drafting
+from api.v2 import story_discovery as api_v2_story_discovery
 from buttons_handler import get_channels,get_llms
 
 
@@ -430,20 +426,8 @@ async def _open_brainstorm_agent(llm: str, user_id: str = Depends(ensure_user_co
     """Validate that the selected LLM is usable for brainstorming. Retains nothing."""
     return _llm_config_summary(brainstorm_agent_create(llm))
 
-@app.get("/api/open-story-creation-agent/{llm}")
-async def _open_story_creation_agent(llm: str, user_id: str = Depends(ensure_user_context)):
-    """Validate that the selected LLM is usable for story creation. Retains nothing."""
-    return _llm_config_summary(story_creation_agent_create(llm))
-
-@app.post("/api/invoke-story-creation-llm")
-@limiter.limit(LLM_RATE_LIMIT, key_func=_user_rate_limit_key)
-async def _invoke_story_creation_agent(request: Request, body: StoryCreationRequest, user_id: str = Depends(ensure_user_context)):
-    response = await story_creation_agent_invoke(body)
-    return response
-
-@app.get("/api/get-story-ideas")
-async def _get_story_ideas(user_id: str = Depends(ensure_user_context)):
-    return {"story_ideas": get_story_ideas()}
+# /api/open-story-creation-agent, /api/invoke-story-creation-llm and /api/get-story-ideas
+# moved to /api/v2/stories in step 5 (api/v2/story_discovery.py).
 
 @app.post("/api/findYourVoice")
 @limiter.limit(LLM_RATE_LIMIT, key_func=_user_rate_limit_key)
@@ -492,17 +476,8 @@ async def _save_project(body: SaveProjectRequest, user_id: str = Depends(ensure_
 # /api/brainstorm-content-snippets, the star and /api/working-items moved to /api/v2 in
 # step 4 (api/v2/campaigns.py).
 
-@app.post("/api/save-business-survey")
-async def _save_business_survey(body: SaveBusinessSurveyRequest, user_id: str = Depends(ensure_user_context)):
-    """Save business survey data"""
-    result = save_business_survey_data(body)
-    return result
-
-@app.get("/api/get-business-survey")
-async def _get_business_survey(user_id: str = Depends(ensure_user_context)):
-    """Get the business survey data"""
-    result = get_business_survey_data()
-    return result
+# /api/save-business-survey and /api/get-business-survey moved to /api/v2/profile in
+# step 5 (api/v2/story_discovery.py).
 
 @app.post("/api/register-user", response_model=RegisterUserResponse)
 @limiter.limit("5/hour")
@@ -844,7 +819,11 @@ async def _run_all_scanners(request: Request, app_id: str, user_id: str = Depend
 # Always mounted; every route answers 401 unless plugins are enabled and the token is
 # valid (plugins/service_api.py).
 app.include_router(build_plugin_router(limiter))
-# D3 drafting (step 3). The draft batch shares the batch limit, revise the LLM limit.
+# The v2 domains (steps 3-5). Story and idea generation and revise share the LLM limit;
+# the draft batch has the batch limit.
+app.include_router(api_v2_story_discovery.build_router(
+    limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key,
+    llm_limit=LLM_RATE_LIMIT))
 app.include_router(api_v2_campaigns.build_router(
     limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key,
     llm_limit=LLM_RATE_LIMIT))

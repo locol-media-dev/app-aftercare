@@ -8,10 +8,8 @@ import pytest
 
 import assistant_tokens
 import db_manager
-from business_models import SaveBusinessSurveyRequest
-from business_survey import save_business_survey_data
 from mcp_server import workflows
-from drafting_helpers import store_ideas
+from drafting_helpers import save_profile, store_ideas
 from test_no_hardcoded_channels import _pattern
 
 PROMPTS = {"catch_me_up", "find_my_voice", "tell_my_business_story", "find_story_ideas",
@@ -32,8 +30,7 @@ def _text(response):
 def project(mcp):
     pid = mcp.call("create_project", question_set="Tell your story", name="Origins")["project_id"]
     with db_manager.user_context(mcp.user_id):
-        save_business_survey_data(SaveBusinessSurveyRequest(
-            survey_data={"business_name": SECRET_ANSWER}, timestamp="2026-11-01T10:00:00"))
+        save_profile({"business_name": SECRET_ANSWER})
         store_ideas(pid, [{"id": "i1", "title": "Why I bake", "description": "d",
                                              "content_type": "story", "platform": "Blog", "goal": "g"}])
     mcp.call("save_draft", project_id=pid, idea_id="i1", text=f"A draft about {SECRET_ANSWER}")

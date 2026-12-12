@@ -6,11 +6,9 @@ import pytest
 
 import assistant_tokens
 import db_manager
-from business_models import SaveBusinessSurveyRequest
-from business_survey import save_business_survey_data
 from persist_data import save_project_data
 from domains.campaigns import public as campaigns
-from drafting_helpers import seed_project
+from drafting_helpers import save_profile, seed_project
 from voice_manager import SaveVoiceRequest, SetProjectVoiceRequest, save_voice, set_project_voice
 
 
@@ -23,9 +21,7 @@ def _history(project_id, item_id, when, html, origin="generated", llm="default")
 def campaign(mcp):
     """One business survey, one project with three ideas, a voice and two draft versions."""
     with db_manager.user_context(mcp.user_id):
-        save_business_survey_data(SaveBusinessSurveyRequest(
-            survey_data={"business_name": "Hill Bakery", "industry": "Food"},
-            timestamp="2026-11-01T10:00:00"))
+        save_profile({"business_name": "Hill Bakery", "industry": "Food"})
         save_project_data("p1", "project_survey",
                           {"q1_p1": {"value": "Summary", "timestamp": "t"}, "q2_p1": "Sourdough"},
                           "Generated Story")

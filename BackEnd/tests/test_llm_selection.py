@@ -93,12 +93,11 @@ def test_pipeline_steps_use_the_chosen_llm(user_db, monkeypatch, module, call):
 
     monkeypatch.setattr(target, "LLM", FakeLLM)
     if call == "story":
-        from story_creation_models import StoryCreationRequest
-        asyncio.run(target.story_creation_agent_invoke(StoryCreationRequest(business_survey={})))
+        asyncio.run(target.generate_story_ideas(""))
     elif call == "brainstorm":
         from brainstorm_models import BrainstormRequest
         asyncio.run(target.brainstorm_agent_invoke(BrainstormRequest(
-            project_id="p", business_survey={}, strategic_survey={})))
+            project_id="p", strategic_survey={})))
     elif call == "snippet":
         asyncio.run(target.brainstorm_on_idea({"title": "t"}, "Suggest headlines"))
     assert used == ["claude-x"]

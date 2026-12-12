@@ -7,7 +7,7 @@ from datetime import datetime
 import time
 import requests
 import yaml
-from apiClient import api_get, api_post
+from apiClient import api_get, api_patch, api_post
 from apiClient import (
     AFTERCARE_API_URL,
     AFTERCARE_WWW_URL,
@@ -150,40 +150,52 @@ def create_survey_page(survey, page_config):
                 default = [existing] if existing and existing in options else []
             survey.multiselect(q_text, key=field_key, id=field_key, options=options, default=default)
 
-def get_saved_story_ideas():
-    """Retrieve previously saved story ideas from the backend"""
+def _problem_message(response):
+    """The user-facing message of a BackEnd error (problem+json), else the status."""
     try:
-        response = api_get(
-            f"{AFTERCARE_API_URL}/api/get-story-ideas",
-            headers=get_api_headers(),
-            timeout=10
-        )
+        body = response.json()
+    except ValueError:
+        return f"HTTP {response.status_code}"
+    detail = body.get("detail") if isinstance(body, dict) else None
+    if isinstance(detail, dict) and detail.get("message"):
+        return detail["message"]
+    if isinstance(detail, str):
+        return detail
+    return f"HTTP {response.status_code}"
+
+
+def get_saved_story_ideas():
+    """The current story ideas (GET /api/v2/stories), or None when there are none."""
+    try:
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/stories", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
-            data = response.json()
-            ideas = data.get("story_ideas", [])
+            ideas = response.json().get("items", [])
             if ideas:
                 return {"success": True, "data": {"story_ideas": ideas}, "message": "Story ideas loaded!"}
         return None
     except Exception:
         return None
 
-def send_to_story_creation_llm(survey_data):
-    """Send business survey data to the story creation LLM endpoint"""
+def send_to_story_creation_llm(confirm_replace=False):
+    """Generate story ideas from the saved business profile (POST /api/v2/stories:generate).
+
+    BackEnd reads the profile itself; nothing about the survey is sent. With story ideas
+    already there it answers 409 confirm_required and changes nothing: the caller asks
+    the user and calls again with confirm_replace=True.
+    """
     try:
-        payload = {
-            "business_survey": survey_data,
-            "timestamp": datetime.now().isoformat()
-        }
         response = api_post(
-            f"{AFTERCARE_API_URL}/api/invoke-story-creation-llm",
-            json=payload,
+            f"{AFTERCARE_API_URL}/api/v2/stories:generate",
+            json={"confirm_replace": bool(confirm_replace)},
             headers=get_api_headers(),
             timeout=LLM_REQUEST_TIMEOUT
         )
         if response.status_code == 200:
-            return {"success": True, "data": response.json(), "message": "Story ideas generated!"}
-        else:
-            return {"success": False, "error": f"HTTP {response.status_code}: {response.text}", "message": "Failed to generate story ideas"}
+            return {"success": True, "data": {"story_ideas": response.json().get("items", [])},
+                    "message": "Story ideas generated!"}
+        if response.status_code == 409:
+            return {"success": False, "confirm_required": True, "message": _problem_message(response)}
+        return {"success": False, "error": f"HTTP {response.status_code}", "message": _problem_message(response)}
     except requests.exceptions.ConnectionError:
         return {"success": False, "error": "Connection refused", "message": f"Could not connect to server at {AFTERCARE_API_URL}."}
     except requests.exceptions.Timeout:
@@ -218,32 +230,55 @@ def create_story_project(idea):
     except Exception:
         return None
 
+def _business_answers(survey_data):
+    """{question_id: value} for the business questions in the form's data. StreamlitSurvey
+    wraps values as {value: ...}; keys that aren't business questions are left out, as
+    BackEnd refuses them. Blanks and a select's placeholder are sent too: they clear."""
+    questions = {qid for page in get_business_survey_pages() for qid in page["questions"]}
+    answers = {}
+    for key, raw in (survey_data or {}).items():
+        if key not in questions:
+            continue
+        answers[key] = raw.get("value") if isinstance(raw, dict) else raw
+    return answers
+
+
 def save_business_survey_data(survey_data):
-    """Save business survey data to business_survey table"""
+    """Save the form's answers to the business profile (PATCH /api/v2/profile).
+
+    If-Match carries the version this session loaded, so a save from a copy that's older
+    than one saved elsewhere (another tab, an AI assistant) is refused, not applied.
+    """
+    answers = _business_answers(survey_data)
+    if not answers:
+        return {"success": True, "message": "Nothing to save yet."}
+    headers = dict(get_api_headers())
+    version = st.session_state.get("business_profile_version")
+    if version is not None:
+        headers["If-Match"] = f'"{version}"'
     try:
-        payload = {
-            "survey_data": survey_data,
-            "timestamp": datetime.now().isoformat()
-        }
-        response = api_post(f"{AFTERCARE_API_URL}/api/save-business-survey", json=payload, headers=get_api_headers(), timeout=10)
+        response = api_patch(f"{AFTERCARE_API_URL}/api/v2/profile", json={"answers": answers},
+                             headers=headers, timeout=10)
         if response.status_code == 200:
+            st.session_state.business_profile_version = response.json().get("version")
             return {"success": True, "message": "Business survey saved successfully!"}
-        else:
-            return {"success": False, "message": f"Save failed: HTTP {response.status_code}"}
+        return {"success": False, "message": _problem_message(response)}
     except requests.exceptions.ConnectionError:
         return {"success": False, "message": f"Could not connect to server at {AFTERCARE_API_URL}"}
     except Exception as e:
         return {"success": False, "message": f"Error saving business survey: {str(e)}"}
 
 def get_business_survey_data():
-    """Get business survey data from the API"""
+    """The business profile (GET /api/v2/profile), as {survey_data: answers, version}.
+    The version is kept for the next save's If-Match."""
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/get-business-survey", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/profile", headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
-            return response.json()
-        else:
-            st.error(f"Failed to fetch business survey data: HTTP {response.status_code}")
-            return {}
+            body = response.json()
+            st.session_state.business_profile_version = body.get("version")
+            return {"survey_data": body.get("answers") or {}, "version": body.get("version")}
+        st.error(f"Failed to fetch business survey data: {_problem_message(response)}")
+        return {}
     except requests.exceptions.ConnectionError:
         st.error(f"Could not connect to server at {AFTERCARE_API_URL}")
         return {}
@@ -387,14 +422,34 @@ def show_survey_page():
                 if st.session_state.survey_data is None:
                     st.session_state.survey_data = {}
                 st.session_state.survey_data.update(survey.data)
-                st.session_state.stories_llm_loading = True
-                st.rerun()
+                # Story ideas are made from the saved profile, so save what's on the form first.
+                saved = save_business_survey_data(st.session_state.survey_data)
+                if saved["success"]:
+                    st.session_state.stories_llm_loading = True
+                    st.rerun()
+                else:
+                    st.error(f"❌ Save failed: {saved['message']}")
+
+            if st.session_state.get("confirm_replace_stories"):
+                st.warning(st.session_state.confirm_replace_stories)
+                yes, no = st.columns(2)
+                if yes.button("Replace the story ideas", type="primary", use_container_width=True):
+                    st.session_state.pop("confirm_replace_stories", None)
+                    st.session_state.stories_llm_loading = "confirmed"
+                    st.rerun()
+                if no.button("Keep the current story ideas", use_container_width=True):
+                    st.session_state.pop("confirm_replace_stories", None)
+                    st.rerun()
 
             if st.session_state.stories_llm_loading:
+                confirmed = st.session_state.stories_llm_loading == "confirmed"
                 with st.spinner("🤖 Generating story ideas from your background..."):
-                    result = send_to_story_creation_llm(st.session_state.survey_data)
-                    st.session_state.stories_llm_response = result
+                    result = send_to_story_creation_llm(confirm_replace=confirmed)
                     st.session_state.stories_llm_loading = False
+                    if result.get("confirm_required"):
+                        st.session_state.confirm_replace_stories = result["message"]
+                    else:
+                        st.session_state.stories_llm_response = result
                     st.rerun()
 
             if st.session_state.stories_llm_response:

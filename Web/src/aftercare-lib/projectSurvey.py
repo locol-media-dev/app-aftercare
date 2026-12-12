@@ -541,28 +541,6 @@ def send_to_brainstorm_llm(confirm_replace=False):
             "message": f"Unexpected error: {str(e)}"
         }
 
-def get_business_survey_data():
-    """Get business survey data from session state if available, otherwise fetch from API"""
-    survey_data = getattr(st.session_state, 'survey_data', {})
-    
-    if not survey_data:
-        try:
-            response = api_get(f"{AFTERCARE_API_URL}/api/get-business-survey", headers=get_api_headers(), timeout=10)
-            if response.status_code == 200:
-                survey_data = response.json()
-                st.session_state.survey_data = survey_data
-            else:
-                st.error(f"Failed to fetch business survey data: HTTP {response.status_code}")
-                survey_data = {}
-        except requests.exceptions.ConnectionError:
-            st.error(f"Could not connect to server at {AFTERCARE_API_URL}")
-            survey_data = {}
-        except Exception as e:
-            st.error(f"Error fetching business survey data: {str(e)}")
-            survey_data = {}
-    
-    return survey_data
-
 def toggle_idea_star(project_id, idea):
     """Flip an idea's ⭐ "working on" marker and save it straight away (CORE-44).
 

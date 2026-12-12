@@ -91,8 +91,8 @@ def _context(project_id: str) -> str:
     from brainstorm_agent import load_brainstorm_inputs
     inputs = load_brainstorm_inputs(project_id)
     parts = []
-    if inputs.business_survey:
-        parts.append(f"Business Survey: {inputs.business_survey}")
+    if inputs.business_context:
+        parts.append(f"Business Survey:\n{inputs.business_context}")
     strategic = {k: (v.model_dump() if hasattr(v, "model_dump") else v)
                  for k, v in (inputs.strategic_survey or {}).items()}
     if strategic:

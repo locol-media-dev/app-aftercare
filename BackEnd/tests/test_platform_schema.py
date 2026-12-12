@@ -17,7 +17,9 @@ _CREATE = re.compile(r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[\"`]?(\w+)[\"`
 # Created by an early migration and dropped by a later one.
 DROPPED_TABLES = {"query_history",   # migration 2, step 3: replaced by draft_versions
                   # migration 3, step 4: replaced by post_ideas, idea_stars, idea_snippets
-                  "project_brainstorm_ideas", "item_stars", "brainstorm_content_snippets", "items"}
+                  "project_brainstorm_ideas", "item_stars", "brainstorm_content_snippets", "items",
+                  # migration 4, step 5: replaced by business_profile and stories
+                  "business_survey_data", "story_ideas"}
 
 SCHEMA_FILES = {
     "aftercare_platform/db/migrations.py",

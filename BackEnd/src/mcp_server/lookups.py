@@ -169,14 +169,12 @@ def latest_draft(project_id: str, idea_id: str, fmt: str = "markdown") -> Option
 # ---- business survey -------------------------------------------------------
 
 def business_survey() -> Dict[str, object]:
-    """{answers: {question_id: value}, last_updated} - empty answers when not started."""
-    from business_survey import get_business_survey_data
-    response = get_business_survey_data()
-    if not response.success or not response.survey_data:
-        return {"answers": {}, "raw": {}, "last_updated": None}
-    raw = response.survey_data
-    answers = {k: v for k, v in extract_survey_values(raw).items() if v not in (None, "", [])}
-    return {"answers": answers, "raw": raw, "last_updated": response.last_updated}
+    """{answers: {question_id: value}, last_updated, version} - empty answers when not
+    started. Read from D1's business profile (step 5)."""
+    from domains.story_discovery.public import get_profile
+    profile = get_profile()
+    return {"answers": profile["answers"], "last_updated": profile["updated_at"],
+            "version": profile["version"]}
 
 
 def json_or_empty(value) -> dict:

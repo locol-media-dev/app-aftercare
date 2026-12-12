@@ -127,6 +127,15 @@ def get_project(project_id: str) -> dict:
             "ideas_version": str(version)}
 
 
+def _story_prefill(story: dict) -> dict:
+    """The Generated Story survey for a project made from a story idea (CORE-38): q1 is the
+    business profile as "Label: answer" lines (D1), q2 the story's angle and why it's
+    relevant. The web app and an assistant fill a new story project the same way."""
+    from domains.story_discovery.public import profile_summary_text
+    story_text = "\n\n".join(filter(None, [story.get("story_angle", ""), story.get("why_relevant", "")]))
+    return {"q1": {"value": profile_summary_text()}, "q2": {"value": story_text}}
+
+
 def create_project(name: Optional[str], question_set: str,
                    story_idea_id: Optional[str] = None) -> Dict[str, object]:
     """Add one project with its question set, pre-filled from a story idea when made from
@@ -134,19 +143,16 @@ def create_project(name: Optional[str], question_set: str,
     allowed, as in the UI, and reported back."""
     import question_sets
     from persist_data import save_project_data
-    from project_creation import story_idea, story_prefill
+    from domains.story_discovery.public import get_story
 
     qset = question_sets.load_set(question_set)  # 404 for an unknown set
-    story = story_idea(story_idea_id) if story_idea_id else None
+    story = get_story(story_idea_id) if story_idea_id else None
     name = clean_name(name or (story or {}).get("title"))
     duplicate = any(p["name"].strip().lower() == name.lower() for p in repository.list_projects(None))
 
     survey_data = {}
     if story is not None and qset.name == GENERATED_STORY:
-        from business_survey import get_business_survey_data
-        response = get_business_survey_data()
-        answers = (response.survey_data or {}) if response.success else {}
-        survey_data = story_prefill(story, answers)
+        survey_data = _story_prefill(story)
 
     project_id = str(uuid.uuid4())
     row = repository.insert_project(project_id, name)

@@ -7,10 +7,8 @@ from fastapi.testclient import TestClient
 
 import db_manager
 import main
-from business_models import SaveBusinessSurveyRequest
-from business_survey import save_business_survey_data
+from drafting_helpers import save_profile, store_stories
 from persist_data import get_project_data
-from story_ideas import save_story_idea
 from voice_manager import SaveVoiceRequest, save_voice
 
 
@@ -21,11 +19,9 @@ def _as(mcp):
 @pytest.fixture
 def story(mcp):
     with _as(mcp):
-        save_business_survey_data(SaveBusinessSurveyRequest(
-            survey_data={"business_name": "Hill Bakery", "target_audience": "Neighbours"},
-            timestamp="2026-11-01T10:00:00"))
-        save_story_idea("s1", {"id": "s1", "title": "Why I bake", "story_angle": "From a kitchen",
-                               "why_relevant": "Neighbours care"})
+        save_profile({"business_name": "Hill Bakery", "target_audience": "Neighbours"})
+        store_stories([{"id": "s1", "title": "Why I bake", "story_angle": "From a kitchen",
+                               "why_relevant": "Neighbours care"}])
     return mcp
 
 

@@ -391,11 +391,46 @@ def _v3_campaigns(cur: sqlite3.Cursor) -> None:
         cur.execute(f"DROP TABLE IF EXISTS {table}")
 
 
+def _v4_story_discovery(cur: sqlite3.Cursor) -> None:
+    """Step 5, D1 story discovery (04a §2.1). The business survey becomes one profile row
+    of canonical answers ({question_id: value}) with a version for If-Match, in place of
+    business_survey_data, whose save deleted and re-inserted the whole survey and kept
+    no version. Story ideas become one row each in `stories`, split into columns, with
+    the set they were generated in; they were JSON blobs in story_ideas. (The new table
+    can't reuse the name story_ideas: every table is created once, NFR-ARCH-03.) Rows of
+    the tables replaced here are not carried over (NFR-DATA-01)."""
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS business_profile (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            answers_json TEXT NOT NULL DEFAULT '{}',
+            version INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT
+        )
+    """)
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS stories (
+            id TEXT PRIMARY KEY,
+            set_id TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            angle TEXT NOT NULL DEFAULT '',
+            why_relevant TEXT NOT NULL DEFAULT '',
+            topics_json TEXT NOT NULL DEFAULT '[]',
+            emotion TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+    """)
+    for table in ("business_survey_data", "story_ideas"):
+        cur.execute(f"DROP TABLE IF EXISTS {table}")
+
+
 # Index n holds the migration that takes a file from version n to n + 1.
 MIGRATIONS: List[Callable[[sqlite3.Cursor], None]] = [
     _v1_initial_schema,
     _v2_draft_versions,
     _v3_campaigns,
+    _v4_story_discovery,
 ]
 
 LATEST_VERSION = len(MIGRATIONS)

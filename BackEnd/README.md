@@ -30,8 +30,8 @@ Source lives in `src/`, grouped by concern:
   - `workflows.py` and `workflows/*.md` hold the guided workflows (MCP prompts), which also render the Agent Skill in [`examples/agent-skill/`](../examples/agent-skill/) (`scripts/build_agent_skill.py`).
 - `mcp_oauth.py` — OAuth 2.1 sign-in (authorization code + PKCE) for assistants that can't take a token (`AFTERCARE_MCP_OAUTH_ENABLED`). It issues ordinary assistant tokens. Each connection, and each client registered at `/oauth/register`, belongs to one user.
 - `question_sets.py` — reads the survey question sets (`AFTERCARE_QUESTION_SETS_LOCATION`) so the MCP survey tools can ask the same questions Web does.
+- `domains/story_discovery/` — D1 story discovery (v2 refactor step 5): the business profile (canonical answers, validated, saved with a version for `If-Match`), its labelled summary for AI prompts, and story ideas generated from it (one row each in `stories`). Served by `api/v2/story_discovery.py` and the MCP survey tools; `story_creation_agent.py` writes the story prompt and parses the reply.
 - `domains/campaigns/` — D2 campaigns (v2 refactor step 4): projects (create, rename, archive, delete), their post ideas (one row each in `post_ideas`, changed one at a time, with a list version for `If-Match`), stars, brainstorm snippets and the working list behind the **🔥 Hot List** and the assistant's "Catch me up" (CORE-38, CORE-39, CORE-44). Served by `api/v2/campaigns.py` and the MCP tools.
-- `project_creation.py` — the Generated Story pre-fill for a project made from a story idea.
 - `html_markdown.py` — converts drafts between the editor's HTML and the Markdown an assistant reads and writes.
 
 **Plugins** (cloud only; inert unless `AFTERCARE_PLUGINS_ENABLED`) — see [docs/plugins.md](../docs/plugins.md)
@@ -60,7 +60,7 @@ Source lives in `src/`, grouped by concern:
   > The marker name couples the code to `config/default/llms/llm.yaml` — change one and you must change the other, or provisioning silently finds nothing.
 - `persist_data.py`, `persist_history.py` — generic dropdown/table persistence and LLM-invocation history.
 - `buttons_handler.py` — thin wrappers used by the front-end dropdown lists.
-- `business_models.py` / `business_survey.py`, `voice_manager.py`, `story_creation_models.py` / `story_ideas.py`, `project_brainstorming_ideas.py`, `brainstorm_models.py`, `generate_items_models.py`, `models.py` — models and persistence for the business survey, saved "voice" presets (including which voice a project generates in, and layering that voice onto an agent's system prompt), story ideas, and project/brainstorm data.
+- `business_models.py`, `voice_manager.py`, `brainstorm_models.py`, `generate_items_models.py`, `models.py` — survey value helpers, saved "voice" presets (including which voice a project generates in, and layering that voice onto an agent's system prompt), and brainstorm/request models.
 - `quill_delta.py`, `quill_op.py`, `quill_html_to_delta.py` — convert LLM HTML output to/from the Quill editor's Delta format, so generated content drops straight into the Content Editor.
 
 **LLM invocation**
@@ -190,11 +190,12 @@ A representative (non-exhaustive) list of endpoints:
 - **Plugin service API:** `/api/plugin/v1/*` — plugin token, not a user token; see [docs/plugins.md §9](../docs/plugins.md#9-the-plugin-service-api)
 - **LLM config:** `GET/POST/PUT/DELETE /api/llms`, `/api/llms/{llm_id}`
 - **Channel/prompt config:** `GET/POST/PUT/DELETE /api/channels`, `/api/prompts` (and their `{id}` variants)
+- **Business profile and stories (v2):** `GET /api/v2/profile` (`{answers, completeness, version}`), `PATCH /api/v2/profile` (`{answers}`: only the answers that change, `null` clears one; validated against the questionnaire, 422 `invalid_answers`; optional `If-Match`, 412 `version_mismatch`), `GET /api/v2/questionnaires/business`, `GET /api/v2/stories`, `GET /api/v2/stories/{story_id}`, `POST /api/v2/stories:generate` (`{confirm_replace}`; reads the saved profile; 422 `profile_incomplete`, 409 `confirm_required` when a set exists)
 - **Drafts (v2):** under `/api/v2/projects/{project_id}`: `POST /drafts:generate` (up to 25 idea ids), `GET /ideas/{idea_id}/draft` (current), `GET /ideas/{idea_id}/drafts` (history, paged), `POST /ideas/{idea_id}/drafts:revise`, `POST /ideas/{idea_id}/drafts` (save by hand). Saves and re-prompts send `base_version_id` and get 409 `stale_version` when it isn't current
 - **Projects (v2):** `GET/POST /api/v2/projects` (`?archived=true` for archived ones), `GET/PATCH/DELETE /api/v2/projects/{project_id}` (rename, set voice; delete cascades ideas, stars, snippets and drafts), `POST /api/v2/projects/{project_id}:archive` and `:restore`. Survey answers: `POST /api/save-project` (the question set stays the one chosen at creation)
 - **Post ideas (v2):** under `/api/v2/projects/{project_id}`: `GET /ideas` (`{items, version}`), `POST /ideas:generate` (`{confirm_replace}`; 409 `confirm_required` when ideas exist), `POST /ideas` (add one), `PATCH`/`DELETE /ideas/{idea_id}`, `PUT /ideas/{idea_id}/star`, `GET`/`POST /ideas/{idea_id}/snippets`. Idea writes take an optional `If-Match` with the list version and answer 412 `version_mismatch` when it's stale. `GET /api/v2/working-list?recent=1-20` is the Hot List
 - **Preferences:** `GET`/`PUT /api/start-page` (`home` or `hot_list`: the screen to land on after logging in, CORE-47)
-- **Voice/story tools:** `POST /api/findYourVoice`, `GET/POST/PUT/DELETE /api/voices`, `GET/PUT /api/projects/{project_id}/voice`, `GET /api/get-story-ideas`
+- **Voice/story tools:** `POST /api/findYourVoice`, `GET/POST/PUT/DELETE /api/voices`, `GET/PUT /api/projects/{project_id}/voice`
 - **Choosing the LLM:** `GET/PUT /api/llm-selection`
 - **Plugin UI actions:** `GET /api/plugin-ui/actions`, `POST /api/plugin-ui/actions/{plugin}/{action_id}`
 - **AI assistants** (with `AFTERCARE_MCP_ENABLED`): `GET/POST /api/assistant-tokens`, `DELETE /api/assistant-tokens/{token_id}`, and the MCP endpoint `/api/mcp`, which takes an assistant token, not a session JWT

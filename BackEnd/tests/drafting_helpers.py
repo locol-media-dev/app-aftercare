@@ -64,3 +64,19 @@ def insert_version(project_id, idea_id, when, html="<p>draft</p>", origin="gener
         id=str(uuid.uuid4()), project_id=project_id, idea_id=idea_id, channel_id="",
         origin=origin, html=html, delta=[], llm_id=llm_id, template_id=template_id,
         created_at=when))
+
+
+def save_profile(answers: dict) -> None:
+    """Store business-profile answers as they are (D1 repository; no validation)."""
+    from domains.story_discovery import repository
+    repository.save_profile(answers, None)
+
+
+def store_stories(stories: list) -> None:
+    """Store story ideas as the current set (D1 repository). Each is a dict in the shape
+    the API returns: id, title, story_angle, why_relevant."""
+    from domains.story_discovery import repository
+    from domains.story_discovery.model import story_from_reply
+    rows = [story_from_reply(s, s["id"], "set-1", n, "2026-11-01T10:00:00")
+            for n, s in enumerate(stories, start=1)]
+    repository.replace_stories(rows)

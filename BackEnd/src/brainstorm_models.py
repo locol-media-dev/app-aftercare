@@ -22,7 +22,9 @@ class StrategicSurveyField(BaseModel):
 class BrainstormRequest(BaseModel):
     """Simplified request object for the brainstorm LLM endpoint"""
     project_id: str
-    business_survey: dict
+    # The business profile as "Label: answer" lines, read from D1 (profile_summary_text):
+    # every answered question, labelled by the questionnaire (fixes L-05).
+    business_context: str = ""
     strategic_survey: Dict[str, StrategicSurveyField]
     # Channel names the user picked for this project (a question marked
     # `channels: true` in the question set). Only names matching one of the user's
@@ -36,42 +38,3 @@ class BrainstormRequest(BaseModel):
         json_encoders = {
             datetime: lambda v: v.isoformat()
         }
-
-
-# Example usage
-if __name__ == "__main__":
-    import json
-    
-    # Create example request
-    example_request = BrainstormRequest(
-        business_survey={
-            "business_name": "TechStart Solutions",
-            "business_description": "We provide AI-powered business automation tools for small and medium enterprises.",
-            "industry": "SaaS/Technology",
-            "target_audience": "Small business owners, operations managers",
-            "business_goals": ["Lead Generation", "Brand Awareness"]
-        },
-        strategic_survey={
-            "problem_solving": StrategicSurveyField(
-                question="What specific problem were you trying to solve when you first created this product?",
-                value="I was frustrated seeing small businesses struggle with manual tasks",
-                category="emotional_triggers"
-            ),
-            "customer_story": StrategicSurveyField(
-                question="Can you share a customer story that gave you goosebumps?",
-                value="A restaurant owner told me our system helped her reclaim 15 hours per week",
-                category="emotional_triggers"
-            )
-        },
-        request_type=RequestType.STRATEGIC_BRAINSTORM
-    )
-    
-    # Convert to JSON
-    json_output = example_request.model_dump_json(indent=2)
-    print("Example JSON Request:")
-    print(json_output)
-    
-    # Generate JSON Schema
-    schema = BrainstormRequest.model_json_schema()
-    print("\nJSON Schema:")
-    print(json.dumps(schema, indent=2))

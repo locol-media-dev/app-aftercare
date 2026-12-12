@@ -74,68 +74,27 @@ def _create_brainstorm_prompt(brainstorm_request: BrainstormRequest, channels=No
     if channels is None:
         channels = resolve_campaign_channels(brainstorm_request.selected_channels)
     
-    business = brainstorm_request.business_survey
     strategic = brainstorm_request.strategic_survey
-    
+
+    # The business profile comes labelled by its questionnaire (D1 profile_summary_text),
+    # so every answer reaches the model and no question id is named here (fixes L-05).
     prompt_parts = []
-    
-    # Business Context
-    if business.get('business_name'):
-        prompt_parts.append(f"Business: {business['business_name']}")
-    
-    if business.get('business_description'):
-        prompt_parts.append(f"Description: {business['business_description']}")
-    
-    if business.get('industry'):
-        prompt_parts.append(f"Industry: {business['industry']}")
-    
-    if business.get('target_audience'):
-        prompt_parts.append(f"Target Audience: {business['target_audience']}")
-    
-    if business.get('services'):
-        prompt_parts.append(f"Services: {business['services']}")
-    
-    if business.get('unique_value'):
-        prompt_parts.append(f"Unique Value: {business['unique_value']}")
-    
-    # Goals and Strategy
-    if business.get('business_goals'):
-        goals = business['business_goals']
-        if isinstance(goals, list):
-            prompt_parts.append(f"Business Goals: {', '.join(goals)}")
-        else:
-            prompt_parts.append(f"Business Goals: {goals}")
-    
-    # Customer Insights
-    if business.get('customer_challenges'):
-        prompt_parts.append(f"Customer Challenges: {business['customer_challenges']}")
-    
-    if business.get('audience_interests'):
-        prompt_parts.append(f"Audience Interests: {business['audience_interests']}")
-    
-    # Content Preferences
-    if business.get('content_preference'):
-        prompt_parts.append(f"Content Style: {business['content_preference']}")
-    
-    if business.get('content_types'):
-        content_types = business['content_types']
-        if isinstance(content_types, list):
-            prompt_parts.append(f"Content Types: {', '.join(content_types)}")
-        else:
-            prompt_parts.append(f"Content Types: {content_types}")
-    
-    # Strategic Insights
+    if brainstorm_request.business_context:
+        prompt_parts.append(brainstorm_request.business_context)
+
+    # Strategic Insights: each project answer under its question's llm_prompt (or text).
     strategic_insights = []
-    for key, value in strategic.items():
+    for key, field in strategic.items():
+        value = field.value if isinstance(field, StrategicSurveyField) else field
         if value:
-            # Convert snake_case to readable format
-            question = key.replace('_', ' ').title()
-            strategic_insights.append(f"{question}: {value}")
-    
+            label = (field.question if isinstance(field, StrategicSurveyField) and field.question
+                     else key.replace('_', ' ').title())
+            strategic_insights.append(f"{label}: {value}")
+
     if strategic_insights:
         prompt_parts.append("Strategic Insights:")
         prompt_parts.extend(strategic_insights)
-    
+
     # Create the final prompt
     business_context = "\n".join(prompt_parts)
     channel_names = ", ".join(c["name"] for c in channels)
@@ -212,18 +171,15 @@ def load_brainstorm_inputs(project_id: str) -> BrainstormRequest:
     """The BrainstormRequest Web would send for a project, built from what's stored.
 
     For the MCP tools (CORE-39, CORE-40), which take ids rather than survey JSON. It
-    mirrors Web's send_to_brainstorm_llm (projectSurvey.py): business survey values as
-    saved; each project survey answer with the question's llm_prompt (else its text) and
+    mirrors Web's send_to_brainstorm_llm (projectSurvey.py): the business profile as D1's
+    labelled summary; each project survey answer with the question's llm_prompt (else its text) and
     its page as category; list answers joined with ", "; and a channels question's
     names passed separately as selected_channels.
     """
     import question_sets
-    from business_survey import get_business_survey_data
     from business_models import extract_survey_values
+    from domains.story_discovery.public import profile_summary_text
     from persist_data import get_project_data
-
-    business = get_business_survey_data()
-    business_values = extract_survey_values(business.survey_data or {}) if business.success else {}
 
     data = get_project_data(project_id) or {}
     try:
@@ -247,7 +203,7 @@ def load_brainstorm_inputs(project_id: str) -> BrainstormRequest:
         )
     return BrainstormRequest(
         project_id=project_id,
-        business_survey=business_values,
+        business_context=profile_summary_text(),
         strategic_survey=strategic,
         selected_channels=selected_channels,
         request_type="strategic_brainstorm",

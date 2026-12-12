@@ -8,14 +8,13 @@ from brainstorm_agent import (_create_brainstorm_prompt, normalise_platform,
                               resolve_campaign_channels)
 from brainstorm_models import BrainstormRequest
 from models import ChannelConfigUpdate
-from story_creation_agent import _create_story_prompt
-from story_creation_models import StoryCreationRequest
+from story_creation_agent import build_story_prompt
 
 CHANNEL_WORDS = re.compile(r"reddit|subreddit", re.I)
 
 
 def _request(selected=None):
-    return BrainstormRequest(project_id="p", business_survey={"business_name": "Acme"},
+    return BrainstormRequest(project_id="p", business_context="Business name: Acme",
                              strategic_survey={}, selected_channels=selected or [])
 
 
@@ -97,11 +96,11 @@ def test_brainstorm_saves_ideas_with_normalised_platforms(user_db, monkeypatch):
 
 
 def test_story_prompt_names_the_users_channels_and_new_keys(user_db):
-    prompt = _create_story_prompt(StoryCreationRequest(business_survey={"business_name": "Acme"}))
+    prompt = build_story_prompt("Business name: Acme")
     assert "a series of posts on Blog, Facebook, LinkedIn, Newsletter, Reddit, X." in prompt
     assert "post_topics" in prompt and "communities" in prompt and "channel" in prompt
     assert "reddit_post_topics" not in prompt and "subreddits" not in prompt
     _disable_all_but("Blog", "Newsletter")
-    prompt = _create_story_prompt(StoryCreationRequest(business_survey={}))
+    prompt = build_story_prompt("")
     assert "a series of posts on Blog, Newsletter." in prompt
     assert not CHANNEL_WORDS.search(prompt)
