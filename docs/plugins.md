@@ -750,7 +750,10 @@ subscribing to them by hand is a config error.
   `cancelled`) and `PUT /api/plugin/v1/scans/{run_id}/result` (`summary`, up to 500
   `findings`, `truncated`, `scanner_version`, and an optional one-line `message`
   shown with the result). A run is `failed` "No word from the
-  scanner" if nothing finishes it within 2 hours.
+  scanner" if nothing finishes it within 2 hours. Core marks it within about five
+  minutes of that limit (a background job on the outbox loop), or straight away when
+  the user starts another run of the app. Reading a run never changes it. A report on
+  a run that's already been failed this way gets a 409.
 - **Scheduled scans start on the plugin's side.** Core stores the schedule but has no
   timer. When one is due, `POST /api/plugin/v1/users/{user_id}/apps/{app_id}/scanners/{scanner}/scans`
   returns `{run_id, target, options}` with the current target, or 404 `not_scheduled`

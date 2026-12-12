@@ -18,7 +18,7 @@ One container, three processes under supervisord, exactly as in
 | Process | Container port | Published by compose |
 |---|---|---|
 | Web (Streamlit) — the UI | 8501 | yes → `http://localhost:8501` |
-| BackEnd (FastAPI) — API, Content Editor at `/www`, docs at `/docs` | 8000 | yes → `http://localhost:8000` |
+| BackEnd (FastAPI) — API, Content Editor at `/www` (docs at `/docs` only with `AFTERCARE_API_DOCS_ENABLED=true`) | 8000 | yes → `http://localhost:8000` |
 | sqlite-web — database admin UI | 8080 | **no** — see [§7](#7-why-sqlite-web-is-not-published) |
 
 **Plugins are not supported in this deployment yet.** The webhook plugin architecture

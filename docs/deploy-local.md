@@ -15,7 +15,7 @@ container image):
 
 | Service | Default port | URL |
 |---|---|---|
-| BackEnd (FastAPI) | 8000 | `http://localhost:8000` (API + `/docs`) |
+| BackEnd (FastAPI) | 8000 | `http://localhost:8000` (API; `/docs` with `AFTERCARE_API_DOCS_ENABLED`) |
 | Web (Streamlit) | 8501 | `http://localhost:8501` (main UI) |
 | Content Editor | — | served by BackEnd at `http://localhost:8000/www/index.html` |
 | sqlite-web (optional) | 8080 | DB admin UI, started manually when needed |
@@ -265,8 +265,10 @@ model: "google-gla:gemini-2.0-flash"
 > `App Aftercare Default` row from the YAML
 > ([load_llms.py](../BackEnd/src/load_llms.py)), so if `llm.yaml` still holds the
 > placeholder, a resync replaces your working key with it. Rows holding a Bifrost
-> virtual key are exempt; a hand-entered key is not. Nothing in normal use
-> triggers this — re-enter the key in Config Manager if it ever happens.
+> virtual key are exempt; a hand-entered key is not. Nothing in the app triggers
+> this any more: the API route that ran it (`GET /api/load-buttons/{button}`) was
+> removed in the v2 refactor. Only running `load_llms.py` by hand does. Re-enter the
+> key in Config Manager if it ever happens.
 
 ## 5. Run
 
@@ -312,7 +314,8 @@ for a standard local run.
 
 - **Web UI:** `http://localhost:8501` — register an account, then log in. (User
   accounts live in your local SQLite DB.)
-- **API docs:** `http://localhost:8000/docs`
+- **API docs:** `http://localhost:8000/docs`, when `AFTERCARE_API_DOCS_ENABLED` is on
+  (`run-web-debug.ps1` turns it on).
 - **Content Editor:** `http://localhost:8000/www/index.html`
 
 ## 7. Optional: build the Content Editor
@@ -358,6 +361,7 @@ set any of them:
 | `AFTERCARE_DB_ENCRYPTION_KEY_LOCATION` | `../keys` | DB encryption key dir (repo-root `keys/`). |
 | `AFTERCARE_LLM_REQUEST_TIMEOUT` | `180` | Seconds the Web app waits on an LLM-backed request. |
 | `AFTERCARE_BIFROST_ENABLED` | *(unset — off)* | Routing through the Bifrost LLM gateway, which local runs don't use. Left off, every LLM call goes straight to the provider using the key seeded from `BackEnd/config/default/llms/llm.yaml`. It's on in K8s. |
+| `AFTERCARE_API_DOCS_ENABLED` | *(unset — off)* | FastAPI's interactive docs at `/docs` (and `/redoc`, `/openapi.json`). `run-web-debug.ps1` turns them on unless you set it. |
 | `DEBUG` | *(unset)* | Set `true` for verbose LLM/request logging. |
 | `AFTERCARE_PASSWORD_MIN_LENGTH` | `6` | Shortest password allowed at registration (characters). Read by BackEnd and Web; set on both if you run them separately. |
 | `AFTERCARE_PASSWORD_MAX_LENGTH` | `64` | Longest (characters). Passwords over 72 bytes are refused regardless. Invalid values fall back to 6/64 with an `[ERROR]`. |

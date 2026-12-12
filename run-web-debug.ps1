@@ -46,6 +46,9 @@ $env:VIRTUAL_ENV = $null
 # -BackendPort run would leave Web calling 8000 while the API listens elsewhere.
 $env:AFTERCARE_BACKEND_PORT = $BackendPort
 $env:AFTERCARE_WEB_PORT = $WebPort
+# The interactive API docs (/docs) are off by default (API-GAP-20). A local debug run
+# turns them on for convenience unless you've set the flag yourself.
+if (-not $env:AFTERCARE_API_DOCS_ENABLED) { $env:AFTERCARE_API_DOCS_ENABLED = 'true' }
 
 $repoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $backendDir = Join-Path $repoRoot "BackEnd"
@@ -399,7 +402,8 @@ try {
     # ports are dropped rather than refused (no RST), the ::1 attempt eats the whole
     # -TimeoutSec budget before .NET can fall back to IPv4, so a "localhost" probe
     # times out forever even while the BackEnd is up and serving.
-    $probeUrl = "http://127.0.0.1:$BackendPort/docs"
+    # The Content Editor's page: always served, whether or not the API docs are on.
+    $probeUrl = "http://127.0.0.1:$BackendPort/www/index.html"
     $timeoutSeconds = 20
     $ready = $false
     $lastError = $null

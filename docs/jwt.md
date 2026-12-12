@@ -409,8 +409,8 @@ async def ensure_user_context(user_id: str = Depends(get_current_user_from_token
 Every user has their own SQLite database file, and `set_current_user()` is what points
 all subsequent database access at *yours*. So the token isn't only a gate — it's what
 selects the data you see. Around 48 routes declare
-`user_id: str = Depends(ensure_user_context)`, from
-[`/api/load-buttons/{button}`](../BackEnd/src/main.py#L175-L176) onward.
+`user_id: str = Depends(ensure_user_context)`; `BackEnd/tests/test_route_auth.py`
+fails the build if a new one doesn't.
 
 Exactly **two** endpoints skip it, and they have to:
 [`/api/register-user`](../BackEnd/src/main.py#L462-L466) and

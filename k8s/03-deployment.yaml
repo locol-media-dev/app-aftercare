@@ -222,6 +222,13 @@ spec:
               name: aftercare-config
               key: AFTERCARE_CORS_ALLOW_ORIGINS
               optional: true
+        # Interactive API docs (/docs, /redoc, /openapi.json). Unset means off.
+        - name: AFTERCARE_API_DOCS_ENABLED
+          valueFrom:
+            configMapKeyRef:
+              name: aftercare-config
+              key: AFTERCARE_API_DOCS_ENABLED
+              optional: true
         # All optional so a cluster still running an older ConfigMap keeps starting;
         # the BackEnd carries its own defaults for each. With AFTERCARE_BIFROST_ENABLED
         # set to "false" the URL can be cleared or removed without breaking startup.

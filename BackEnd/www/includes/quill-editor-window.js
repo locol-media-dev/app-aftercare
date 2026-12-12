@@ -5,31 +5,11 @@ const quillEditor = document.getElementById('quill-editor');
 const quillView = document.getElementById('view');
 const quillViewHTML = document.getElementById('htmlView');
 
-function reset_data(data_type) {
-  // Currently unreachable - every call site below is commented out. Returns the
-  // parsed body so a future caller can use it, rather than dumping the response
-  // to the console.
-  return fetch(`/api/load-buttons/${data_type}`, {
-    method: 'GET',
-    headers: getAPIHeaders()
-  }).then(res => res.json())
-}
-
-/*
-const locol_buttons = document.getElementById('locol-set-buttons');
-locol_buttons.onclick = () => {
-  reset_data("buttons")
-};
-
-const locol_prompts = document.getElementById('locol-set-prompts');
-locol_prompts.onclick = () => {
-  reset_data("prompts")
-};
-
-const locol_kb = document.getElementById('locol-set-kb');
-locol_kb.onclick = () => {
-  reset_data("kb")
-};*/
+// The seed-data resync buttons (and reset_data(), which called
+// GET /api/load-buttons/{button}) were removed with that route in the v2
+// refactor's step 1: every call site had long been commented out, and the route
+// replaced a user's LLMs and channels from a GET. 04a retires it for
+// POST /api/v2/defaults:restore, which only adds missing rows.
 
 quillEditor.addEventListener('editorInit', event => {
   /*quillEditor.content = JSON.stringify({ ops: [{ insert: '' }] });

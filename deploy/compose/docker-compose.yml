@@ -31,9 +31,10 @@ services:
     ports:
       # The web UI - this is the one to open.
       - "${AFTERCARE_WEB_PORT:-8501}:8501"
-      # The API, the Content Editor (/www) and the OpenAPI docs (/docs). The Content
-      # Editor runs in your browser and calls this port directly, so it has to be
-      # published even though the web UI above is the entry point.
+      # The API and the Content Editor (/www). The Content Editor runs in your browser
+      # and calls this port directly, so it has to be published even though the web UI
+      # above is the entry point. The interactive API docs (/docs) are off unless
+      # AFTERCARE_API_DOCS_ENABLED is set below.
       - "${AFTERCARE_BACKEND_PORT:-8000}:8000"
       # sqlite-web, a database admin UI, is also running inside the container on 8080
       # and is deliberately NOT published. It has no login and allows writes to every
@@ -101,6 +102,9 @@ services:
       # address as your browser reaches it.
       AFTERCARE_MCP_OAUTH_ENABLED: ${AFTERCARE_MCP_OAUTH_ENABLED:-false}
       AFTERCARE_WEB_URL: ${AFTERCARE_WEB_URL:-http://localhost:8501}
+      # FastAPI's interactive API docs at AFTERCARE_API_URL/docs. Off: they list every
+      # route to anyone who can reach port 8000, without signing in.
+      AFTERCARE_API_DOCS_ENABLED: ${AFTERCARE_API_DOCS_ENABLED:-false}
       DEBUG: ${DEBUG:-false}
 
     # Streamlit's own health endpoint, which needs no application code. Checked with

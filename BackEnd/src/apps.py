@@ -337,7 +337,6 @@ def list_apps() -> List[dict]:
                             "ORDER BY name COLLATE NOCASE").fetchall()
         apps = [_row_to_app(r) for r in rows]
         summaries = scans.app_summaries(conn)
-        conn.commit()
     finally:
         conn.close()
     for app in apps:

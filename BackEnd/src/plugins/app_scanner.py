@@ -569,7 +569,6 @@ def board(user_id: str, app_id: str) -> dict:
     conn = apps._connect()
     try:
         latest = scans.latest_runs(conn, app_id)
-        conn.commit()
     finally:
         conn.close()
 
@@ -672,6 +671,14 @@ def run_all(user_id: str, app_id: str) -> dict:
     """▶ Run all: start every turned-on scanner that's ready and isn't already running."""
     import apps
     import scans
+    # A command, so it fails stuck runs first (L-18): the board is a pure read now, and a
+    # run that never reported must not count as "already running" here.
+    conn = apps._connect()
+    try:
+        scans.expire_stuck(conn)
+        conn.commit()
+    finally:
+        conn.close()
     state = board(user_id, app_id)
     runs = []
     for row in state["rows"]:
@@ -716,11 +723,56 @@ def _new_run(user_id: str, app_id: str, scanner_full_id: str, trigger: str,
     _index_run(run_id, user_id, split_id(scanner_full_id)[0])
     conn = apps._connect()
     try:
+        # Stuck-run expiry is a command, not part of a read (L-18): a run that never
+        # reported is failed here, before the new one starts, as well as by
+        # expire_stuck_runs() in the background.
+        scans.expire_stuck(conn)
         scans.create_run(conn, run_id, app_id, scanner_full_id, trigger, options)
         conn.commit()
     finally:
         conn.close()
     return run_id
+
+
+EXPIRE_EVERY_SECONDS = 300
+
+
+def expire_stuck_runs() -> int:
+    """Fail runs that never reported, for every user who could have one. Returns the count.
+
+    Run every EXPIRE_EVERY_SECONDS by the outbox loop (outbox.register_periodic below),
+    so reads can stay pure (L-18, APP-FR-004) and a stuck run still turns into "failed"
+    within minutes of its limit, without the user starting another run. Only users with
+    a run older than the limit in the shared index are opened, each pinned to its own
+    database. One user's failure is logged and doesn't stop the others. In memory and
+    single replica, like the loop that calls it (CLAUDE.md §4.8).
+    """
+    import apps
+    import db_manager
+    import scans
+    with shared_db.connection() as sconn:
+        shared_db.create_app_scanner_tables(sconn)
+        users = [r[0] for r in sconn.execute(
+            "SELECT DISTINCT user_id FROM scan_run_index WHERE created_at < ?",
+            (time.time() - scans.STUCK_AFTER_SECONDS,)).fetchall()]
+    expired = 0
+    for user_id in users:
+        if not _user_exists(user_id):
+            continue
+        try:
+            with db_manager.user_context(user_id, pinned=True):
+                conn = apps._connect()
+                try:
+                    expired += len(scans.expire_stuck(conn))
+                    conn.commit()
+                finally:
+                    conn.close()
+        except Exception as e:
+            print(f"[ERROR] [PLUGINS] stuck-run expiry failed for one user: {type(e).__name__}")
+    return expired
+
+
+outbox.register_periodic("scan-run expiry", EXPIRE_EVERY_SECONDS, expire_stuck_runs)
 
 
 def _finish_now(run_id: str, status: str, message: str) -> dict:

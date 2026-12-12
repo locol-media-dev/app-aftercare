@@ -405,13 +405,56 @@ def test_non_scanner_plugins_are_refused(plugins_config, shared_db_path):
     assert plugin_call("GET", "/app-scanner/schedules").status_code == 403
 
 
-def test_stuck_runs_fail_when_read(http, scanner, monkeypatch):
-    app, run = _queued_run(http, scanner)
+def _past_the_stuck_limit(monkeypatch):
     import time
     real = time.time
     monkeypatch.setattr(scans.time, "time", lambda: real() + scans.STUCK_AFTER_SECONDS + 60)
-    detail = http.get(f"/api/runs/{run['id']}").json()
-    assert detail["status"] == "failed" and detail["message"] == scans.STUCK_MESSAGE
+
+
+def _is_stuck_failure(http, run_id):
+    detail = http.get(f"/api/runs/{run_id}").json()
+    return detail["status"] == "failed" and detail["message"] == scans.STUCK_MESSAGE
+
+
+def test_reading_a_stuck_run_leaves_it_alone(http, scanner, monkeypatch):
+    """GETs are pure (L-18, APP-FR-004): reads used to fail stuck runs and commit."""
+    app, run = _queued_run(http, scanner)
+    _past_the_stuck_limit(monkeypatch)
+    for path in (f"/api/runs/{run['id']}", f"/api/apps/{app['id']}/runs",
+                 f"/api/apps/{app['id']}/results", f"/api/apps/{app['id']}/board", "/api/apps"):
+        assert http.get(path).status_code == 200, path
+    assert http.get(f"/api/runs/{run['id']}").json()["status"] == "queued"
+
+
+def test_a_new_run_fails_the_stuck_one_first(http, scanner, monkeypatch):
+    app, run = _queued_run(http, scanner)
+    _past_the_stuck_limit(monkeypatch)
+    response = http.post(f"/api/apps/{app['id']}/scanners/{SCANNER_ID}/run")
+    assert response.status_code == 200, response.text
+    assert _is_stuck_failure(http, run["id"])
+
+
+def test_run_all_restarts_a_stuck_scanner(http, scanner, monkeypatch):
+    """The board no longer expires runs, so Run all does it before deciding what's running."""
+    app, run = _queued_run(http, scanner)
+    _past_the_stuck_limit(monkeypatch)
+    started = http.post(f"/api/apps/{app['id']}/run-all").json()["runs"]
+    assert any(r.get("id") and r["id"] != run["id"] for r in started), started
+    assert _is_stuck_failure(http, run["id"])
+
+
+def test_the_background_job_fails_stuck_runs(http, scanner, monkeypatch):
+    app, run = _queued_run(http, scanner)
+    assert app_scanner.expire_stuck_runs() == 0          # not stuck yet
+    _past_the_stuck_limit(monkeypatch)
+    assert app_scanner.expire_stuck_runs() == 1
+    assert _is_stuck_failure(http, run["id"])
+    assert app_scanner.expire_stuck_runs() == 0          # already failed
+
+
+def test_the_background_job_rides_the_outbox_loop():
+    assert any(name == "scan-run expiry" and fn is app_scanner.expire_stuck_runs
+               for name, _every, fn, _last in outbox._PERIODIC)
 
 
 def test_retention_keeps_the_newest_runs(http, scanner, monkeypatch):

@@ -63,11 +63,6 @@ from prompt import get_prompt_templates
 from persist_history import retrieve_query_history
 from buttons_handler import get_projects,persist_projects,get_items,persist_items,get_channels,get_llms
 
-from load_channels import main as load_channels
-from load_prompts import main as load_prompts
-from load_llms import main as load_llms
-#from load_knowledgebase import main as load_knowledgebase
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -100,7 +95,20 @@ async def lifespan(app: FastAPI):
     plugin_delivery.close()
 
 
-app = FastAPI(lifespan=lifespan)
+# FastAPI's interactive docs (/docs, /redoc) and the OpenAPI document they read
+# (/openapi.json) are off unless AFTERCARE_API_DOCS_ENABLED (API-GAP-20, GEN-API-009).
+# They list every route to anyone who can reach the port, without signing in, and
+# Compose publishes that port. app.openapi() still works in-process, which is how
+# scripts/generate_plugin_contract.py publishes the plugin contract's openapi.json.
+def api_docs_urls() -> dict:
+    """FastAPI's docs_url, redoc_url and openapi_url for the current environment."""
+    on = os.environ.get("AFTERCARE_API_DOCS_ENABLED", "").strip().lower() in ("1", "true", "yes", "on")
+    return {"docs_url": "/docs" if on else None,
+            "redoc_url": "/redoc" if on else None,
+            "openapi_url": "/openapi.json" if on else None}
+
+
+app = FastAPI(lifespan=lifespan, **api_docs_urls())
 
 # No cross-origin browser access by default. Nothing needs it: the Content Editor
 # is served from /www by this same app, and Web talks to the API server-side with
@@ -192,16 +200,10 @@ async def ensure_user_context(user_id: str = Depends(get_current_user_from_token
     await run_in_threadpool(ensure_user_defaults_seeded, user_id)
     return user_id
 
-@app.get("/api/load-buttons/{button}")
-async def _load_buttons(button: str, user_id: str = Depends(ensure_user_context)):
-    if button == "kb":
-        result = "" # load_knowledgebase()
-    elif button == "prompts":
-        result = load_prompts()
-    else:
-        result = load_llms()
-        result = result + '; ' + load_channels()
-    return result
+# GET /api/load-buttons/{button} was removed in the v2 refactor's step 1 (04a §8,
+# L-09, API-GAP-18): a GET that replaced the user's LLM rows (keys included) and
+# channels from the seed YAML, with no caller left. POST /api/v2/defaults:restore,
+# which only adds missing rows, replaces it in step 6.
 
 
 @app.post("/api/llm-invoke/")
@@ -815,7 +817,6 @@ async def _get_app_results(app_id: str, user_id: str = Depends(ensure_user_conte
         conn = apps._connect()
         try:
             out = scans.latest_results(conn, app_id)
-            conn.commit()
             return out
         finally:
             conn.close()
@@ -834,7 +835,6 @@ async def _list_app_runs(app_id: str, scanner: Optional[str] = Query(None, max_l
         conn = apps._connect()
         try:
             out = scans.list_runs(conn, app_id, scanner)
-            conn.commit()
             return out
         finally:
             conn.close()
@@ -855,7 +855,6 @@ async def _get_run(run_id: str, user_id: str = Depends(ensure_user_context)):
         conn = apps._connect()
         try:
             out = scans.run_with_findings(conn, run_id)
-            conn.commit()
             return out
         finally:
             conn.close()

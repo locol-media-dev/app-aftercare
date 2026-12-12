@@ -20,6 +20,23 @@ def get_config_root():
 # Convenience constant
 CONFIG_ROOT = get_config_root()
 
+# Updating or deleting an id the user doesn't have is a 404, not a quiet success that
+# changed nothing (API-GAP-08, LLM-FR-002, GEN-API-004). Fixed statements, one per
+# table, so no table name is interpolated (CLAUDE.md §4.3).
+_EXISTS_SQL = {
+    "llms": "SELECT 1 FROM llms WHERE id = ?",
+    "channels": "SELECT 1 FROM channels WHERE id = ?",
+    "prompts": "SELECT 1 FROM prompts WHERE id = ?",
+}
+_NOT_FOUND = {"llms": "LLM not found.", "channels": "Channel not found.", "prompts": "Template not found."}
+
+
+def _require_row(conn, table: str, row_id: str) -> None:
+    """Raise 404 (closing `conn`) unless the current user's `table` has `row_id`."""
+    if conn.execute(_EXISTS_SQL[table], (row_id,)).fetchone() is None:
+        conn.close()
+        raise HTTPException(status_code=404, detail=_NOT_FOUND[table])
+
 def get_channels_path():
     """Returns the path to the default channels configuration directory."""
     return os.path.join(get_config_root(), "channels")
@@ -169,8 +186,9 @@ def create_llm(config: LLMConfig):
     return {"success": True, "id": config.id}
 
 def update_llm(llm_id: str, config: LLMConfigUpdate):
-    """Update an LLM configuration"""
+    """Update an LLM configuration. 404 for an id the user doesn't have."""
     conn = get_db_connection()
+    _require_row(conn, "llms", llm_id)
     cursor = conn.cursor()
     updates = []
     values = []
@@ -198,8 +216,9 @@ def update_llm(llm_id: str, config: LLMConfigUpdate):
     return {"success": True, "id": llm_id}
 
 def delete_llm(llm_id: str):
-    """Delete an LLM configuration"""
+    """Delete an LLM configuration. 404 for an id the user doesn't have."""
     conn = get_db_connection()
+    _require_row(conn, "llms", llm_id)
     cursor = conn.cursor()
     cursor.execute("DELETE FROM llms WHERE id = ?", (llm_id,))
     conn.commit()
@@ -260,9 +279,11 @@ def create_channel(config: ChannelConfig):
     return {"success": True, "id": config.id}
 
 def update_channel(channel_id: str, config: ChannelConfigUpdate):
-    """Update a channel configuration. Fields left as None are unchanged."""
+    """Update a channel configuration. Fields left as None are unchanged. 404 for an id
+    the user doesn't have."""
     from channels import encode_content_types
     conn = get_db_connection()
+    _require_row(conn, "channels", channel_id)
     cursor = conn.cursor()
     try:
         _check_channel(cursor, channel_id, config.name, config.guidance, config.max_length)
@@ -291,8 +312,9 @@ def update_channel(channel_id: str, config: ChannelConfigUpdate):
     return {"success": True, "id": channel_id}
 
 def delete_channel(channel_id: str):
-    """Delete a channel configuration"""
+    """Delete a channel configuration. 404 for an id the user doesn't have."""
     conn = get_db_connection()
+    _require_row(conn, "channels", channel_id)
     cursor = conn.cursor()
     cursor.execute("DELETE FROM channels WHERE id = ?", (channel_id,))
     cursor.execute("DELETE FROM channel_tags WHERE channel_id = ?", (channel_id,))
@@ -359,10 +381,11 @@ def create_prompt(config: PromptConfig):
     return {"success": True, "id": config.id}
 
 def update_prompt(prompt_id: str, config: PromptConfigUpdate):
-    """Update a prompt configuration"""
+    """Update a prompt configuration. 404 for an id the user doesn't have."""
     if config.template is not None:
         _reject_unsafe_template(config.template)
     conn = get_db_connection()
+    _require_row(conn, "prompts", prompt_id)
     cursor = conn.cursor()
     updates = []
     values = []
@@ -391,8 +414,9 @@ def update_prompt(prompt_id: str, config: PromptConfigUpdate):
     return {"success": True, "id": prompt_id}
 
 def delete_prompt(prompt_id: str):
-    """Delete a prompt configuration"""
+    """Delete a prompt configuration. 404 for an id the user doesn't have."""
     conn = get_db_connection()
+    _require_row(conn, "prompts", prompt_id)
     cursor = conn.cursor()
     cursor.execute("DELETE FROM prompts WHERE id = ?", (prompt_id,))
     cursor.execute("DELETE FROM prompt_tags WHERE prompt_id = ?", (prompt_id,))

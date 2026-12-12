@@ -1,5 +1,6 @@
 """Async event outbox (CORE-05): durable enqueue, delivery, retry, dead-lettering, purge."""
 
+import asyncio
 import json
 import sqlite3
 import time
@@ -183,3 +184,37 @@ def test_purge_removes_old_finished_rows_only(env, monkeypatch):
 
 def test_backoff_schedule_caps_at_the_last_step():
     assert [outbox.backoff_seconds(n) for n in (1, 2, 5, 6, 20)] == [30, 120, 21600, 21600, 21600]
+
+
+# ---- periodic housekeeping on the loop (stuck-run expiry, L-18) ----------------------
+
+def test_periodic_jobs_run_when_due_and_not_before(monkeypatch):
+    monkeypatch.setattr(outbox, "_PERIODIC", [])
+    calls = []
+    outbox.register_periodic("count", 60, lambda: calls.append(1) or 1)
+    asyncio.run(outbox.run_periodic(now=1000.0))
+    asyncio.run(outbox.run_periodic(now=1030.0))     # not due yet
+    asyncio.run(outbox.run_periodic(now=1061.0))
+    assert len(calls) == 2
+
+
+def test_registering_a_name_again_replaces_the_job(monkeypatch):
+    monkeypatch.setattr(outbox, "_PERIODIC", [])
+    outbox.register_periodic("job", 60, lambda: 0)
+    outbox.register_periodic("job", 30, lambda: 0)
+    assert [(name, every) for name, every, _fn, _last in outbox._PERIODIC] == [("job", 30.0)]
+
+
+def test_a_failing_job_is_logged_and_does_not_stop_the_others(monkeypatch, capsys):
+    monkeypatch.setattr(outbox, "_PERIODIC", [])
+    ran = []
+
+    def broken():
+        raise RuntimeError("secret detail")
+
+    outbox.register_periodic("broken", 60, broken)
+    outbox.register_periodic("fine", 60, lambda: ran.append(1) or 0)
+    asyncio.run(outbox.run_periodic(now=1000.0))
+    assert ran == [1]
+    out = capsys.readouterr().out
+    assert "[ERROR] [PLUGINS] broken: RuntimeError" in out and "secret detail" not in out

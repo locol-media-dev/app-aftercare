@@ -241,7 +241,14 @@ def create_run(conn, run_id: str, app_id: str, scanner: str, trigger: str,
 
 
 def expire_stuck(conn, now: Optional[float] = None) -> List[str]:
-    """Mark runs with no word for STUCK_AFTER_SECONDS failed. Returns their ids."""
+    """Mark runs with no word for STUCK_AFTER_SECONDS failed. Returns their ids.
+
+    A command, never part of a read (L-18, APP-FR-004): reads used to call it and commit,
+    so a GET changed data. It runs before a new run is created
+    (app_scanner._new_run) and every few minutes from the outbox loop
+    (app_scanner.expire_stuck_runs), so a stuck run still shows as failed without anyone
+    starting another. The caller commits.
+    """
     now = time.time() if now is None else now
     rows = conn.execute(
         f"SELECT id FROM scan_runs WHERE status IN (?, ?) AND created_at < ?",
@@ -254,13 +261,11 @@ def expire_stuck(conn, now: Optional[float] = None) -> List[str]:
 
 
 def get_run(conn, run_id: str) -> Optional[dict]:
-    expire_stuck(conn)
     row = conn.execute(f"SELECT {_RUN_COLUMNS} FROM scan_runs WHERE id = ?", (run_id,)).fetchone()
     return _run_row_to_dict(row) if row else None
 
 
 def list_runs(conn, app_id: str, scanner: Optional[str] = None, limit: int = RETAINED_RUNS) -> List[dict]:
-    expire_stuck(conn)
     if scanner:
         rows = conn.execute(f"SELECT {_RUN_COLUMNS} FROM scan_runs WHERE app_id = ? AND scanner = ? "
                             f"ORDER BY created_at DESC LIMIT ?", (app_id, scanner, limit)).fetchall()
@@ -520,7 +525,6 @@ def run_with_findings(conn, run_id: str) -> Optional[dict]:
 
 def latest_results(conn, app_id: str) -> Dict[str, dict]:
     """Per scanner: its last run (any status) and the last successful run's findings."""
-    expire_stuck(conn)
     out: Dict[str, dict] = {}
     scanners = [r[0] for r in conn.execute(
         "SELECT DISTINCT scanner FROM scan_runs WHERE app_id = ?", (app_id,)).fetchall()]
@@ -539,7 +543,6 @@ def latest_runs(conn, app_id: str) -> Dict[str, dict]:
     What the board needs (CORE-64): a row's state and counts, cheaply. The run view
     loads findings, steps and output for one run when it's opened.
     """
-    expire_stuck(conn)
     out: Dict[str, dict] = {}
     scanners = [r[0] for r in conn.execute(
         "SELECT DISTINCT scanner FROM scan_runs WHERE app_id = ?", (app_id,)).fetchall()]
@@ -554,7 +557,6 @@ def latest_runs(conn, app_id: str) -> Dict[str, dict]:
 
 def app_summaries(conn) -> Dict[str, dict]:
     """Per app: worst severity among each scanner's latest successful run, and when."""
-    expire_stuck(conn)
     rows = conn.execute(f"""
         SELECT r.app_id, r.id, r.finished_at, r.summary_json
         FROM scan_runs r

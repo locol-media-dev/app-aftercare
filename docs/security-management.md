@@ -608,9 +608,10 @@ written down rather than forgotten.
 > necessarily script-readable
 > ([content-editor-flow.md §1](./content-editor-flow.md#1-the-session-cookie-is-script-readable)).
 >
-> **The API documentation is public.** `FastAPI()` is constructed with defaults
-> ([main.py:94](../BackEnd/src/main.py#L94)), so `/docs`, `/redoc` and `/openapi.json` are
-> served unauthenticated and enumerate every route with its schema.
+> **The API documentation is off by default.** `/docs`, `/redoc` and `/openapi.json`
+> list every route with its schema, unauthenticated, so they are served only when
+> `AFTERCARE_API_DOCS_ENABLED` is set (the v2 refactor, API-GAP-20). Turn it on for
+> local debugging, not on an install others can reach.
 >
 > **Prompt and response text is printed to standard output on every call.**
 > [llm.py:403](../BackEnd/src/llm.py#L403) and [:411](../BackEnd/src/llm.py#L411) log the

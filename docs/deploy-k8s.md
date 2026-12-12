@@ -641,7 +641,7 @@ To update `plugins.yaml` or a secret, recreate the ConfigMap or Secret
 ```bash
 kubectl get pods -n aftercare
 kubectl logs -n aftercare deploy/aftercare -c aftercare   # supervisord + all 3 procs
-curl -I https://<your-host>/docs                        # BackEnd OpenAPI docs
+curl -I https://<your-host>/www/index.html              # BackEnd (Content Editor page)
 
 # survey content mounted from the ConfigMap - expect all 8 files
 kubectl -n aftercare exec deploy/aftercare -- ls /app/Web/question-sets

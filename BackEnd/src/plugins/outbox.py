@@ -236,6 +236,40 @@ def purge(now=None) -> int:
         ).rowcount
 
 
+# Housekeeping jobs other modules hang on this loop, because it's the only background
+# task core has (04a §2.7): [name, every_seconds, fn, last_run]. Each fn runs in the
+# threadpool, takes no arguments and returns a count for the log. In memory and single
+# replica, like the loop itself (CLAUDE.md §4.8). A job's failure is logged and it's
+# tried again at its next interval.
+_PERIODIC: list = []
+
+
+def register_periodic(name: str, every_seconds: float, fn) -> None:
+    """Run `fn` from the outbox loop every `every_seconds` (first run on the first pass).
+
+    Registering the same name again replaces the job, so a module reloaded in tests
+    doesn't add a second copy.
+    """
+    _PERIODIC[:] = [job for job in _PERIODIC if job[0] != name]
+    _PERIODIC.append([name, float(every_seconds), fn, 0.0])
+
+
+async def run_periodic(now=None) -> None:
+    """Run every registered job that is due."""
+    now = time.time() if now is None else now
+    for job in _PERIODIC:
+        name, every, fn, last = job
+        if now - last < every:
+            continue
+        job[3] = now
+        try:
+            count = await run_in_threadpool(fn)
+            if count:
+                print(f"[PLUGINS] {name}: {count}")
+        except Exception as e:
+            print(f"[ERROR] [PLUGINS] {name}: {type(e).__name__}")
+
+
 async def run_forever() -> None:
     """The delivery loop. Started as an asyncio task by main.py's lifespan; cancelled on shutdown."""
     recovered = await run_in_threadpool(recover)
@@ -251,6 +285,7 @@ async def run_forever() -> None:
                 if purged:
                     print(f"[PLUGINS] outbox: purged {purged} delivered/dead row(s) past retention")
                 last_purge = time.time()
+            await run_periodic()
         except Exception as e:
             # Never let one bad row or a locked database end the loop for good.
             print(f"[ERROR] [PLUGINS] outbox loop: {type(e).__name__}")
