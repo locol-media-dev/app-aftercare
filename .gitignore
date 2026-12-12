@@ -27,3 +27,7 @@ credentials.json
 # bearer.yml (scan scope) and bearer.ignore (triaged false positives) ARE committed.
 bearer.log
 scan.log
+
+# Compiled Python
+__pycache__/
+*.py[cod]
