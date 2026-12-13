@@ -1,0 +1,53 @@
+{
+  "$defs": {
+    "DraftRef": {
+      "properties": {
+        "idea_id": {
+          "title": "Idea Id",
+          "type": "string"
+        },
+        "origin": {
+          "description": "generated, revised, ... (the draft version's origin).",
+          "title": "Origin",
+          "type": "string"
+        },
+        "version_id": {
+          "title": "Version Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "idea_id",
+        "version_id",
+        "origin"
+      ],
+      "title": "DraftRef",
+      "type": "object"
+    }
+  },
+  "description": "The AI wrote drafts: a batch (one entry per idea drafted) or one revision.",
+  "properties": {
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    },
+    "versions": {
+      "items": {
+        "$ref": "#/$defs/DraftRef"
+      },
+      "title": "Versions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "user_id",
+    "project_id",
+    "versions"
+  ],
+  "title": "content.generated v1 payload",
+  "type": "object"
+}

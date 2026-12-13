@@ -107,6 +107,6 @@ def test_the_real_app_answers_problems():
     r = client.get("/api/no-such-route")
     _is_problem(r, 404)
     # An unauthenticated call to a protected route.
-    r = client.get("/api/start-page")
+    r = client.get("/api/v2/account/start-page")
     assert r.status_code in (401, 403)
     _is_problem(r, r.status_code)

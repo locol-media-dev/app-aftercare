@@ -22,7 +22,7 @@ SCHEMA_VERSION_KEY = "schema_version"
 
 def _v1_initial_schema(cur: sqlite3.Cursor) -> None:
     """Everything a user's file held when the rebuild started (pre-refactor-2026-12-12)."""
-    # Settings: pipeline_llm_id (llm_selection.py), start_page (user_preferences.py),
+    # Settings: pipeline_llm_id (llm_selection.py), start_page (domains/identity),
     # and this module's schema_version.
     cur.execute("""
         CREATE TABLE IF NOT EXISTS user_settings (

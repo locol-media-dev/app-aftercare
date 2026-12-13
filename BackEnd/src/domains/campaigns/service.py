@@ -36,6 +36,14 @@ NO_IDEA = "No post idea with that id in this project."
 
 # ---- what campaigns reads from elsewhere -------------------------------------------------
 
+def _publish(event: str, model_name: str, **fields) -> None:
+    """Tell plugins, ids only, once the user's file has committed (plugins/outbox.py
+    publish(): never raises, nothing at all with plugins off). Contract 2.2."""
+    from db_manager import get_current_user
+    from plugins import events, outbox
+    outbox.publish(event, getattr(events, model_name)(user_id=get_current_user(), **fields))
+
+
 def _survey(project_id: str) -> dict:
     from persist_data import get_project_data
     return get_project_data(project_id) or {}
@@ -174,6 +182,7 @@ def create_project(name: Optional[str], question_set: str,
     if not result.get("success"):
         repository.delete_project(project_id)
         raise RuntimeError("project survey save failed")
+    _publish("project.created", "ProjectCreated", project_id=project_id, question_set=qset.name)
     return {**_summary(row), "question_set": qset.name, "prefilled": bool(survey_data),
             "duplicate_name": duplicate}
 
@@ -372,6 +381,8 @@ async def generate_ideas(project_id: str, confirm_replace: bool = False) -> dict
         raise problem(422, "unreadable_reply",
                       "The AI's reply couldn't be read as post ideas, so nothing changed. Try again.")
     version = repository.replace_ideas(project_id, ideas, version)
+    _publish("ideas.generated", "IdeasGenerated", project_id=project_id,
+             idea_ids=[i.id for i in ideas], list_version=version)
     return {**list_ideas(project_id), "llm_calls_made": 1}
 
 

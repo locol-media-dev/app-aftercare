@@ -68,6 +68,9 @@ plugins:
       - { event: user.hold.lifted, mode: async }
       - { event: user.hold.link_reissued, mode: async }   # "Send the link again" (contract 1.1)
       - { event: ui.action.submitted, mode: async }       # the button below (contract 1.2)
+      - { event: content.generated, mode: async }         # drafts written, ids only (contract 2.2)
+      - { event: content.saved, mode: async }             # profile.saved, stories.generated,
+                                                          # project.created, ideas.generated too
     ui_actions:                                           # optional: a button beside Help
       - id: echo_note
         label: "📝 Echo"

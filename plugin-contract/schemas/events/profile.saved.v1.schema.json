@@ -1,0 +1,20 @@
+{
+  "description": "The business profile was saved (some answers changed).",
+  "properties": {
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    },
+    "version": {
+      "description": "The profile's version after the save.",
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "user_id",
+    "version"
+  ],
+  "title": "profile.saved v1 payload",
+  "type": "object"
+}

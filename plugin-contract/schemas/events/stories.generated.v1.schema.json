@@ -1,0 +1,27 @@
+{
+  "description": "A new set of story ideas replaced the old one.",
+  "properties": {
+    "set_id": {
+      "title": "Set Id",
+      "type": "string"
+    },
+    "story_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Story Ids",
+      "type": "array"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "set_id",
+    "story_ids"
+  ],
+  "title": "stories.generated v1 payload",
+  "type": "object"
+}

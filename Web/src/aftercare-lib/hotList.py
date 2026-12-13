@@ -37,7 +37,7 @@ def _fetch_working_items():
 
 def _fetch_start_page():
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/start-page", headers=get_api_headers(), timeout=5)
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/account/start-page", headers=get_api_headers(), timeout=5)
         if response.status_code == 200:
             return response.json().get("start_page", "home")
     except requests.exceptions.RequestException:
@@ -49,7 +49,7 @@ def _save_start_page():
     """on_change of the toggle: save at once, or put the toggle back and say so."""
     wanted = "hot_list" if st.session_state.get("hot_list_start_page") else "home"
     try:
-        response = api_put(f"{AFTERCARE_API_URL}/api/start-page", json={"start_page": wanted},
+        response = api_put(f"{AFTERCARE_API_URL}/api/v2/account/start-page", json={"start_page": wanted},
                            headers=get_api_headers(), timeout=5)
         ok = response.status_code == 200
     except requests.exceptions.RequestException:

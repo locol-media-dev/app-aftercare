@@ -93,6 +93,20 @@ def _account_on_hold(response):
         return False
 
 
+# Shown on the login form when BackEnd says the session's account no longer exists
+# (401 account_gone: it was closed, perhaps from another tab).
+ACCOUNT_GONE_NOTICE = "This account has been deleted."
+
+
+def _account_gone(response):
+    if response.status_code != 401:
+        return False
+    try:
+        return response.json().get("code") == "account_gone"
+    except ValueError:
+        return False
+
+
 def api_request(method, url, **kwargs):
     """requests.request with the session's auth headers unless the caller passes its own."""
     import requests
@@ -103,6 +117,9 @@ def api_request(method, url, **kwargs):
     response = requests.request(method, url, **kwargs)
     if _account_on_hold(response):
         sign_out(ACCOUNT_ON_HOLD_NOTICE)
+        st.rerun()
+    if _account_gone(response):
+        sign_out(ACCOUNT_GONE_NOTICE)
         st.rerun()
     return response
 

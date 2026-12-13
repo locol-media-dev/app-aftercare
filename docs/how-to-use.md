@@ -602,6 +602,16 @@ series, and draft and polish posts.
 
 The details are in the MCP guide (`docs/mcp.md`).
 
+**👤 Account** is your account's own page. Each change asks for your password again.
+- **Change your password** or **your email**. Other devices stay signed in until their
+  session ends (a day at most).
+- **Download your data**: everything stored for your account, as one JSON file. Your
+  surveys, story ideas, projects, ideas, drafts, voices, channels, templates and LLM
+  settings are all there; API keys are hidden.
+- **Delete your account**: it and everything in it go for good, and you're signed out.
+  Download your data first if you want to keep it. Your username stays reserved, so
+  nobody else can sign up with it.
+
 ---
 
 <a id="my-apps"></a>

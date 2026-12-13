@@ -22,6 +22,14 @@ from domains.story_discovery.model import (PROFILE_INCOMPLETE, is_blank, parse_v
                                            story_from_reply)
 
 
+def _publish(event: str, model_name: str, **fields) -> None:
+    """Tell plugins, ids only, once the user's file has committed (plugins/outbox.py
+    publish(): never raises, nothing at all with plugins off). Contract 2.2."""
+    from db_manager import get_current_user
+    from plugins import events, outbox
+    outbox.publish(event, getattr(events, model_name)(user_id=get_current_user(), **fields))
+
+
 def _questionnaire():
     import question_sets
     return question_sets.business_set()
@@ -98,6 +106,7 @@ def save_answers(changes: dict, expected_version=None, page: Optional[int] = Non
                       problems=problems)
     merged = {**clean, **{qid: None for qid in to_clear}}
     stored, version, updated_at = repository.save_profile(merged, expected)
+    _publish("profile.saved", "ProfileSaved", version=version)
     return {**_profile(stored, version, updated_at), "saved": sorted(merged)}
 
 
@@ -169,4 +178,5 @@ async def generate_stories(confirm_replace: bool = False) -> dict:
         raise problem(422, "unreadable_reply",
                       "The AI's reply couldn't be read as story ideas, so nothing changed. Try again.")
     repository.replace_stories(stories)
+    _publish("stories.generated", "StoriesGenerated", set_id=set_id, story_ids=[st.id for st in stories])
     return {**list_stories(), "llm_calls_made": 1}

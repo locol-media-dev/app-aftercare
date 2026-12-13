@@ -1,0 +1,34 @@
+{
+  "description": "A draft written by hand (or by an assistant) became an idea's newest version.",
+  "properties": {
+    "idea_id": {
+      "title": "Idea Id",
+      "type": "string"
+    },
+    "origin": {
+      "title": "Origin",
+      "type": "string"
+    },
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    },
+    "version_id": {
+      "title": "Version Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "project_id",
+    "idea_id",
+    "version_id",
+    "origin"
+  ],
+  "title": "content.saved v1 payload",
+  "type": "object"
+}

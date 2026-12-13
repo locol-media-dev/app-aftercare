@@ -1,0 +1,25 @@
+{
+  "description": "A campaign project was created.",
+  "properties": {
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "question_set": {
+      "description": "The question set's name, fixed at creation.",
+      "title": "Question Set",
+      "type": "string"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "project_id",
+    "question_set"
+  ],
+  "title": "project.created v1 payload",
+  "type": "object"
+}

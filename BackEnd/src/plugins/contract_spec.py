@@ -31,7 +31,8 @@ from plugins.events import (
     CATALOGUE, AppDeleted, AppScannerConfigured, AppScannerRemoved, AppUrls, CodeRef, HoldLifted,
     HoldLinkReissued, HoldRef, LlmGenerateRequested, LlmStatusRequested, RegistrationRequested,
     ScannerCatalogueRequested, ScannerFoldersRequested, ScanRequested, ScanSchedule, ScanTarget, UiActionSubmitted, UserDeleted,
-    UserRegistered,
+    UserRegistered, ProfileSaved, StoriesGenerated, ProjectCreated, IdeasGenerated, ContentGenerated,
+    ContentSaved, DraftRef,
 )
 from plugins.hooks import MAX_HOLDS_PER_PLUGIN, MAX_MESSAGES_PER_PLUGIN, MAX_REDEEM_TTL_HOURS
 from plugins.llm_provider import ERROR_CODES, MAX_MODELS, MAX_OUTPUT_CHARS, MODEL_LABEL_LIMIT
@@ -460,6 +461,28 @@ def _fixture_payloads() -> dict:
             scanner="example-scanner").model_dump(mode="json"),
         "app.deleted": AppDeleted(user_id="0192f000-0000-7000-8000-000000000001",
                                   app_id="0192f000-0000-7000-8000-0000000000dd").model_dump(mode="json"),
+        "profile.saved": ProfileSaved(user_id="0192f000-0000-7000-8000-000000000001",
+                                      version=3).model_dump(mode="json"),
+        "stories.generated": StoriesGenerated(
+            user_id="0192f000-0000-7000-8000-000000000001", set_id="0192f000-0000-7000-8000-0000000000e0",
+            story_ids=["0192f000-0000-7000-8000-0000000000e1", "0192f000-0000-7000-8000-0000000000e2"],
+        ).model_dump(mode="json"),
+        "project.created": ProjectCreated(
+            user_id="0192f000-0000-7000-8000-000000000001", project_id="0192f000-0000-7000-8000-0000000000f0",
+            question_set="Tell your story").model_dump(mode="json"),
+        "ideas.generated": IdeasGenerated(
+            user_id="0192f000-0000-7000-8000-000000000001", project_id="0192f000-0000-7000-8000-0000000000f0",
+            idea_ids=["0192f000-0000-7000-8000-0000000000f1", "0192f000-0000-7000-8000-0000000000f2"],
+            list_version=1).model_dump(mode="json"),
+        "content.generated": ContentGenerated(
+            user_id="0192f000-0000-7000-8000-000000000001", project_id="0192f000-0000-7000-8000-0000000000f0",
+            versions=[DraftRef(idea_id="0192f000-0000-7000-8000-0000000000f1",
+                               version_id="0192f000-0000-7000-8000-0000000000f3", origin="generated")],
+        ).model_dump(mode="json"),
+        "content.saved": ContentSaved(
+            user_id="0192f000-0000-7000-8000-000000000001", project_id="0192f000-0000-7000-8000-0000000000f0",
+            idea_id="0192f000-0000-7000-8000-0000000000f1", version_id="0192f000-0000-7000-8000-0000000000f4",
+            origin="manual").model_dump(mode="json"),
     }
 
 

@@ -92,24 +92,32 @@ def register_user(username, email, password):
 
         if response.status_code == 200:
             result = response.json()
-            # A refusal the backend handled itself - a username already taken,
-            # say - comes back as a 200 carrying success: false, so the status
-            # code alone would report a rejected registration as a new account.
-            # Same shape as login_user() below, which reads `authenticated`.
             return {
                 "success": bool(result.get("success")),
                 "message": result.get("message") or "Registration failed",
                 "user_id": result.get("user_id"),
                 "reasons": result.get("reasons") or [],
                 "holds": result.get("holds") or [],
-                # On failure the backend sends a log reference, never exception text.
-                "ref": result.get("error"),
             }
         if response.status_code == 429:
             return {"success": False, "message": TOO_MANY_ATTEMPTS}
-        # Not the response body: a 422 or a proxy error page is not something to
-        # show a person signing up.
-        return {"success": False, "message": f"Registration failed. {GENERIC_TRY_LATER}"}
+        # A refusal is a problem+json (F-17): 422 or 409 with the reasons to show, 503
+        # when registration is unavailable, 500 with a log reference. Only those fields
+        # are shown, never the body itself: a proxy error page isn't for a person
+        # signing up.
+        detail = {}
+        try:
+            body = response.json()
+            if isinstance(body, dict) and isinstance(body.get("detail"), dict):
+                detail = body["detail"]
+        except ValueError:
+            pass
+        if response.status_code in (409, 422, 503) and (detail.get("reasons") or detail.get("message")):
+            return {"success": False,
+                    "message": detail.get("message") or "Registration was not completed",
+                    "reasons": [r for r in detail.get("reasons") or [] if isinstance(r, str)]}
+        return {"success": False, "message": f"Registration failed. {GENERIC_TRY_LATER}",
+                "ref": detail.get("reference")}
     except requests.exceptions.ConnectionError:
         return {"success": False, "message": f"Could not connect to server at {AFTERCARE_API_URL}"}
     except Exception as e:
@@ -516,7 +524,7 @@ def fetch_start_page():
     """The screen this user chose to land on after logging in (CORE-47): "home" or
     "hot_list". Any failure means Home: login must never fail over this (§4.7)."""
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/start-page", headers=get_api_headers(), timeout=5)
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/account/start-page", headers=get_api_headers(), timeout=5)
         if response.status_code == 200:
             return response.json().get("start_page", "home")
         print(f"[WARN] Reading the start page answered {response.status_code}; opening Home")
@@ -1313,9 +1321,10 @@ def render_section_separator(label):
             st.markdown(f"**{escape_markdown(label)}**")
 
 
-def render_settings_and_tools_nav(pg, config_manager_page, find_your_voice_page, connect_assistant_page=None):
-    """Global sidebar: Settings and Tools (Config Manager, Find your voice, and Connect an
-    AI assistant when MCP is on). Its heading comes from render_section_separator."""
+def render_settings_and_tools_nav(pg, config_manager_page, find_your_voice_page, connect_assistant_page=None,
+                                  account_page=None):
+    """Global sidebar: Settings and Tools (Config Manager, Find your voice, Connect an AI
+    assistant when MCP is on, and Account). Its heading comes from render_section_separator."""
     with st.sidebar:
         on_config_page = (pg.url_path == config_manager_page.url_path)
         if st.button("⚙️ Config Manager", key="nav_config_manager", use_container_width=True):
@@ -1338,6 +1347,14 @@ def render_settings_and_tools_nav(pg, config_manager_page, find_your_voice_page,
                     st.rerun()
                 else:
                     st.switch_page("aftercare-lib/assistantTokens.py")
+
+        if account_page is not None:
+            on_account_page = (pg.url_path == account_page.url_path)
+            if st.button("👤 Account", key="nav_account", use_container_width=True):
+                if on_account_page:
+                    st.rerun()
+                else:
+                    st.switch_page("aftercare-lib/account.py")
 
         # A link, not a page: the guide opens in its own window (helpLinks.py).
         help_button(align="left")
@@ -1362,6 +1379,9 @@ config_manager = st.Page("aftercare-lib/configManager.py", title="⚙️ Config 
 # Voice tools pages
 find_your_voice = st.Page("aftercare-lib/findYourVoice.py", title="Find your voice", icon="🎤")
 
+# Account self-service (step 8, G1): password, email, download, delete.
+account_page = st.Page("aftercare-lib/account.py", title="👤 Account", icon="👤")
+
 # Assistant tokens for the MCP interface (CORE-34). Registered only when MCP is on, so
 # without the flag the page doesn't exist at all.
 connect_assistant = (
@@ -1370,7 +1390,7 @@ connect_assistant = (
 )
 
 # My Apps (CORE-56, CORE-61): only while an app-scanner plugin is declared, which
-# BackEnd's /api/v2/apps says (cached for the session by myAppsClient). Without one, the
+# BackEnd's /api/v2/features says (cached for the session by myAppsClient). Without one, the
 # page isn't registered and the sidebar is exactly what it was.
 my_apps = (
     st.Page("aftercare-lib/myApps.py", title="🧩 My Apps", icon="🧩")
@@ -1386,6 +1406,7 @@ if st.session_state.authenticated:
         "📋 Survey Tools": [business_survey, project_survey],
         "Settings and Tools": [config_manager, find_your_voice]
                                  + ([connect_assistant] if connect_assistant else [])
+                                 + [account_page]
     })
     # Sidebar order: Home and Hot List at the top, then App Management (only while an
     # app-scanner plugin is declared, so no empty heading without one), Content
@@ -1399,7 +1420,7 @@ if st.session_state.authenticated:
     render_business_survey_nav(pg, business_survey)
     render_campaign_projects_nav(pg, project_survey)
     render_section_separator("Settings and Tools")
-    render_settings_and_tools_nav(pg, config_manager, find_your_voice, connect_assistant)
+    render_settings_and_tools_nav(pg, config_manager, find_your_voice, connect_assistant, account_page)
 else:
     # Show only home page for unauthenticated users
     pg = st.navigation({

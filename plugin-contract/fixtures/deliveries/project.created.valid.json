@@ -1,0 +1,18 @@
+{
+  "body": "{\"event\":\"project.created\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000017\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"user_id\":\"0192f000-0000-7000-8000-000000000001\",\"project_id\":\"0192f000-0000-7000-8000-0000000000f0\",\"question_set\":\"Tell your story\"}}",
+  "description": "A valid project.created delivery",
+  "expect": {
+    "contract_compatible": true,
+    "signature_valid": true
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Aftercare-Contract-Version": "2.2.0",
+    "X-Aftercare-Delivery": "00000000-0000-4000-8000-000000000017",
+    "X-Aftercare-Event": "project.created",
+    "X-Aftercare-Signature": "v1=96bf0260ddbcd0e4c1113a8aba16139c0c1e0a943f58c4c0018b85608e0a560a",
+    "X-Aftercare-Timestamp": "1791590400"
+  },
+  "signing_secret": "aftercare-plugin-contract-test-only-secret-never-deploy",
+  "verify_at": 1791590430
+}

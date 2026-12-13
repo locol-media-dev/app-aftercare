@@ -2,7 +2,7 @@
   "description": "An account was deleted. Only the id: subscribers key their own data by it, and purge.",
   "properties": {
     "deleted_by": {
-      "description": "The plugin that requested it.",
+      "description": "The plugin that requested it, or \"self\" when the account's owner deleted it (contract 2.2).",
       "title": "Deleted By",
       "type": "string"
     },

@@ -45,7 +45,8 @@ class LoginUserResponse(BaseModel):
     authenticated: bool
     message: str
     user_id: Optional[str] = None
-    jwt_token: Optional[str] = None
+    # No jwt_token: BackEnd can't mint session tokens, only Web can (docs/jwt.md). The
+    # field was always empty, so it is gone from the contract (04a §5, step 8).
     error: Optional[str] = None
     # Only ever filled after a correct password (see holds.py).
     holds: list[HoldInfo] = Field(default_factory=list)

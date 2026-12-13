@@ -1,0 +1,33 @@
+{
+  "description": "The AI broke a project into post ideas, replacing any it had.",
+  "properties": {
+    "idea_ids": {
+      "description": "In series order; the first introduces the series.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Idea Ids",
+      "type": "array"
+    },
+    "list_version": {
+      "title": "List Version",
+      "type": "integer"
+    },
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "user_id",
+    "project_id",
+    "idea_ids",
+    "list_version"
+  ],
+  "title": "ideas.generated v1 payload",
+  "type": "object"
+}

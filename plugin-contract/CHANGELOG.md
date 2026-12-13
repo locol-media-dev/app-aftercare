@@ -3,6 +3,32 @@
 Versions follow semver: minor releases only add, major releases change or remove.
 Each entry names the core release it shipped in.
 
+## 2.2.0
+
+Additions only (the v2 refactor's step 8: 04a §3 G3, API-GAP-27). A 2.1 plugin keeps
+working: it doesn't subscribe to the new events, so it never receives them.
+
+- **Six content events, async, version 1, ids only.** Subscribe in plugins.yaml like any
+  async event. Nothing a user wrote travels: a plugin that needs the text must get it
+  some other way, or do without.
+  - `profile.saved`: `{user_id, version}`, after the business profile is saved.
+  - `stories.generated`: `{user_id, set_id, story_ids}`, after a new story set replaces
+    the old one.
+  - `project.created`: `{user_id, project_id, question_set}`.
+  - `ideas.generated`: `{user_id, project_id, idea_ids, list_version}`, after the AI
+    replaces a project's post ideas. `idea_ids` are in series order.
+  - `content.generated`: `{user_id, project_id, versions: [{idea_id, version_id,
+    origin}]}`, once per drafting batch (every idea drafted) and once per revision.
+  - `content.saved`: `{user_id, project_id, idea_id, version_id, origin}`, when text
+    written by hand, or by an assistant, becomes an idea's newest version.
+- These come from changes to a user's own database, which can't share a transaction
+  with the outbox. They are recorded just after the change commits, so (unlike
+  `user.registered`) a crash in between can lose one. Delivery after that is the same
+  at-least-once as every async event: deduplicate on `delivery_id`.
+- **`user.deleted`**: `deleted_by` may now be `"self"`, when the account's owner deleted
+  it (`DELETE /api/v2/account`). Purge as before.
+- Fixtures: `fixtures/deliveries/<event>.valid.json` for each new event.
+
 ## 2.1.0
 
 Additions only (CORE-70). A 2.0 plugin keeps working: it answers the new call with

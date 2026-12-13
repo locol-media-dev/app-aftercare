@@ -43,6 +43,23 @@ Return only the revised post, as HTML using p, b, i, ul, ol, li, h1 and h2.
 """
 
 
+def _publish(event: str, model_name: str, **fields) -> None:
+    """Tell plugins, ids only, once the user's file has committed (plugins/outbox.py
+    publish(): never raises, nothing at all with plugins off). Contract 2.2."""
+    from db_manager import get_current_user
+    from plugins import events, outbox
+    outbox.publish(event, getattr(events, model_name)(user_id=get_current_user(), **fields))
+
+
+def _publish_generated(project_id: str, versions: List[DraftVersion]) -> None:
+    """One content.generated for a batch (every idea drafted) or a revision. None when
+    nothing was drafted."""
+    if versions:
+        from plugins.events import DraftRef
+        _publish("content.generated", "ContentGenerated", project_id=project_id,
+                 versions=[DraftRef(idea_id=v.idea_id, version_id=v.id, origin=v.origin) for v in versions])
+
+
 def _problem(status: int, code: str, message: str) -> HTTPException:
     return HTTPException(status_code=status, detail={"code": code, "message": message})
 
@@ -175,14 +192,17 @@ def save_manual(project_id: str, idea_id: str, *, html: str, delta=None,
                            channel_id=channel.get("id") or idea.get("platform", ""),
                            origin=origin, html=clean, delta=ops or _delta_for(clean))
     if not check_base:
-        return repository.insert(version)
-    written, now_current = repository.insert_if_current(version, base_version_id)
-    if not written:
-        raise HTTPException(status_code=409, detail={
-            "code": "stale_version",
-            "message": "This draft changed since you opened it. Reload to see the newest version.",
-            "current_version_id": now_current.id if now_current else None,
-        })
+        version = repository.insert(version)
+    else:
+        written, now_current = repository.insert_if_current(version, base_version_id)
+        if not written:
+            raise HTTPException(status_code=409, detail={
+                "code": "stale_version",
+                "message": "This draft changed since you opened it. Reload to see the newest version.",
+                "current_version_id": now_current.id if now_current else None,
+            })
+    _publish("content.saved", "ContentSaved", project_id=project_id, idea_id=idea_id,
+             version_id=version.id, origin=version.origin)
     return version
 
 
@@ -215,11 +235,13 @@ async def revise(project_id: str, idea_id: str, *, prompt_text: str,
     voice_id = _project_voice_id(project_id)
     html, used_llm = await _write(prompt_text, llm_id, voice_id)
     channel = _channel(idea.get("platform", ""))
-    return repository.insert(DraftVersion(
+    version = repository.insert(DraftVersion(
         id="", project_id=project_id, idea_id=idea_id,
         channel_id=channel.get("id") or idea.get("platform", ""), origin=origin,
         html=html, delta=_delta_for(html), template_id=template_id, llm_id=used_llm,
         voice_id=voice_id, instruction=prompt_text))
+    _publish_generated(project_id, [version])
+    return version
 
 
 def compose_revision(project_id: str, idea_id: str, instruction: str,
@@ -330,4 +352,5 @@ async def draft_batch(project_id: str, idea_ids: List[str], voice_id: Optional[s
             except Exception as e:   # progress is a courtesy; never fail the batch for it
                 logger.warning("Progress report failed: %s", e)
 
+    _publish_generated(project_id, [r["version"] for r in results if r["version"] is not None])
     return results

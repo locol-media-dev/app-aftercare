@@ -1,0 +1,18 @@
+{
+  "body": "{\"event\":\"profile.saved\",\"version\":1,\"delivery_id\":\"00000000-0000-4000-8000-000000000015\",\"occurred_at\":\"2026-10-10T00:00:00+00:00\",\"data\":{\"user_id\":\"0192f000-0000-7000-8000-000000000001\",\"version\":3}}",
+  "description": "A valid profile.saved delivery",
+  "expect": {
+    "contract_compatible": true,
+    "signature_valid": true
+  },
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Aftercare-Contract-Version": "2.2.0",
+    "X-Aftercare-Delivery": "00000000-0000-4000-8000-000000000015",
+    "X-Aftercare-Event": "profile.saved",
+    "X-Aftercare-Signature": "v1=808752be8f45fdc22d4bf09258e75d38b0577ef1fba3d28fdf140abca47757f7",
+    "X-Aftercare-Timestamp": "1791590400"
+  },
+  "signing_secret": "aftercare-plugin-contract-test-only-secret-never-deploy",
+  "verify_at": 1791590430
+}

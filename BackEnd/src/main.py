@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager, suppress
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.concurrency import run_in_threadpool
-from typing import Any, Literal, Optional
+from typing import Any, Optional
 
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -36,6 +36,7 @@ from plugins import ui_actions as plugin_ui_actions
 from plugins import ui_submissions as plugin_ui_submissions
 from plugins.service_api import build_router as build_plugin_router
 from mcp_server import runtime as mcp_runtime
+from api.v2 import account as api_v2_account
 from api.v2 import apps as api_v2_apps
 from api.v2 import campaigns as api_v2_campaigns
 from api.v2 import channels as api_v2_channels
@@ -180,6 +181,13 @@ async def ensure_user_context(user_id: str = Depends(get_current_user_from_token
     # are off: nothing else can place a hold, so the query would always be empty.
     if plugins.enabled() and await run_in_threadpool(holds.has_holds, user_id):
         raise HTTPException(status_code=403, detail="account_on_hold")
+    # A token outlives the account it names (it's a stateless JWT): once the owner
+    # closes the account, refuse it here, before anything could recreate the user's
+    # file (G1, DELETE /api/v2/account). One indexed SELECT on the shared database.
+    from domains.identity import public as identity
+    if not await run_in_threadpool(identity.is_active, user_id):
+        raise HTTPException(status_code=401, detail={"code": "account_gone",
+                                                     "message": "This account no longer exists."})
     set_current_user(user_id)
     # Verify the context was set properly
     current = get_current_user()
@@ -212,23 +220,8 @@ async def ensure_user_context(user_id: str = Depends(get_current_user_from_token
 # POST /api/v2/llms/{id}:test.
 
 
-class StartPageUpdate(BaseModel):
-    # Mirrors user_preferences.ALLOWED_START_PAGES; anything else is a 422.
-    start_page: Literal["home", "hot_list"]
-
-
-@app.get("/api/start-page")
-async def _get_start_page(user_id: str = Depends(ensure_user_context)):
-    """The screen this user lands on after logging in (CORE-47): home or hot_list."""
-    from user_preferences import get_start_page
-    return await run_in_threadpool(get_start_page)
-
-
-@app.put("/api/start-page")
-async def _set_start_page(body: StartPageUpdate, user_id: str = Depends(ensure_user_context)):
-    """Choose the screen to land on after logging in (CORE-47)."""
-    from user_preferences import set_start_page
-    return await run_in_threadpool(set_start_page, body.start_page)
+# GET/PUT /api/start-page moved to /api/v2/account/start-page in step 8
+# (api/v2/account.py), with account self-service.
 
 
 # ---- Assistant access tokens (CORE-34) ---------------------------------------
@@ -302,8 +295,31 @@ async def _save_project(body: SaveProjectRequest, user_id: str = Depends(ensure_
 @app.post("/api/register-user", response_model=RegisterUserResponse)
 @limiter.limit("5/hour")
 async def register_user_endpoint(request: Request, body: RegisterUserRequest):
-    """Register a new user"""
-    return await run_in_threadpool(register_user_db, body)
+    """Register a new user. 200 with the new id (and any holds placed on it).
+
+    A refusal is a problem+json, never a 200 carrying success: false (F-17, ACC-FR-002):
+    422 registration_refused with `reasons` (the built-in checks or a plugin's), 409
+    username_taken, 503 registration_unavailable, or 500 with a log `reference` and no
+    exception text.
+    """
+    result = await run_in_threadpool(register_user_db, body)
+    if result.success:
+        return result
+    raise HTTPException(**_registration_refusal(result))
+
+
+def _registration_refusal(result) -> dict:
+    """The status and problem detail for a registration that didn't complete."""
+    from user_management import REGISTRATION_UNAVAILABLE, USERNAME_TAKEN
+    detail = {"message": result.message, "reasons": list(result.reasons)}
+    if result.error:
+        return {"status_code": 500, "detail": {**detail, "code": "registration_failed",
+                                               "reference": result.error}}
+    if result.message == REGISTRATION_UNAVAILABLE or REGISTRATION_UNAVAILABLE in result.reasons:
+        return {"status_code": 503, "detail": {**detail, "code": "registration_unavailable"}}
+    if result.reasons == [USERNAME_TAKEN]:
+        return {"status_code": 409, "detail": {**detail, "code": "username_taken"}}
+    return {"status_code": 422, "detail": {**detail, "code": "registration_refused"}}
 
 @app.post("/api/login-user", response_model=LoginUserResponse)
 @limiter.limit("10/minute")
@@ -373,6 +389,8 @@ async def _submit_plugin_ui_action(request: Request, plugin: str, action_id: str
 app.include_router(build_plugin_router(limiter))
 # The v2 domains (steps 3-5). Story and idea generation and revise share the LLM limit;
 # the draft batch has the batch limit.
+app.include_router(api_v2_account.build_router(
+    limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key))
 app.include_router(api_v2_story_discovery.build_router(
     limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key,
     llm_limit=LLM_RATE_LIMIT))

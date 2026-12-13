@@ -215,12 +215,24 @@ Every variable below is read by BackEnd only.
 | `user.registration.requested` v1 | sync | `username`, `email`, `password` (only for plugins with `sensitive_fields: [password]`) |
 | `user.registered` v1 | async | `user_id`, `username`, `email`, `holds: [{name, owner}]`, `redeem_links: {hold: url}` (only the recipient's own holds) |
 | `user.hold.lifted` v1 | async | `user_id`, `username`, `email`, `hold`, `lifted_by: plugin\|redemption\|operator`, `remaining_holds` |
-| `user.deleted` v1 | async | `user_id`, `deleted_by`. An account was deleted (§9); purge what you keep about it. No username or email (contract 1.1) |
+| `user.deleted` v1 | async | `user_id`, `deleted_by`. An account was deleted: by a plugin (§9), or by its owner from 👤 Account, when `deleted_by` is `"self"` (contract 2.2). Purge what you keep about it. No username or email (contract 1.1) |
 | `ui.action.submitted` v1 | async, **declarer-only** | `submission_id`, `action`, `user_id`, `username`, `email`, `screen`, `values: {field: text}`. A user sent a plugin's UI action form ([UI actions](#ui-actions)). Delivered only to the plugin that declared the action. **Carries what the user typed**, verbatim and untrusted (contract 1.2) |
 | `app.scanner.configured` v1 | async, **to the owning app_scanner plugin** | `user_id`, `app_id`, `scanner`, `schedule`. Subscribed implicitly by `app_scanner` ([§17](#17-app-scanners), contract 1.4) |
 | `app.scanner.removed` v1 | async, **to the owning app_scanner plugin** | `user_id`, `app_id`, `scanner` (contract 1.4) |
 | `app.deleted` v1 | async, **to every app_scanner plugin** | `user_id`, `app_id` (contract 1.4) |
 | `user.hold.link_reissued` v1 | async, **owner-only** | `user_id`, `username`, `email`, `hold`, `redeem_links: {hold: url}`. The account owner asked for a fresh link from the login screen. Delivered only to the plugin owning `hold`; core minted the link (contract 1.1) |
+| `profile.saved` v1 | async | `user_id`, `version`. The business profile was saved (contract 2.2) |
+| `stories.generated` v1 | async | `user_id`, `set_id`, `story_ids`. A new set of story ideas replaced the old one (contract 2.2) |
+| `project.created` v1 | async | `user_id`, `project_id`, `question_set` (contract 2.2) |
+| `ideas.generated` v1 | async | `user_id`, `project_id`, `idea_ids` (series order), `list_version`. The AI replaced a project's post ideas (contract 2.2) |
+| `content.generated` v1 | async | `user_id`, `project_id`, `versions: [{idea_id, version_id, origin}]`. Once per drafting batch (each idea drafted) and once per revision (contract 2.2) |
+| `content.saved` v1 | async | `user_id`, `project_id`, `idea_id`, `version_id`, `origin`. Text written by hand, or by an assistant, became an idea's newest version (contract 2.2) |
+
+The six content events carry **ids only**: no survey answer, story, idea or draft text
+travels. They come from REST and MCP alike. They're recorded just after the user's own
+database commits (the outbox lives in the shared one, so the two can't share a
+transaction), which means a crash in between can lose one; after that, delivery is the
+usual at-least-once. Deduplicate on `delivery_id`.
 
 Every delivery is a `POST` with this body (JSON Schemas in
 [`plugin-contract/schemas/`](../plugin-contract/schemas/)):

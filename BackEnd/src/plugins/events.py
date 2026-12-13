@@ -100,7 +100,8 @@ class HoldLinkReissued(BaseModel):
 class UserDeleted(BaseModel):
     """An account was deleted. Only the id: subscribers key their own data by it, and purge."""
     user_id: str
-    deleted_by: str = Field(description="The plugin that requested it.")
+    deleted_by: str = Field(description="The plugin that requested it, or \"self\" when the "
+                                        "account's owner deleted it (contract 2.2).")
 
 
 class UiActionSubmitted(BaseModel):
@@ -228,6 +229,66 @@ class AppDeleted(BaseModel):
     app_id: str
 
 
+# ---- content events (contract 2.2, 04a §3 G3, API-GAP-27) -------------------
+# What a user made, as ids only: a plugin that wants the text asks for it through the
+# plugin service API, scoped by its token, or doesn't get it. Published after the user's
+# own file has committed, on a separate shared-database transaction (plugins/outbox.py
+# publish()), from the domain services, so the REST routes and MCP tools both emit them.
+
+class ProfileSaved(BaseModel):
+    """The business profile was saved (some answers changed)."""
+    user_id: str
+    version: int = Field(description="The profile's version after the save.")
+
+
+class StoriesGenerated(BaseModel):
+    """A new set of story ideas replaced the old one."""
+    user_id: str
+    set_id: str
+    story_ids: list[str]
+
+
+class ProjectCreated(BaseModel):
+    """A campaign project was created."""
+    user_id: str
+    project_id: str
+    question_set: str = Field(description="The question set's name, fixed at creation.")
+
+
+class IdeasGenerated(BaseModel):
+    """The AI broke a project into post ideas, replacing any it had."""
+    user_id: str
+    project_id: str
+    idea_ids: list[str] = Field(description="In series order; the first introduces the series.")
+    list_version: int
+
+
+class DraftRef(BaseModel):
+    idea_id: str
+    version_id: str
+    origin: str = Field(description="generated, revised, ... (the draft version's origin).")
+
+
+class ContentGenerated(BaseModel):
+    """The AI wrote drafts: a batch (one entry per idea drafted) or one revision."""
+    user_id: str
+    project_id: str
+    versions: list[DraftRef]
+
+
+class ContentSaved(BaseModel):
+    """A draft written by hand (or by an assistant) became an idea's newest version."""
+    user_id: str
+    project_id: str
+    idea_id: str
+    version_id: str
+    origin: str
+
+
+CONTENT_EVENTS = ("profile.saved", "stories.generated", "project.created", "ideas.generated",
+                  "content.generated", "content.saved")
+
+
 # ---- catalogue --------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -272,6 +333,13 @@ CATALOGUE: dict[str, EventSpec] = {
         EventSpec("app.scanner.configured", 1, frozenset({ASYNC}), AppScannerConfigured, declarer_only=True),
         EventSpec("app.scanner.removed", 1, frozenset({ASYNC}), AppScannerRemoved, declarer_only=True),
         EventSpec("app.deleted", 1, frozenset({ASYNC}), AppDeleted, declarer_only=True),
+        # Contract 2.2. Added last so the existing fixtures keep their delivery ids.
+        EventSpec("profile.saved", 1, frozenset({ASYNC}), ProfileSaved),
+        EventSpec("stories.generated", 1, frozenset({ASYNC}), StoriesGenerated),
+        EventSpec("project.created", 1, frozenset({ASYNC}), ProjectCreated),
+        EventSpec("ideas.generated", 1, frozenset({ASYNC}), IdeasGenerated),
+        EventSpec("content.generated", 1, frozenset({ASYNC}), ContentGenerated),
+        EventSpec("content.saved", 1, frozenset({ASYNC}), ContentSaved),
     )
 }
 

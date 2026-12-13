@@ -133,6 +133,27 @@ def enqueue(event: str, data: BaseModel, conn, recipient: Optional[str] = None) 
 
 # ---- delivery loop ----------------------------------------------------------
 
+def publish(event: str, data: BaseModel) -> int:
+    """Enqueue `event` on its own shared-database transaction, for a change that has
+    already committed somewhere else (the user's own file). Never raises.
+
+    The content events (contract 2.2) come from writes to the per-user database, which
+    can't share a transaction with the shared one. So, unlike enqueue() on the caller's
+    connection, this is "after commit": if the process dies between the user's write and
+    this call, the event is lost (the write isn't). A failure here is logged and the
+    request carries on: a plugin must never cost the user what they just did
+    (CLAUDE.md §4.7). With plugins off it does nothing, not even open the database.
+    """
+    if not plugins.enabled():
+        return 0
+    try:
+        with shared_db.connection() as conn:
+            return enqueue(event, data, conn)
+    except Exception as e:
+        print(f"[PLUGINS] couldn't record {event}: {type(e).__name__}")
+        return 0
+
+
 def _finish(row_id: int, status: str, attempts: int, error, next_attempt_at: float) -> None:
     with shared_db.connection() as conn:
         conn.execute(
