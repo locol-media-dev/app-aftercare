@@ -7,6 +7,9 @@ The forms are anonymous in the DOM, but their submit buttons are keyed
 """
 from __future__ import annotations
 
+import time
+from collections import deque
+
 from playwright.sync_api import Locator, Page, expect
 
 import config
@@ -15,6 +18,30 @@ from .streamlit_app import StreamlitPage, StreamlitRegion
 
 LOGIN_FORM = ".st-key-FormSubmitter-login_form-Login"
 REGISTER_FORM = ".st-key-FormSubmitter-registration_form-Register"
+
+#: Web's message when BackEnd's login limit refuses (Web/src/main.py TOO_MANY_ATTEMPTS).
+TOO_MANY_ATTEMPTS = "Too many attempts"
+
+# When each recent login was sent, for every LoginPage in this process: the app's limit
+# is per IP, not per browser context, so the pace has to be shared.
+_recent_logins: deque[float] = deque()
+
+
+def _pace_logins() -> None:
+    """Wait, if needed, so this run stays under config.LOGINS_PER_MINUTE.
+
+    A sliding 60-second window, like the app's own limiter. Waiting costs a few
+    seconds now and then; hitting the limit costs a failed test.
+    """
+    limit = max(1, config.LOGINS_PER_MINUTE)
+    while True:
+        now = time.monotonic()
+        while _recent_logins and now - _recent_logins[0] >= 60:
+            _recent_logins.popleft()
+        if len(_recent_logins) < limit:
+            _recent_logins.append(now)
+            return
+        time.sleep(60 - (now - _recent_logins[0]) + 0.5)
 
 
 class LoginPage(StreamlitPage):
@@ -60,15 +87,51 @@ class LoginPage(StreamlitPage):
         return self.main.button_by_key("FormSubmitter-login_form-Login")
 
     def login(self, username: str | None = None, password: str | None = None) -> None:
-        """Sign in and wait for the authenticated home page."""
-        self.open_login_tab()
-        self.username.fill(username if username is not None else config.USERNAME)
-        self.password.fill(password if password is not None else config.PASSWORD)
-        self.login_button.click()
-        self.wait_until_idle()
+        """Sign in and wait for the authenticated home page.
+
+        If the app refuses, this fails at once with the app's own message instead of
+        a timeout further on. It blanks the password field first: Playwright's
+        failure output includes an accessibility snapshot of the page, and that
+        snapshot would otherwise print the typed password.
+
+        If the app's login limit refuses ("Too many attempts"), this waits a minute
+        and tries once more. The pace in _pace_logins should prevent that, but other
+        clients on the same IP count against the same limit.
+        """
+        user = username if username is not None else config.USERNAME
+        secret = password if password is not None else config.PASSWORD
+        # Any message but success: "Login successful!" shows for a moment before the
+        # signed-in page replaces the form.
+        refusal = self.main.root.locator(
+            '[data-testid^="stAlertContent"]:not([data-testid="stAlertContentSuccess"])').first
+        for attempt in (1, 2):
+            self._send_login(user, secret)
+            # Signed in means the form has gone. Not "Welcome back,": an account whose
+            # start page is the Hot List never shows the home page.
+            deadline = time.monotonic() + config.DEFAULT_TIMEOUT / 1000
+            message = None
+            while time.monotonic() < deadline:
+                if not self.login_button.is_visible():
+                    return
+                if refusal.is_visible():
+                    message = " ".join(refusal.inner_text().split())
+                    break
+                time.sleep(0.25)
+            self.password.fill("")
+            if message is None:
+                raise AssertionError(f"Login as {user}: the form neither went away nor "
+                                     "showed a message")
+            if attempt == 1 and TOO_MANY_ATTEMPTS in message:
+                time.sleep(61)
+                continue
+            raise AssertionError(f"Login as {user} was refused: {message}")
 
     def submit_login(self, username: str = "", password: str = "") -> None:
         """Submit the login form without expecting it to succeed."""
+        self._send_login(username, password)
+
+    def _send_login(self, username: str, password: str) -> None:
+        _pace_logins()
         self.open_login_tab()
         self.username.fill(username)
         self.password.fill(password)

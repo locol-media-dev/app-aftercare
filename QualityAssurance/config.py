@@ -23,6 +23,11 @@ API_URL = _env("QA_API_URL", "http://localhost:8000").rstrip("/")
 USERNAME = _env("QA_USERNAME", "user01")
 PASSWORD = _env("QA_PASSWORD", "user01")
 
+# Logins per minute the suite allows itself. BackEnd limits /api/login-user to 10 a
+# minute per IP (main.py, slowapi), and a full run signs in about once per test, so
+# without a pace the later tests hit "Too many attempts". Below the limit for headroom.
+LOGINS_PER_MINUTE = int(_env("QA_LOGINS_PER_MINUTE", "8"))
+
 # Milliseconds. Streamlit reruns the whole script on every interaction, so even
 # trivial clicks involve a websocket round trip.
 DEFAULT_TIMEOUT = int(_env("QA_TIMEOUT_MS", "15000"))

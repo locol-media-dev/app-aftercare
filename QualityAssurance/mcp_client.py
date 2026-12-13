@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -23,6 +24,13 @@ import config
 MCP_URL = f"{config.API_URL}/api/mcp"
 ACCEPT = "application/json, text/event-stream"
 _ids = itertools.count(1)
+
+#: The start of the app's answer when a token goes over AFTERCARE_MCP_RATE_LIMIT
+#: (BackEnd mcp_server/context.py MCP_LIMITED; 120 a minute per token by default).
+MCP_LIMITED = "Too many requests from this assistant"
+#: How long raw_call waits before trying a limited call again, and how many times.
+LIMITED_WAIT_S = 20
+LIMITED_RETRIES = 3
 
 
 class McpError(AssertionError):
@@ -109,6 +117,16 @@ class McpClient:
     # ---- tools ---------------------------------------------------------------
 
     def raw_call(self, tool: str, **arguments) -> dict:
+        """One tool call. If the app's per-token limit refuses it, wait and send it again.
+
+        A full run makes a few hundred calls with one token, so the later tests can
+        reach the limit. A limited call did nothing, so sending it again is safe.
+        """
+        for _ in range(LIMITED_RETRIES):
+            result = self.rpc("tools/call", {"name": tool, "arguments": arguments})
+            if not (result.get("isError") and MCP_LIMITED in text_of(result)):
+                return result
+            time.sleep(LIMITED_WAIT_S)
         return self.rpc("tools/call", {"name": tool, "arguments": arguments})
 
     def call(self, tool: str, **arguments) -> Any:

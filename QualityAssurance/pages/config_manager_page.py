@@ -113,6 +113,22 @@ class ConfigManagerPage(StreamlitPage):
                 names.append(_llm_name_from_header(text.split("🤖 ", 1)[1]))
         return names
 
+    def provided_llms_in_use(self) -> list[tuple[str, bool]]:
+        """(label, automatic) for each plugin-provided model marked in use (CORE-53).
+
+        These are under "Provided by plugins", above the LLM rows. `automatic` is
+        True for "(in use, provided automatically)": the plugin is the user's
+        default because nothing was chosen.
+        """
+        lines = (self.main.root.locator('[data-testid="stMarkdown"]')
+                 .filter(has_text="🔌 ").filter(has_text="(in use"))
+        found = []
+        for i in range(lines.count()):
+            text = " ".join(lines.nth(i).inner_text().split())
+            label = text.split("🔌 ", 1)[1].split(" (in use", 1)[0].strip()
+            found.append((label, "provided automatically" in text))
+        return found
+
     # ---- 📺 Channels -------------------------------------------------------
 
     def channel_names(self) -> list[str]:

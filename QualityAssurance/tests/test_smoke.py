@@ -95,7 +95,16 @@ def test_exactly_one_llm_is_in_use_and_it_is_the_default(logged_in: HomePage):
     logged_in.nav.go_to_config_manager()
     config_page.wait_until_loaded()
     config_page.open_llms()
-    assert config_page.in_use_llms() == ["App Aftercare Default"]
+    rows = config_page.in_use_llms()
+    provided = config_page.provided_llms_in_use()
+    assert len(rows) + len(provided) == 1, f"in use: rows {rows}, provided {provided}"
+    if provided:
+        # An LLM-provider plugin that is ready is the default for its owner, and Config
+        # Manager says so (CORE-53). Only an automatic choice counts as "the default".
+        label, automatic = provided[0]
+        assert automatic, f"{label} is in use but was chosen, not the default"
+    else:
+        assert rows == ["App Aftercare Default"]
 
 
 @pytest.mark.skipif(os.environ.get("QA_EXPECT_PROFILE") != "personal",

@@ -113,6 +113,7 @@ code:
 | `QA_WEB_URL` | `http://localhost:8501` | The Streamlit app |
 | `QA_API_URL` | `http://localhost:8000` | BackEnd, which also serves the Content Editor under `/www` |
 | `QA_USERNAME` / `QA_PASSWORD` | `user01` / `user01` | The account every test and script signs in as, and the one `register_user.py` creates. `--username` / `--password` override it for that script alone |
+| `QA_LOGINS_PER_MINUTE` | `8` | How many logins a run sends per minute. BackEnd allows 10 a minute per IP, so a full run paces itself below that, and a login it still refuses for that reason is tried once more after a minute. A refused login fails at once with the app's message, and the password field is blanked first so failure output never shows it |
 | `QA_TIMEOUT_MS` | `15000` | Ordinary waits. **Set `60000` for the scripts**: on a project with a dozen or more ideas the insights screen can take longer than 15s to settle |
 | `QA_LLM_TIMEOUT_MS` | `240000` | Waits on AI calls. Keep it above BackEnd's `AFTERCARE_LLM_REQUEST_TIMEOUT` (180s) so a backend timeout surfaces as the app's own error rather than as a Playwright one |
 

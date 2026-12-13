@@ -219,10 +219,15 @@ class MyAppsPage(StreamlitPage):
         expect(self.page.locator('[role="dialog"]')).to_have_count(0)
 
     def view(self, name: str) -> StreamlitRegion:
-        """📄: the run view of the row's latest run."""
+        """📄: the run view of the row's latest run.
+
+        Opening it can write the run's first AI reading ("What happened") in the same
+        rerun, so it waits as long as an AI call may take. With Claude Code that's
+        often over a minute.
+        """
         self._row_button(name, "view").click()
         expect(self.dialog()).to_be_visible()
-        self.wait_until_idle()
+        self.wait_until_idle(timeout=config.LLM_TIMEOUT)
         return self.dialog_region()
 
     def wait_for_reading(self, timeout_ms: int | None = None) -> str:
