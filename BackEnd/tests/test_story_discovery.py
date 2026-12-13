@@ -39,6 +39,11 @@ def api(registered_user, jwt_keys):
     return http
 
 
+def _pv(api):
+    """If-Match with the profile's current version: a PATCH needs it (A-006)."""
+    return {"If-Match": f'"{api.get('/api/v2/profile').json()['version']}"'}
+
+
 @pytest.fixture
 def fake_stories(monkeypatch):
     state = {"raw": None, "prompts": [], "titles": ["Why I bake", "The oven fire"]}
@@ -73,16 +78,16 @@ def test_a_new_profile_is_empty_at_version_0(api):
 
 def test_patch_merges_answers_and_bumps_the_version(api):
     """BIZ-FR-002: only the answers sent change."""
-    r = api.patch("/api/v2/profile", json={"answers": {"business_name": "Hill Bakery"}})
+    r = api.patch("/api/v2/profile", json={"answers": {"business_name": "Hill Bakery"}}, headers=_pv(api))
     assert r.status_code == 200 and r.json()["version"] == 1
-    r = api.patch("/api/v2/profile", json={"answers": {"industry": "Food & Beverage"}})
+    r = api.patch("/api/v2/profile", json={"answers": {"industry": "Food & Beverage"}}, headers=_pv(api))
     assert r.json()["answers"] == {"business_name": "Hill Bakery", "industry": "Food & Beverage"}
     assert r.headers["ETag"] == '"2"'
 
 
 def test_unknown_question_is_refused_and_nothing_saved(api):
     """F-06 (L-17, API-GAP-06)."""
-    r = api.patch("/api/v2/profile", json={"answers": {"business_name": "x", "no_such_question": "y"}})
+    r = api.patch("/api/v2/profile", json={"answers": {"business_name": "x", "no_such_question": "y"}}, headers=_pv(api))
     assert r.status_code == 422 and r.json()["code"] == "invalid_answers"
     assert "no_such_question" in r.json()["detail"]["message"]
     assert _profile(api).json()["answers"] == {}
@@ -90,7 +95,7 @@ def test_unknown_question_is_refused_and_nothing_saved(api):
 
 def test_wrong_kinds_of_answer_are_refused(api):
     r = api.patch("/api/v2/profile", json={"answers": {"industry": "Not an option",
-                                                        "business_goals": "Brand Awareness"}})
+                                                        "business_goals": "Brand Awareness"}}, headers=_pv(api))
     assert r.status_code == 422 and len(r.json()["detail"]["problems"]) == 2
 
 
@@ -106,29 +111,29 @@ def test_a_stale_save_is_refused(api):
 
 
 def test_null_blank_and_placeholder_clear_an_answer(api):
-    api.patch("/api/v2/profile", json={"answers": COMPLETE})
+    api.patch("/api/v2/profile", json={"answers": COMPLETE}, headers=_pv(api))
     r = api.patch("/api/v2/profile", json={"answers": {"business_name": None, "business_description": "  ",
-                                                        "industry": "Select Industry"}})
+                                                        "industry": "Select Industry"}}, headers=_pv(api))
     assert r.status_code == 200
     answers = r.json()["answers"]
     assert not {"business_name", "business_description", "industry"} & set(answers)
 
 
 def test_extra_body_fields_are_refused(api):
-    assert api.patch("/api/v2/profile", json={"answers": {}, "survey_data": {}}).status_code == 422
+    assert api.patch("/api/v2/profile", json={"answers": {}, "survey_data": {}}, headers=_pv(api)).status_code == 422
 
 
 def test_completeness_follows_the_required_questions(api):
     """BR-BIZ-03."""
-    r = api.patch("/api/v2/profile", json={"answers": COMPLETE})
+    r = api.patch("/api/v2/profile", json={"answers": COMPLETE}, headers=_pv(api))
     assert r.json()["completeness"]["complete"] is True
-    r = api.patch("/api/v2/profile", json={"answers": {"target_audience": None}})
+    r = api.patch("/api/v2/profile", json={"answers": {"target_audience": None}}, headers=_pv(api))
     missing = r.json()["completeness"]["required_unanswered"]
     assert r.json()["completeness"]["complete"] is False and missing
 
 
 def test_questionnaire_lists_pages_with_answers(api):
-    api.patch("/api/v2/profile", json={"answers": {"business_name": "Hill Bakery"}})
+    api.patch("/api/v2/profile", json={"answers": {"business_name": "Hill Bakery"}}, headers=_pv(api))
     body = api.get("/api/v2/questionnaires/business").json()
     assert len(body["pages"]) == 4
     first = {q["question_id"]: q["answer"] for q in body["pages"][0]["questions"]}
@@ -149,7 +154,7 @@ def test_profile_summary_labels_every_answer(user_db):
 
 def test_stories_need_a_complete_profile(api, fake_stories):
     """F-14 (BR-BIZ-03): 422 profile_incomplete, and no AI call."""
-    api.patch("/api/v2/profile", json={"answers": {"business_name": "Only one answer"}})
+    api.patch("/api/v2/profile", json={"answers": {"business_name": "Only one answer"}}, headers=_pv(api))
     r = api.post("/api/v2/stories:generate", json={"confirm_replace": True})
     assert r.status_code == 422 and r.json()["code"] == "profile_incomplete"
     assert not fake_stories["prompts"]
@@ -157,7 +162,7 @@ def test_stories_need_a_complete_profile(api, fake_stories):
 
 def test_generate_reads_the_stored_profile_and_replaces_only_with_confirm(api, fake_stories):
     """F-14 (BR-STORY-04), L-04: the prompt is the stored profile; a set is replaced only on confirm."""
-    api.patch("/api/v2/profile", json={"answers": {**COMPLETE, "hobby_communities": "Bread forum"}})
+    api.patch("/api/v2/profile", json={"answers": {**COMPLETE, "hobby_communities": "Bread forum"}}, headers=_pv(api))
     r = api.post("/api/v2/stories:generate", json={})
     assert r.status_code == 200 and [s["title"] for s in r.json()["items"]] == ["Why I bake", "The oven fire"]
     assert "Bread forum" in fake_stories["prompts"][-1]
@@ -175,7 +180,7 @@ def test_generate_reads_the_stored_profile_and_replaces_only_with_confirm(api, f
 
 
 def test_an_unreadable_reply_changes_nothing(api, fake_stories):
-    api.patch("/api/v2/profile", json={"answers": COMPLETE})
+    api.patch("/api/v2/profile", json={"answers": COMPLETE}, headers=_pv(api))
     api.post("/api/v2/stories:generate", json={})
     fake_stories["raw"] = "not json"
     r = api.post("/api/v2/stories:generate", json={"confirm_replace": True})
@@ -220,7 +225,7 @@ def test_every_business_answer_reaches_the_idea_prompt(api, monkeypatch):
 
     monkeypatch.setattr(brainstorm_agent, "brainstorm_agent_create", lambda llm: Agent())
     answers = {**COMPLETE, "unique_approach": "UNIQUETOKEN", "hobby_communities": "HOBBYTOKEN"}
-    api.patch("/api/v2/profile", json={"answers": answers})
+    api.patch("/api/v2/profile", json={"answers": answers}, headers=_pv(api))
     pid = api.post("/api/v2/projects", json={"name": "P", "question_set": "Tell your story"}).json()["id"]
     assert api.post(f"/api/v2/projects/{pid}/ideas:generate", json={}).status_code == 200
     for value in ("Hill Bakery", "Sourdough and pastries", "UNIQUETOKEN", "HOBBYTOKEN"):
@@ -229,7 +234,7 @@ def test_every_business_answer_reaches_the_idea_prompt(api, monkeypatch):
 
 def test_a_story_project_is_prefilled_from_the_profile(api, fake_stories):
     """CORE-38: the Generated Story survey's q1 is the profile summary, q2 the story."""
-    api.patch("/api/v2/profile", json={"answers": COMPLETE})
+    api.patch("/api/v2/profile", json={"answers": COMPLETE}, headers=_pv(api))
     story = api.post("/api/v2/stories:generate", json={}).json()["items"][0]
     r = api.post("/api/v2/projects", json={"question_set": "Generated Story", "story_idea_id": story["id"]})
     assert r.status_code == 201 and r.json()["prefilled"] is True and r.json()["name"] == "Why I bake"

@@ -5,13 +5,12 @@ import asyncio
 import pytest
 from fastapi import HTTPException
 
-import config_manager
+from domains.llm import public as llms
 from llm_selection import get_selection, resolve_pipeline_llm_id, set_selection
-from models import LLMConfig
 
 
 def _add_llm(llm_id="claude-x", key="sk-test", url=""):
-    config_manager.create_llm(LLMConfig(id=llm_id, name=llm_id, APIstyle="claude",
+    llms.create_llm(dict(id=llm_id, name=llm_id, APIstyle="claude",
                                         APIkey=key, APIurl=url, model="m"))
 
 
@@ -33,13 +32,13 @@ def test_choose_and_resolve(user_db):
 def test_deleted_choice_falls_back_and_says_so(user_db):
     _add_llm()
     set_selection("claude-x")
-    config_manager.delete_llm("claude-x")
+    llms.delete_llm("claude-x")
     assert resolve_pipeline_llm_id() == "default"
     assert get_selection()["chosen_was_deleted"] is True
 
 
 def test_both_gone_still_returns_default_for_the_404(user_db):
-    config_manager.delete_llm("default")
+    llms.delete_llm("default")
     assert resolve_pipeline_llm_id() == "default"
     assert get_selection()["exists"] is False
 

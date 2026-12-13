@@ -6,14 +6,15 @@ compatibility shims: the whole-survey save, the story generation that took the s
 from the client, and the "open agent" check that retained nothing. Everything is
 decided in domains/story_discovery/service.py; this module only maps HTTP to it.
 
-PATCH /profile takes only the answers that change and an optional If-Match with the
-version from GET (412 when stale). Each read and write returns the version in an ETag.
+PATCH /profile takes only the answers that change and If-Match with the version from
+GET (428 without it, 412 when stale). Each read and write returns the version in an ETag.
 """
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from api.v2.common import require_if_match
 from domains.story_discovery import public as story_discovery
 
 
@@ -43,9 +44,10 @@ def build_router(*, limiter, ensure_user_context, user_key, llm_limit: str) -> A
 
     @router.patch("/profile")
     def save_profile(body: ProfilePatchBody, response: Response,
-                     if_match: Optional[str] = Header(None),
+                     if_match: str = Depends(require_if_match),
                      user_id: str = Depends(ensure_user_context)):
-        """Save some answers. 422 invalid_answers (nothing saved), 412 version_mismatch."""
+        """Save some answers. 428 without If-Match, 422 invalid_answers (nothing saved),
+        412 version_mismatch."""
         return _etag(response, story_discovery.save_answers(body.answers, if_match))
 
     @router.get("/questionnaires/business")

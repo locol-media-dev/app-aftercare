@@ -67,24 +67,27 @@ fetch('/api/v2/projects', {
     }
     );
 
-fetch('/api/get-channels/', {
+fetch('/api/v2/channels', {
   method: 'GET',
   headers: getAPIHeaders()
   }).then(res => res.json())
-  .then(res => {
+  .then(body => {
+      const res = (body.items || []).map(c => ({ id: c.id, name: c.name }));
       channelDropdown = new Dropdown('locol-channel',doNothing, refreshPromptList, res,readOnly=true);
   }
   );
 
-fetch('/api/get-llms/', {
+// The user's LLMs plus the provider-plugin LLMs they can use now (CORE-53).
+fetch('/api/v2/llms?include_providers=true', {
   method: 'GET',
   headers: getAPIHeaders()
   }).then(res => res.json())
-  .then(res => {
-      llmDropdown = new Dropdown('locol-llm',doNothing, openSelectedLLM, res, readOnly=true);
+  .then(body => {
+      const res = (body.items || []).map(l => ({ id: l.id, name: l.name, model: l.model }));
+      llmDropdown = new Dropdown('locol-llm',doNothing, doNothing, res, readOnly=true);
       // Start on the LLM the user chose for generation in Config Manager (CORE-23).
       // An item's own history still wins: setLLMAndChannelSelections() overrides this.
-      return fetch('/api/llm-selection', { method: 'GET', headers: getAPIHeaders() })
+      return fetch('/api/v2/llm-selection', { method: 'GET', headers: getAPIHeaders() })
         .then(r => r.ok ? r.json() : null)
         .then(selection => {
           if (selection && selection.llm_id) {
@@ -98,16 +101,8 @@ fetch('/api/get-llms/', {
   }
   );
 
-  function openSelectedLLM(selected) {
-    fetch(`/api/open-llm/${llmDropdown.selectedEntry}`, {
-      method: 'GET',
-      headers: getAPIHeaders()
-      }).then(res => res.json())
-      .then(res => {
-          
-      }
-      );
-  }
+  // Choosing an LLM used to call /api/open-llm/{id}, which built an agent and said
+  // nothing the editor used. It is gone (v2); POST /api/v2/llms/{id}:test checks one.
 
 function doNothing() {
   return 

@@ -1,8 +1,6 @@
 import re
-import sqlite3
-from sqlite3 import Error
-import json
-from db_manager import get_db_connection
+
+from domains.channels import repository
 
 def prompt_rag(question,context):
     template = f"""
@@ -42,23 +40,7 @@ def templates_for_channel(channel_id: str) -> list:
     assistant's revise picks from them. Before step 6 the route returned this as a JSON
     *string* inside the JSON body, with each template's tags a JSON string again
     (TMPL-API-001, benchmark A-027)."""
-    conn = get_db_connection()
-    conn.row_factory = sqlite3.Row
-    sql = """
-        SELECT p.id, p.name, p.template, JSON_GROUP_ARRAY(t.tag) AS tag_array
-          FROM prompts p
-          JOIN prompt_tags t ON t.prompt_id = p.id
-         WHERE p.id IN (SELECT pt.prompt_id FROM prompt_tags pt
-                         WHERE pt.tag IN (SELECT tag FROM channel_tags WHERE channel_id = ?))
-         GROUP BY p.id, p.name, p.template
-         ORDER BY p.name
-    """
-    try:
-        rows = conn.execute(sql, [channel_id]).fetchall()
-    finally:
-        conn.close()
-    return [{"id": r["id"], "name": r["name"], "template": r["template"],
-             "tags": json.loads(r["tag_array"] or "[]")} for r in rows]
+    return repository.templates_for_channel(channel_id)
 
 # Tag conventions for drafting templates (CORE-28). Any other tag - a channel's own name
 # tag, a category such as Social/Owned, or tone:... - marks an editor template instead.
@@ -132,56 +114,15 @@ def resolve_draft_template(platform):
         or (None, False) when neither a channel template nor the fallback exists.
     """
     platform = (platform or "").strip()
-    conn = get_db_connection()
-    conn.row_factory = sqlite3.Row
-    try:
-        cur = conn.cursor()
-        candidates = {platform.lower()} if platform else set()
-        if platform:
-            cur.execute(
-                "SELECT id, name FROM channels WHERE lower(name) = lower(?) OR lower(id) = lower(?)",
-                (platform, platform),
-            )
-            for row in cur.fetchall():
-                candidates.add((row["id"] or "").lower())
-                candidates.add((row["name"] or "").lower())
-
-        tags = [f"platform:{c}" for c in candidates if c]
-        if tags:
-            placeholders = ",".join("?" * len(tags))
-            cur.execute(
-                f"""
-                SELECT p.id, p.name, p.template,
-                       MAX(CASE WHEN t2.tag = ? THEN 1 ELSE 0 END) AS is_primary
-                FROM prompts p
-                JOIN prompt_tags t ON t.prompt_id = p.id
-                LEFT JOIN prompt_tags t2 ON t2.prompt_id = p.id
-                WHERE lower(t.tag) IN ({placeholders})
-                GROUP BY p.id, p.name, p.template
-                ORDER BY is_primary DESC, p.id ASC
-                LIMIT 1;
-                """,
-                [PRIMARY_DRAFT_TAG, *tags],
-            )
-            row = cur.fetchone()
-            if row:
-                return {"id": row["id"], "name": row["name"], "template": row["template"]}, False
-
-        cur.execute(
-            """
-            SELECT p.id, p.name, p.template FROM prompts p
-            JOIN prompt_tags t ON t.prompt_id = p.id
-            WHERE t.tag = ?
-            ORDER BY p.id ASC LIMIT 1;
-            """,
-            (GENERIC_PLATFORM_TAG,),
-        )
-        row = cur.fetchone()
-        if row:
-            return dict(row), True
-        return None, False
-    except Error as e:
-        print(f"Error resolving drafting template for platform {platform}: {e}")
-        return None, False
-    finally:
-        conn.close()
+    candidates = {platform.lower()} if platform else set()
+    if platform:
+        for row in repository.channel_ids_named(platform):
+            candidates.add((row["id"] or "").lower())
+            candidates.add((row["name"] or "").lower())
+    found = repository.template_tagged([f"platform:{c}" for c in candidates if c], PRIMARY_DRAFT_TAG)
+    if found:
+        return found, False
+    fallback = repository.template_with_tag(GENERIC_PLATFORM_TAG)
+    if fallback:
+        return fallback, True
+    return None, False

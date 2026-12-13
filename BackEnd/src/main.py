@@ -16,21 +16,14 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from jwt_auth import get_current_user_from_token, get_user_from_header
 
-from models import SaveProjectRequest,LLMConfig,LLMConfigUpdate,ChannelConfig,ChannelConfigUpdate,PromptConfig,PromptConfigUpdate
-from config_manager import (
-    get_all_llms, create_llm, update_llm, delete_llm,
-    get_all_channels, create_channel, update_channel, delete_channel,
-    get_all_prompts, create_prompt, update_prompt, delete_prompt
-)
+from models import SaveProjectRequest
 from user_models import (
     RegisterUserRequest, RegisterUserResponse, LoginUserRequest, LoginUserResponse,
     HoldInfo, RedeemHoldRequest, RedeemHoldResponse,
     ResendHoldLinkRequest, ResendHoldLinkResponse,
 )
-from rag_run import content_agent_create
-from brainstorm_agent import brainstorm_agent_create
 from user_management import register_user as register_user_db, login_user as login_user_db
-from db_manager import set_current_user, get_current_user, get_db_connection, ensure_user_defaults_seeded
+from db_manager import set_current_user, get_current_user, ensure_user_defaults_seeded
 import shared_db
 import holds
 import plugins
@@ -48,9 +41,10 @@ from api.v2 import campaigns as api_v2_campaigns
 from api.v2 import channels as api_v2_channels
 from api.v2 import defaults as api_v2_defaults
 from api.v2 import drafting as api_v2_drafting
+from api.v2 import features as api_v2_features
+from api.v2 import llms as api_v2_llms
 from api.v2 import story_discovery as api_v2_story_discovery
 from api.v2 import voices as api_v2_voices
-from buttons_handler import get_channels,get_llms
 
 
 @asynccontextmanager
@@ -211,57 +205,11 @@ async def ensure_user_context(user_id: str = Depends(get_current_user_from_token
 # /api/persist-projects/ (E-007, the replace-the-whole-list save), /api/get-projects/,
 # /api/persist-items/ and /api/get-items/{parent} are gone. The editor lists post ideas.
 
-@app.get("/api/get-channels/")
-async def _get_channels(user_id: str = Depends(ensure_user_context)):
-    return get_channels()
-
-@app.get("/api/get-llms/")
-async def _get_llms(user_id: str = Depends(ensure_user_context)):
-    # The Content Editor's LLM dropdown. Provider-plugin LLMs the user can use right
-    # now are listed after their own rows (CORE-53), so a re-prompt can pick one, and
-    # the dropdown can start on one when it is the LLM in use.
-    from starlette.concurrency import run_in_threadpool
-    from plugins.llm_provider import provided_llms
-    rows = get_llms()
-    for provider in await run_in_threadpool(provided_llms, user_id):
-        if provider.get("usable"):
-            rows += [{"id": m["id"], "name": m["label"], "model": m["model"]} for m in provider["models"]]
-    return rows
-
-
-class LLMSelectionUpdate(BaseModel):
-    llm_id: str = Field(..., min_length=1, max_length=200)
-
-
-@app.get("/api/llm-selection")
-async def _get_llm_selection(user_id: str = Depends(ensure_user_context)):
-    """Which LLM the pipeline uses for this user (CORE-23, CORE-53). Never returns a key."""
-    from starlette.concurrency import run_in_threadpool
-    from llm_selection import get_selection
-    # May ask a provider plugin for its status (a blocking call of up to 3 s), so it
-    # runs off the event loop. The user ContextVar is copied into the worker.
-    return await run_in_threadpool(get_selection)
-
-
-@app.put("/api/llm-selection")
-async def _set_llm_selection(body: LLMSelectionUpdate, user_id: str = Depends(ensure_user_context)):
-    """Choose the LLM the pipeline uses: one of the user's own rows, or an LLM a provider
-    plugin offers them (CORE-53)."""
-    from starlette.concurrency import run_in_threadpool
-    from llm_selection import set_selection
-    return await run_in_threadpool(set_selection, body.llm_id)
-
-
-@app.get("/api/llm-providers")
-async def _get_llm_providers(user_id: str = Depends(ensure_user_context)):
-    """LLMs offered to this user by provider plugins, with each provider's status (CORE-53).
-
-    Empty when plugins are off or no plugin declares llm_provider. Nothing here names
-    a specific plugin: it's whatever the operator declared in plugins.yaml.
-    """
-    from starlette.concurrency import run_in_threadpool
-    from plugins.llm_provider import provided_llms
-    return {"providers": await run_in_threadpool(provided_llms, user_id)}
+# Channel, template and LLM configuration moved to /api/v2 after step 7 (api/v2/channels.py,
+# api/v2/llms.py): /api/channels, /api/prompts, /api/llms, /api/get-channels/,
+# /api/get-llms/, /api/llm-selection, /api/llm-providers, /api/open-llm/{llm} and
+# /api/open-brainstorm-agent/{llm} are gone. The two "open" checks became
+# POST /api/v2/llms/{id}:test.
 
 
 class StartPageUpdate(BaseModel):
@@ -326,101 +274,6 @@ async def _revoke_assistant_token(token_id: str, user_id: str = Depends(ensure_u
     _require_mcp_enabled()
     import assistant_tokens
     return await run_in_threadpool(assistant_tokens.revoke, user_id, token_id)
-
-# =============================================================================
-# Configuration CRUD Endpoints
-# =============================================================================
-
-# LLM CRUD
-@app.get("/api/llms")
-async def _get_all_llms(user_id: str = Depends(ensure_user_context)):
-    """Get all LLM configurations"""
-    return get_all_llms()
-
-@app.post("/api/llms")
-async def _create_llm(config: LLMConfig, user_id: str = Depends(ensure_user_context)):
-    """Create a new LLM configuration"""
-    return create_llm(config)
-
-@app.put("/api/llms/{llm_id}")
-async def _update_llm(llm_id: str, config: LLMConfigUpdate, user_id: str = Depends(ensure_user_context)):
-    """Update an LLM configuration"""
-    return update_llm(llm_id, config)
-
-@app.delete("/api/llms/{llm_id}")
-async def _delete_llm(llm_id: str, user_id: str = Depends(ensure_user_context)):
-    """Delete an LLM configuration"""
-    return delete_llm(llm_id)
-
-# Channel CRUD
-@app.get("/api/channels")
-async def _get_all_channels(user_id: str = Depends(ensure_user_context)):
-    """Get all channel configurations"""
-    return get_all_channels()
-
-@app.post("/api/channels")
-async def _create_channel(config: ChannelConfig, user_id: str = Depends(ensure_user_context)):
-    """Create a new channel configuration"""
-    return create_channel(config)
-
-@app.put("/api/channels/{channel_id}")
-async def _update_channel(channel_id: str, config: ChannelConfigUpdate, user_id: str = Depends(ensure_user_context)):
-    """Update a channel configuration"""
-    return update_channel(channel_id, config)
-
-@app.delete("/api/channels/{channel_id}")
-async def _delete_channel(channel_id: str, user_id: str = Depends(ensure_user_context)):
-    """Delete a channel configuration"""
-    return delete_channel(channel_id)
-
-# Prompt CRUD
-@app.get("/api/prompts")
-async def _get_all_prompts(user_id: str = Depends(ensure_user_context)):
-    """Get all prompt configurations with tags"""
-    return get_all_prompts()
-
-@app.post("/api/prompts")
-async def _create_prompt(config: PromptConfig, user_id: str = Depends(ensure_user_context)):
-    """Create a new prompt configuration"""
-    return create_prompt(config)
-
-@app.put("/api/prompts/{prompt_id}")
-async def _update_prompt(prompt_id: str, config: PromptConfigUpdate, user_id: str = Depends(ensure_user_context)):
-    """Update a prompt configuration"""
-    return update_prompt(prompt_id, config)
-
-@app.delete("/api/prompts/{prompt_id}")
-async def _delete_prompt(prompt_id: str, user_id: str = Depends(ensure_user_context)):
-    """Delete a prompt configuration"""
-    return delete_prompt(prompt_id)
-
-def _llm_config_summary(agent):
-    """Describe an agent's LLM configuration for a client.
-
-    Never return the LLM instance itself: FastAPI's encoder falls back to vars(),
-    and its llm_selected dict holds the *decrypted* APIkey.
-    """
-    return {
-        "success": True,
-        "id": agent.llm_selected.get("id"),
-        "name": agent.llm_selected.get("name"),
-        "model": agent.llm_selected.get("model"),
-    }
-
-@app.get("/api/open-llm/{llm}")
-async def _open_llm(llm: str, user_id: str = Depends(ensure_user_context)):
-    """Validate that the selected LLM is usable.
-
-    Agents are built per request (domains/drafting/service.py), so nothing is retained
-    here - this only surfaces a bad model or key at selection time rather than on the
-    user's first Submit Prompt.
-    """
-    return _llm_config_summary(content_agent_create(llm))
-
-@app.get("/api/open-brainstorm-agent/{llm}")
-async def _open_brainstorm_agent(llm: str, user_id: str = Depends(ensure_user_context)):
-    """Validate that the selected LLM is usable for brainstorming. Retains nothing."""
-    return _llm_config_summary(brainstorm_agent_create(llm))
 
 # /api/open-story-creation-agent, /api/invoke-story-creation-llm and /api/get-story-ideas
 # moved to /api/v2/stories in step 5 (api/v2/story_discovery.py).
@@ -527,6 +380,10 @@ app.include_router(api_v2_voices.build_router(
     limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key,
     llm_limit=LLM_RATE_LIMIT))
 app.include_router(api_v2_channels.build_router(ensure_user_context=ensure_user_context))
+app.include_router(api_v2_llms.build_router(
+    limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key,
+    llm_limit=LLM_RATE_LIMIT))
+app.include_router(api_v2_features.build_router(ensure_user_context=ensure_user_context))
 app.include_router(api_v2_defaults.build_router(ensure_user_context=ensure_user_context))
 app.include_router(api_v2_apps.build_router(
     limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key,

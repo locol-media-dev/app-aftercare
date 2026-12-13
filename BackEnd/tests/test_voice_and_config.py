@@ -94,20 +94,20 @@ def test_old_voice_and_template_routes_are_gone(api):
 
 def test_restore_adds_missing_rows_only(api):
     """F-16, BR-TMPL-01 (L-09): nothing is updated or deleted."""
-    assert api.post("/api/llms", json={"id": "mine", "name": "Mine", "APIstyle": "openai",
-                                       "APIkey": "sk-mine", "model": "m"}).status_code == 200
-    channels = api.get("/api/channels").json()
+    assert api.post("/api/v2/llms", json={"id": "mine", "name": "Mine", "APIstyle": "openai",
+                                          "APIkey": "sk-mine", "model": "m"}).status_code == 201
+    channels = api.get("/api/v2/channels").json()["items"]
     gone = channels[0]["id"]
     renamed = channels[1]
-    assert api.delete(f"/api/channels/{gone}").status_code == 200
-    api.put(f"/api/channels/{renamed['id']}", json={"name": renamed["name"] + " (mine)"})
+    assert api.delete(f"/api/v2/channels/{gone}").status_code == 204
+    api.patch(f"/api/v2/channels/{renamed['id']}", json={"name": renamed["name"] + " (mine)"})
 
     r = api.post("/api/v2/defaults:restore", json={"kinds": ["channels", "llms", "templates"]})
     assert r.status_code == 200 and r.json()["added"]["channels"] == 1
     assert r.json()["added"]["llms"] == 0 and r.json()["added"]["templates"] == 0
-    names = {c["id"]: c["name"] for c in api.get("/api/channels").json()}
+    names = {c["id"]: c["name"] for c in api.get("/api/v2/channels").json()["items"]}
     assert gone in names and names[renamed["id"]] == renamed["name"] + " (mine)"
-    assert "mine" in [l["id"] for l in api.get("/api/llms").json()]
+    assert "mine" in [l["id"] for l in api.get("/api/v2/llms").json()["items"]]
 
 
 def test_restore_refuses_unknown_kinds_and_get(api):
@@ -120,10 +120,10 @@ def test_restore_refuses_unknown_kinds_and_get(api):
 @pytest.mark.parametrize("url", ["file:///etc/passwd", "ftp://example.com/x", "not a url", "http://"])
 def test_llm_url_must_be_http(api, url):
     """A-044, LLM-FR-003 (API-GAP-30)."""
-    r = api.post("/api/llms", json={"id": "bad", "name": "Bad", "APIstyle": "openai", "APIkey": "x",
-                                    "APIurl": url, "model": "m"})
+    r = api.post("/api/v2/llms", json={"id": "bad", "name": "Bad", "APIstyle": "openai", "APIkey": "x",
+                                       "APIurl": url, "model": "m"})
     assert r.status_code == 422 and r.json()["code"] == "invalid_url"
-    assert "bad" not in [l["id"] for l in api.get("/api/llms").json()]
+    assert "bad" not in [l["id"] for l in api.get("/api/v2/llms").json()["items"]]
 
 
 def test_llm_url_update_is_checked_but_an_unchanged_url_is_not(api, monkeypatch):
@@ -133,8 +133,8 @@ def test_llm_url_update_is_checked_but_an_unchanged_url_is_not(api, monkeypatch)
         conn.execute("UPDATE llms SET APIurl = 'http://bifrost:8080/v1' WHERE id = 'default'")
         conn.commit()
         conn.close()
-    assert api.put("/api/llms/default", json={"name": "Renamed", "APIurl": "http://bifrost:8080/v1"}).status_code == 200
-    r = api.put("/api/llms/default", json={"APIurl": "http://sqlite-web:8080"})
+    assert api.patch("/api/v2/llms/default", json={"name": "Renamed", "APIurl": "http://bifrost:8080/v1"}).status_code == 200
+    r = api.patch("/api/v2/llms/default", json={"APIurl": "http://sqlite-web:8080"})
     assert r.status_code == 422
 
 

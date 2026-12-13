@@ -99,8 +99,8 @@ Three independent `fetch` calls fire at script-parse time, each constructing a
 | Endpoint | Dropdown | Editable? |
 |---|---|---|
 | `GET /api/v2/projects` | Project | read-only (projects are managed on Campaign Projects) |
-| `GET /api/get-channels/` | Channel | read-only (`readOnly=true`) |
-| `GET /api/get-llms/` | LLM | read-only |
+| `GET /api/v2/channels` | Channel | read-only (`readOnly=true`) |
+| `GET /api/v2/llms?include_providers=true` | LLM | read-only |
 
 The item dropdown is created empty alongside the project dropdown and populated
 later by the cascade. It is read-only too: its entries are the project's post ideas,
@@ -108,10 +108,10 @@ the same list the Campaign Projects page shows (v2 refactor step 4, fixing L-01)
 editor used to keep its own `items` list and send the whole project or item list back
 on every add, rename or delete.
 
-`GET /api/get-llms/` uses a dedicated reader,
-[`retrieve_llm_dropdown_values()`](../BackEnd/src/persist_data.py#L148-L172),
-that projects only `id, name, model` — the `APIkey` column (Fernet-encrypted at
-rest) is deliberately never sent to the browser.
+`GET /api/v2/llms` masks every key
+([`domains/llm/service.py`](../BackEnd/src/domains/llm/service.py) `mask_api_key`), so the
+`APIkey` column (Fernet-encrypted at rest) never reaches the browser in the clear. The
+editor keeps only `id`, `name` and `model`.
 
 There is no ordering guarantee between these three fetches. See
 [finding 2](#2-bootstrap-race-on-deep-link).
@@ -140,12 +140,12 @@ sequenceDiagram
         A->>D: SELECT … FROM projects
         A-->>B: {items: [{id,name,…}]}
     and
-        B->>A: GET /api/get-channels/
-        A-->>B: [{id,name,…}]
+        B->>A: GET /api/v2/channels
+        A-->>B: {items: [{id,name,…}]}
     and
-        B->>A: GET /api/get-llms/
-        A->>D: SELECT id,name,model FROM llms
-        A-->>B: [{id,name,model}]
+        B->>A: GET /api/v2/llms?include_providers=true
+        A->>D: SELECT … FROM llms
+        A-->>B: {items: [{id,name,model,…}]} (keys masked)
     end
 
     B->>B: auto-select project from URL
@@ -162,9 +162,6 @@ sequenceDiagram
     A->>D: JOIN prompts / prompt_tags / channel_tags
     A-->>B: [{id,name,template,tag_array}]
 
-    B->>A: GET /api/open-llm/{llm_id}
-    Note over A: validates the config only —<br/>agents are built per request
-
     B->>A: GET /api/v2/projects/{p}/ideas/{item_id}/drafts?limit=50
     A->>D: draft_versions, newest first
     A-->>B: {items: DraftVersion[], next_cursor}
@@ -176,7 +173,7 @@ sequenceDiagram
 | **Project** | `refreshItemDropdown` | `GET /api/v2/projects/{project_id}/ideas` | Lists the project's post ideas (by title); clears item, channel and LLM selections. |
 | **Item** | `checkItemLLMChannelCombos` | `GET /api/v2/projects/{p}/ideas/{item_id}/draft` | Selects the channel and LLM of the idea's current draft (its newest version); clears both when it has none. |
 | **Channel** | `refreshPromptList` | `GET /api/v2/channels/{channel_id}/templates` | Loads matching prompt templates (a JSON array of `{id, name, template, tags}`) and builds the tag-filter dropdowns. |
-| **LLM** | `openSelectedLLM` | `GET /api/open-llm/{llm}` | Validates that the model and its key are usable, so a bad config surfaces at selection time rather than on the first Submit. Retains no state — a re-prompt builds its own agent from the `llm_id` it sends. |
+| **LLM** | `doNothing` | — | Just records the choice; a re-prompt builds its own agent from the `llm_id` it sends. The old `GET /api/open-llm/{llm}` check is gone: Config Manager's **🔌 Test** button (`POST /api/v2/llms/{llm_id}:test`) makes a real call instead. |
 | *(any)* | `refreshScreenContent` | `GET /api/v2/projects/{p}/ideas/{item}/drafts` | Loads the idea's versions (newest first) and restores the current one. |
 
 ### Deep-link auto-selection
@@ -408,7 +405,7 @@ resolved yet.
 A deep-linked user can therefore land with no channel selected — which blocks
 `refreshScreenContent()` (it requires all three of project, item and channel) and
 shows an **empty editor for an item that has history**. Reproducing it needs only
-a slow `/api/get-channels/` response relative to `/api/v2/projects`.
+a slow `/api/v2/channels` response relative to `/api/v2/projects`.
 
 ### 3. The batch path substitutes with Python's `format_map()` (resolved)
 

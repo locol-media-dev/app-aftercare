@@ -9,9 +9,9 @@ changed is the paths: a run is reached through its app,
 and answers 404 when it isn't that app's run. Everything is decided in
 domains/app_health (public.py); this module only maps HTTP to it (L-13).
 
-Apps exist for the scanners app_scanner plugins offer, so every route but the list
-answers 404 when no such plugin is declared, and the list says available: false.
-That keeps a plain install exactly as it was: Web registers no page (CORE-61).
+Apps exist for the scanners app_scanner plugins offer, so every route, the list
+included, answers 404 when no such plugin is declared (GEN-API-008). Web learns
+whether to show My Apps from GET /api/v2/features (CORE-61).
 """
 from typing import Optional
 
@@ -56,9 +56,8 @@ def build_router(*, limiter, ensure_user_context, user_key, llm_limit: str) -> A
 
     @router.get("/apps")
     async def list_apps(user_id: str = Depends(ensure_user_context)):
-        """The user's apps with their last scan, and whether My Apps is available at all."""
-        if not app_health.available():
-            return {"available": False, "apps": []}
+        """{available, apps}: the user's apps with their last scan. 404 while My Apps is off."""
+        _require_app_scanners()
         return {"available": True, "apps": await run_in_threadpool(app_health.list_apps)}
 
     @router.post("/apps")

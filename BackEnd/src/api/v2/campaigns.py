@@ -6,15 +6,17 @@ compatibility shims, among them the two replace-the-whole-list saves (E-007 proj
 E-012 ideas). Everything is decided in domains/campaigns/service.py; this module only
 maps HTTP to it.
 
-Idea-list writes take an optional If-Match with the list version from GET .../ideas
-(or the version a previous write returned); a stale one is a 412 with the current
-version. Each write returns the new version in an ETag header and in the body.
+Idea-list writes need If-Match with the list version from GET .../ideas (or the
+version a previous write returned): none is 428, a stale one 412 with the current
+version. Each write returns the new version in an ETag header and in the body. The
+project and idea lists page with ?limit=&cursor= (api/v2/common.py).
 """
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from api.v2.common import Page, require_if_match
 from domains.campaigns import public as campaigns
 
 
@@ -74,9 +76,10 @@ def build_router(*, limiter, ensure_user_context, user_key, llm_limit: str) -> A
 
     # ---- projects ----------------------------------------------------------------------
     @router.get("/projects")
-    def list_projects(archived: Optional[bool] = False, user_id: str = Depends(ensure_user_context)):
+    def list_projects(archived: Optional[bool] = False, page: Page = Depends(),
+                      user_id: str = Depends(ensure_user_context)):
         """The user's projects in creation order. ?archived=true for archived ones only."""
-        return campaigns.list_projects(archived)
+        return page.apply(campaigns.list_projects(archived))
 
     @router.post("/projects", status_code=201)
     def create_project(body: ProjectCreateBody, user_id: str = Depends(ensure_user_context)):
@@ -110,9 +113,10 @@ def build_router(*, limiter, ensure_user_context, user_key, llm_limit: str) -> A
 
     # ---- ideas ---------------------------------------------------------------------------
     @router.get("/projects/{project_id}/ideas")
-    def list_ideas(project_id: str, response: Response, user_id: str = Depends(ensure_user_context)):
-        """{items, version}: ideas in order, each with starred and its current draft."""
-        return _etag(response, campaigns.list_ideas(project_id))
+    def list_ideas(project_id: str, response: Response, page: Page = Depends(),
+                   user_id: str = Depends(ensure_user_context)):
+        """{items, version, next_cursor}: ideas in order, each with starred and its current draft."""
+        return _etag(response, page.apply(campaigns.list_ideas(project_id)))
 
     @router.post("/projects/{project_id}/ideas:generate")
     @limiter.limit(llm_limit, key_func=user_key)
@@ -124,21 +128,21 @@ def build_router(*, limiter, ensure_user_context, user_key, llm_limit: str) -> A
 
     @router.post("/projects/{project_id}/ideas", status_code=201)
     def add_idea(project_id: str, body: IdeaCreateBody, response: Response,
-                 if_match: Optional[str] = Header(None),
+                 if_match: str = Depends(require_if_match),
                  user_id: str = Depends(ensure_user_context)):
         fields = body.model_dump(exclude={"id", "position"})
         return _etag(response, campaigns.add_idea(project_id, fields, body.position, body.id, if_match))
 
     @router.patch("/projects/{project_id}/ideas/{idea_id}")
     def update_idea(project_id: str, idea_id: str, body: IdeaFields, response: Response,
-                    if_match: Optional[str] = Header(None),
+                    if_match: str = Depends(require_if_match),
                     user_id: str = Depends(ensure_user_context)):
         fields = body.model_dump(exclude_unset=True)
         return _etag(response, campaigns.update_idea(project_id, idea_id, fields, if_match))
 
     @router.delete("/projects/{project_id}/ideas/{idea_id}")
     def delete_idea(project_id: str, idea_id: str, response: Response,
-                    if_match: Optional[str] = Header(None),
+                    if_match: str = Depends(require_if_match),
                     user_id: str = Depends(ensure_user_context)):
         """Delete one idea with its star and snippets. Its drafts stay in history."""
         return _etag(response, campaigns.delete_idea(project_id, idea_id, if_match))

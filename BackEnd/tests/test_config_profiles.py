@@ -73,7 +73,8 @@ def test_new_user_is_seeded_from_the_merged_profile(config_dir, monkeypatch, reg
     import db_manager
     db_manager.set_current_user(registered_user())
     try:
-        ids = {row["id"] for row in config_manager.get_all_llms()}
+        from domains.llm import public as llms
+        ids = {row["id"] for row in llms.list_llms()}
     finally:
         db_manager.clear_current_user()
     assert ids == {"default", "extra"}

@@ -379,6 +379,11 @@ def ideas_using_channel(channel_id: str) -> int:
     return repository.ideas_using_channel(channel_id)
 
 
+def reassign_channel(from_id: str, to_id: str) -> int:
+    """Move every idea on one channel to another (D6 channel delete with reassign_to)."""
+    return repository.reassign_channel(from_id, to_id)
+
+
 # ---- stars and the working list -------------------------------------------------------------
 
 def set_star(project_id: str, idea_id: str, starred: bool) -> dict:

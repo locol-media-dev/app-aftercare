@@ -3,10 +3,9 @@
 import pytest
 from fastapi import HTTPException
 
-import config_manager
+from domains.channels import public as channels
 import load_channels
 from channels import find_channel, list_channels, list_enabled
-from models import ChannelConfig, ChannelConfigUpdate
 
 
 def test_new_user_channels_have_the_new_columns(user_db):
@@ -43,10 +42,10 @@ def test_seed_yaml_fields_are_loaded(user_db, tmp_path):
 
 
 def test_crud_round_trip_including_tags(user_db):
-    config_manager.create_channel(ChannelConfig(
+    channels.create_channel(dict(
         id="md", name="Mastodon", content_types=["post"], guidance="g", max_length=3000,
         tags=["Mastodon", "Social"]))
-    config_manager.update_channel("md", ChannelConfigUpdate(
+    channels.update_channel("md", dict(
         guidance="better", tags=["Mastodon"], enabled=False))
     li = find_channel("md")
     assert li["guidance"] == "better"
@@ -56,17 +55,17 @@ def test_crud_round_trip_including_tags(user_db):
 
 
 def test_max_length_zero_clears_the_limit(user_db):
-    config_manager.create_channel(ChannelConfig(id="x1", name="X1", max_length=280))
-    config_manager.update_channel("x1", ChannelConfigUpdate(max_length=0))
+    channels.create_channel(dict(id="x1", name="X1", max_length=280))
+    channels.update_channel("x1", dict(max_length=0))
     assert find_channel("x1")["max_length"] is None
 
 
 def test_names_are_unique_case_insensitively(user_db):
     with pytest.raises(HTTPException) as err:
-        config_manager.create_channel(ChannelConfig(id="other", name="REDDIT"))
+        channels.create_channel(dict(id="other", name="REDDIT"))
     assert err.value.status_code == 409
     # Renaming a channel to its own name is fine.
-    config_manager.update_channel("reddit", ChannelConfigUpdate(name="Reddit"))
+    channels.update_channel("reddit", dict(name="Reddit"))
 
 
 @pytest.mark.parametrize("fields", [
@@ -76,11 +75,11 @@ def test_names_are_unique_case_insensitively(user_db):
 ])
 def test_validation(user_db, fields):
     with pytest.raises(HTTPException) as err:
-        config_manager.update_channel("reddit", ChannelConfigUpdate(**fields))
+        channels.update_channel("reddit", dict(**fields))
     assert err.value.status_code == 422
 
 
 def test_list_is_ordered_by_name(user_db):
-    config_manager.create_channel(ChannelConfig(id="a1", name="aardvark"))
+    channels.create_channel(dict(id="a1", name="aardvark"))
     names = [c["name"] for c in list_channels()]
     assert names == sorted(names, key=str.lower)

@@ -74,7 +74,8 @@ def save_profile(changes: dict, expected_version: Optional[int]) -> Tuple[dict, 
         if expected_version is not None and expected_version != version:
             raise problem(412, "version_mismatch",
                           "Your business survey was saved somewhere else since you loaded it. "
-                          "Reload it and make your changes again.", current_version=version)
+                          "Reload it and make your changes again.", current_version=version,
+                          version=version, answers=answers)
         for qid, value in changes.items():
             if value is None:
                 answers.pop(qid, None)

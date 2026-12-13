@@ -26,7 +26,6 @@ have a provider entry covering that model for a provisioned user's LLM to work.
 import json
 import logging
 import os
-import sqlite3
 import threading
 import time
 import urllib.error
@@ -490,15 +489,8 @@ def _read_default_llm(user_db_path: str):
     id-based or position-based guess this can never pick up an LLM the user
     configured themselves.
     """
-    conn = sqlite3.connect(user_db_path)
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT id, APIkey, model FROM llms WHERE name = ?", (DEFAULT_LLM_MARKER_NAME,)
-        )
-        rows = cursor.fetchall()
-    finally:
-        conn.close()
+    from domains.llm import repository
+    rows = repository.marker_rows_at(user_db_path, DEFAULT_LLM_MARKER_NAME)
 
     if not rows:
         _log(f"no LLM named '{DEFAULT_LLM_MARKER_NAME}' to provision")
@@ -534,15 +526,8 @@ def _write_default_llm(user_db_path: str, llm_id: str, vk_value: str, api_url: s
     that honours APIurl as a base_url, and Bifrost speaks the OpenAI protocol.
     Written as one statement so the row can never be left half-provisioned.
     """
-    conn = sqlite3.connect(user_db_path)
-    try:
-        conn.execute(
-            "UPDATE llms SET APIkey = ?, APIstyle = 'openai', APIurl = ?, model = ? WHERE id = ?",
-            (encrypt_value(vk_value), api_url, model, llm_id),
-        )
-        conn.commit()
-    finally:
-        conn.close()
+    from domains.llm import repository
+    repository.point_at_gateway(user_db_path, llm_id, encrypt_value(vk_value), api_url, model)
 
 
 def _needs_provisioning(row) -> bool:
@@ -701,7 +686,7 @@ def provision_default_llm(user_id: str, username: str = None) -> bool:
 
             try:
                 _write_default_llm(user_db_path, llm_id, vk_value, f"{BIFROST_URL}/v1", bifrost_model)
-            except sqlite3.Error:
+            except Exception:
                 # The key exists in Bifrost but nothing references it. Name it (never
                 # its value) so it can be found by hand. The next attempt reuses it
                 # rather than minting another.

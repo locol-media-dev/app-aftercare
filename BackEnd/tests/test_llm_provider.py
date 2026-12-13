@@ -324,16 +324,22 @@ def test_drafting_shows_the_providers_reason(provider, monkeypatch):
 
 # ---- the route ----------------------------------------------------------------------
 
-def test_provided_llms_route_and_editor_dropdown(provider, user_id):
+def test_provided_llms_route_and_editor_dropdown(provider, user_id, jwt_keys):
     # Auth on these routes is enforced by test_route_auth.py; here, what they return.
     import main
-    listing = asyncio.run(main._get_llm_providers(user_id=user_id))
+    from fastapi.testclient import TestClient
+    from jwt_utils import create_jwt_token
+    http = TestClient(main.app)
+    http.headers.update({"Authorization": f"Bearer {create_jwt_token(user_id)}"})
+    listing = http.get("/api/v2/llm-providers").json()
     assert listing["providers"][0]["plugin"] == "example-plugin"
     assert "signing" not in json.dumps(listing).lower()
-    dropdown = asyncio.run(main._get_llms(user_id=user_id))
+    dropdown = http.get("/api/v2/llms?include_providers=true").json()["items"]
     ids = [row["id"] for row in dropdown]
     assert "default" in ids and "plugin:example-plugin/example-model" in ids
-    assert all(set(row) == {"id", "name", "model"} for row in dropdown)
+    provided = next(row for row in dropdown if row["id"].startswith("plugin:"))
+    assert set(provided) == {"id", "name", "model", "provided_by"}
+    assert all("sk-" not in str(row.get("APIkey") or "") for row in dropdown)
 
 
 # ---- core stays generic ---------------------------------------------------------------

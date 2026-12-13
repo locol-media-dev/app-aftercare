@@ -1,6 +1,4 @@
 import os
-import sqlite3
-from sqlite3 import Error
 import json
 import asyncio
 import logging
@@ -9,7 +7,6 @@ from datetime import datetime
 from email.utils import parsedate_to_datetime
 from fastapi import HTTPException
 from pydantic_ai import Agent, RunContext
-from db_manager import get_db_connection
 from db_crypto import decrypt_value, UndecryptableValue
 
 # Configure logging
@@ -283,7 +280,9 @@ async def retry_with_exponential_backoff(
 
 
 class LLM:
-    def __init__(self, llm_name, system_prompt=None, tools=None):
+    def __init__(self, llm_name, system_prompt=None, tools=None, config=None):
+        """`config`: an LLM row to use as given instead of loading `llm_name` - for
+        POST /api/v2/llms/{id}:test, which tries changed settings without saving them."""
         # Configure basic logging if not already configured
         if not logger.handlers:
             logging.basicConfig(
@@ -291,7 +290,7 @@ class LLM:
                 format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
             )
 
-        self.llm_selected = get_llm(llm_name)
+        self.llm_selected = dict(config) if config is not None else get_llm(llm_name)
 
         print(f"[LLM] Initializing LLM: {self.llm_selected.get('name')} "
               f"(id: {self.llm_selected.get('id')}, "
@@ -448,34 +447,22 @@ def get_llm(llm):
 
     # The llms table and its seed rows exist by now: every authenticated request runs
     # ensure_user_defaults_seeded (schema migrations + seeding) first.
-    conn = get_db_connection()
-    conn.row_factory = sqlite3.Row
-    cur = conn.cursor()
-    sql = f'''
-        SELECT  id,name,APIstyle,APIkey,APIurl,model FROM llms WHERE id=?;
-    '''
-    cur.execute(sql,[llm])
-    rows = cur.fetchall()
-    if not rows:
+    from domains.llm import repository
+    result = repository.llm_row(llm)
+    if result is None:
         # Agents are resolved per request now, so an id the client still holds after
         # the LLM was deleted in Config Manager reaches here. Say so, rather than
         # raising IndexError - and never silently substitute a different model, which
         # is what made query_history.llm untrustworthy in the first place.
-        conn.close()
         raise HTTPException(status_code=404, detail=f"No LLM configured with id '{llm}'")
-    result = dict(rows[0])
-
     try:
         result["APIkey"] = decrypt_value(result["APIkey"])
     except UndecryptableValue:
         # Never guess here: without the real key there is nothing to send the provider,
         # and the stored value is left exactly as it is rather than rewritten.
-        conn.close()
         raise HTTPException(
             status_code=500,
             detail=f"The stored API key for LLM '{llm}' could not be decrypted; "
                    f"the database encryption key may have changed"
         )
-
-    conn.close()
     return result

@@ -16,15 +16,23 @@ SEVERITIES = ("critical", "high", "medium", "low", "info")
 
 
 def fetch_apps():
-    """{available, apps} from BackEnd, or None when it can't be reached."""
+    """{available, apps} from BackEnd, or None when it can't be reached.
+
+    My Apps' own routes answer 404 while it's off (GEN-API-008), so whether it's on
+    comes from GET /api/v2/features first."""
     try:
+        features = api_get(f"{AFTERCARE_API_URL}/api/v2/features", headers=get_api_headers(), timeout=10)
+        if features.status_code != 200:
+            return None
+        if not features.json().get("app_health"):
+            return {"available": False, "apps": []}
         response = api_get(f"{AFTERCARE_API_URL}/api/v2/apps", headers=get_api_headers(), timeout=10)
     except requests.exceptions.RequestException:
         return None
     if response.status_code != 200:
         return None
     data = response.json()
-    return {"available": bool(data.get("available")), "apps": data.get("apps") or []}
+    return {"available": True, "apps": data.get("apps") or []}
 
 
 def sidebar_apps():

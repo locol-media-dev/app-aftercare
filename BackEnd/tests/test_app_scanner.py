@@ -157,7 +157,9 @@ def test_bad_app_scanner_config_is_a_config_error(plugins_config, entry, fragmen
 
 def test_without_a_scanner_plugin_my_apps_is_unavailable(registered_user, jwt_keys):
     http = _http(registered_user())
-    assert http.get("/api/v2/apps").json() == {"available": False, "apps": []}
+    # A-008, GEN-API-008: an area that's off is 404 everywhere; Web asks /api/v2/features.
+    assert http.get("/api/v2/features").json()["app_health"] is False
+    assert http.get("/api/v2/apps").status_code == 404
     assert http.post("/api/v2/apps", json={"answers": APP_ANSWERS}).status_code == 404
     assert http.get("/api/v2/scanners").status_code == 404
 

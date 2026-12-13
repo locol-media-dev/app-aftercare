@@ -64,6 +64,11 @@ def _version(api, pid="p1"):
     return api.get(f"/api/v2/projects/{pid}/ideas").json()["version"]
 
 
+def _im(api, pid="p1"):
+    """If-Match with the list's current version: idea writes need it (A-006)."""
+    return {"If-Match": f'"{_version(api, pid)}"'}
+
+
 NEW_IDEA = {"title": "New", "description": "d", "content_type": "story", "platform": "Reddit", "goal": "g"}
 
 
@@ -170,19 +175,19 @@ def test_ideas_list_in_order_with_roles_and_channel_names(api):
 
 def test_add_idea_at_a_position_and_with_a_chosen_id(api):
     """API-GAP-03: add one idea; renumbering keeps the introduction first."""
-    r = api.post("/api/v2/projects/p1/ideas", json={**NEW_IDEA, "id": "manual-1", "position": 1})
+    r = api.post("/api/v2/projects/p1/ideas", json={**NEW_IDEA, "id": "manual-1", "position": 1}, headers=_im(api, "p1"))
     assert r.status_code == 201, r.text
     assert r.json()["idea"]["role"] == "introduction"
     assert _ids(api) == ["manual-1", "a", "b"]
     items = api.get("/api/v2/projects/p1/ideas").json()["items"]
     assert [i["role"] for i in items] == ["introduction", "post", "post"]
-    again = api.post("/api/v2/projects/p1/ideas", json={**NEW_IDEA, "id": "manual-1"})
+    again = api.post("/api/v2/projects/p1/ideas", json={**NEW_IDEA, "id": "manual-1"}, headers=_im(api, "p1"))
     assert again.status_code == 409 and again.json()["code"] == "idea_exists"
 
 
 def test_idea_channel_must_be_a_project_channel(api):
     """F-14, BR-IDEA-02: an unknown channel is refused and nothing is stored."""
-    r = api.post("/api/v2/projects/p1/ideas", json={**NEW_IDEA, "platform": "Not A Channel"})
+    r = api.post("/api/v2/projects/p1/ideas", json={**NEW_IDEA, "platform": "Not A Channel"}, headers=_im(api, "p1"))
     assert r.status_code == 422 and r.json()["code"] == "unknown_channel"
     assert _ids(api) == ["a", "b"]
 
@@ -193,13 +198,13 @@ def test_any_enabled_channel_may_be_used(api):
     pid = api.post("/api/v2/projects", json={"name": "Origins", "question_set": "Tell your story"}).json()["id"]
     api.post("/api/save-project", json={"project_id": pid, "survey_type": "project_survey",
                                         "survey_data": {"q8": {"value": ["Blog"]}}})
-    assert api.post(f"/api/v2/projects/{pid}/ideas", json={**NEW_IDEA, "platform": "Blog"}).status_code == 201
-    added = api.post(f"/api/v2/projects/{pid}/ideas", json={**NEW_IDEA, "platform": "Reddit"})
+    assert api.post(f"/api/v2/projects/{pid}/ideas", json={**NEW_IDEA, "platform": "Blog"}, headers=_im(api, pid)).status_code == 201
+    added = api.post(f"/api/v2/projects/{pid}/ideas", json={**NEW_IDEA, "platform": "Reddit"}, headers=_im(api, pid))
     assert added.status_code == 201
     assert campaigns_channels(api, pid) == ["Blog"]
-    channels = {c["name"]: c["id"] for c in api.get("/api/channels").json()}
-    api.put(f"/api/channels/{channels['X']}", json={"enabled": False})
-    assert api.post(f"/api/v2/projects/{pid}/ideas", json={**NEW_IDEA, "platform": "X"}).status_code == 422
+    channels = {c["name"]: c["id"] for c in api.get("/api/v2/channels").json()["items"]}
+    api.patch(f"/api/v2/channels/{channels['X']}", json={"enabled": False})
+    assert api.post(f"/api/v2/projects/{pid}/ideas", json={**NEW_IDEA, "platform": "X"}, headers=_im(api, pid)).status_code == 422
 
 
 def campaigns_channels(api, pid):
@@ -209,25 +214,25 @@ def campaigns_channels(api, pid):
 
 def test_content_type_outside_the_channel_is_a_warning(api):
     """BR-IDEA-03: warning only."""
-    r = api.post("/api/v2/projects/p1/ideas", json={**NEW_IDEA, "content_type": "carrier pigeon"})
+    r = api.post("/api/v2/projects/p1/ideas", json={**NEW_IDEA, "content_type": "carrier pigeon"}, headers=_im(api, "p1"))
     assert r.status_code == 201 and r.json()["warnings"]
 
 
 def test_edit_one_idea_keeps_the_others(api):
     """T-IDEA-003: a PATCH changes one idea's fields only."""
-    r = api.patch("/api/v2/projects/p1/ideas/a", json={"title": "Edited", "platform": "LinkedIn"})
+    r = api.patch("/api/v2/projects/p1/ideas/a", json={"title": "Edited", "platform": "LinkedIn"}, headers=_im(api, "p1"))
     assert r.status_code == 200, r.text
     items = {i["id"]: i for i in api.get("/api/v2/projects/p1/ideas").json()["items"]}
     assert items["a"]["title"] == "Edited" and items["a"]["platform"] == "LinkedIn"
     assert items["b"]["title"] == "Second"
-    assert api.patch("/api/v2/projects/p1/ideas/a", json={"title": ""}).status_code == 422
-    assert api.patch("/api/v2/projects/p1/ideas/nope", json={"title": "x"}).status_code == 404
+    assert api.patch("/api/v2/projects/p1/ideas/a", json={"title": ""}, headers=_im(api, "p1")).status_code == 422
+    assert api.patch("/api/v2/projects/p1/ideas/nope", json={"title": "x"}, headers=_im(api, "p1")).status_code == 404
 
 
 def test_stale_if_match_is_refused(api):
     """F-01, F-02, API-GAP-04: a write from an older copy of the list is a 412."""
     stale = _version(api)
-    api.post("/api/v2/projects/p1/ideas", json=NEW_IDEA)          # another client adds one
+    api.post("/api/v2/projects/p1/ideas", json=NEW_IDEA, headers=_im(api, "p1"))          # another client adds one
     r = api.patch("/api/v2/projects/p1/ideas/a", json={"title": "x"}, headers={"If-Match": f'"{stale}"'})
     assert r.status_code == 412 and r.json()["code"] == "version_mismatch"
     assert r.json()["detail"]["current_version"] == _version(api)
@@ -246,7 +251,7 @@ def test_delete_idea_takes_its_star_and_snippets(api, monkeypatch):
     monkeypatch.setattr(brainstorm_content_snippet, "brainstorm_on_idea", reply)
     api.put("/api/v2/projects/p1/ideas/a/star", json={"starred": True})
     assert api.post("/api/v2/projects/p1/ideas/a/snippets", json={"prompt": "Angles?"}).status_code == 201
-    r = api.delete("/api/v2/projects/p1/ideas/a")
+    r = api.delete("/api/v2/projects/p1/ideas/a", headers=_im(api, "p1"))
     assert r.status_code == 200, r.text
     assert _ids(api) == ["b"]
     assert api.get("/api/v2/projects/p1/ideas").json()["items"][0]["role"] == "introduction"
@@ -256,7 +261,7 @@ def test_delete_idea_takes_its_star_and_snippets(api, monkeypatch):
         left = conn.execute("SELECT COUNT(*) FROM idea_snippets WHERE idea_id = 'a'").fetchone()[0]
         conn.close()
     assert left == 0
-    assert api.delete("/api/v2/projects/p1/ideas/a").status_code == 404
+    assert api.delete("/api/v2/projects/p1/ideas/a", headers=_im(api, "p1")).status_code == 404
 
 
 def test_idea_card_shows_the_current_draft(api):
@@ -415,16 +420,16 @@ def test_old_routes_are_gone(api, method, path):
 
 def test_channel_in_use_cannot_be_deleted(api):
     """F-15, BR-CHAN-02: ideas store the channel id, so deleting it is refused."""
-    channels = {c["name"]: c["id"] for c in api.get("/api/channels").json()}
-    r = api.delete(f"/api/channels/{channels['Reddit']}")
-    assert r.status_code == 409 and r.json()["code"] == "channel_in_use"
-    assert api.delete(f"/api/channels/{channels['Blog']}").status_code == 200
+    channels = {c["name"]: c["id"] for c in api.get("/api/v2/channels").json()["items"]}
+    r = api.delete(f"/api/v2/channels/{channels['Reddit']}")
+    assert r.status_code == 409 and r.json()["code"] == "in_use"
+    assert api.delete(f"/api/v2/channels/{channels['Blog']}").status_code == 204
 
 
 def test_renaming_a_channel_keeps_its_ideas(api):
     """F-15, Q7: ideas follow their channel through a rename."""
-    channels = {c["name"]: c["id"] for c in api.get("/api/channels").json()}
-    assert api.put(f"/api/channels/{channels['Reddit']}", json={"name": "Reddit Renamed"}).status_code == 200
+    channels = {c["name"]: c["id"] for c in api.get("/api/v2/channels").json()["items"]}
+    assert api.patch(f"/api/v2/channels/{channels['Reddit']}", json={"name": "Reddit Renamed"}).status_code == 200
     assert api.get("/api/v2/projects/p1/ideas").json()["items"][0]["platform"] == "Reddit Renamed"
 
 

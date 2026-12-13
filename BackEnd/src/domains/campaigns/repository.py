@@ -129,7 +129,7 @@ def _check_version(cur, project_id: str, expected: Optional[int]) -> None:
     if expected is not None and expected != current:
         raise problem(412, "version_mismatch",
                       "The idea list changed since you loaded it. Reload it and try again.",
-                      current_version=str(current))
+                      current_version=str(current), version=str(current))
 
 
 def _renumber_and_bump(cur, project_id: str, order: List[str]) -> int:
@@ -240,6 +240,19 @@ def ideas_using_channel(channel_id: str) -> int:
                             (channel_id,)).fetchone()[0]
     finally:
         conn.close()
+
+
+def reassign_channel(from_id: str, to_id: str) -> int:
+    """Move every idea on channel `from_id` to `to_id` in one transaction, bumping each
+    affected project's list version (their lists changed). Returns how many moved."""
+    with _transaction() as cur:
+        projects = [r[0] for r in cur.execute(
+            "SELECT DISTINCT project_id FROM post_ideas WHERE channel_id = ?", (from_id,)).fetchall()]
+        moved = cur.execute("UPDATE post_ideas SET channel_id = ?, updated_at = ? WHERE channel_id = ?",
+                            (to_id, now(), from_id)).rowcount
+        for project_id in projects:
+            _renumber_and_bump(cur, project_id, _order(cur, project_id))
+    return moved
 
 
 # ---- stars -----------------------------------------------------------------------------

@@ -10,10 +10,9 @@ Validation limits live here so the Config Manager routes and the seed loader agr
 """
 
 import json
-import sqlite3
 from typing import Optional
 
-from db_manager import get_db_connection
+from domains.channels import repository
 
 MAX_GUIDANCE_CHARS = 4000
 MAX_LENGTH_RANGE = (1, 100000)
@@ -70,23 +69,7 @@ def _row_to_channel(row, tags) -> dict:
 
 def list_channels(enabled_only: bool = False) -> list:
     """All of the current user's channels, ordered by name, with their tags."""
-    conn = get_db_connection()
-    conn.row_factory = sqlite3.Row
-    try:
-        cur = conn.cursor()
-        sql = ("SELECT id, name, description, content_types, guidance, max_length, enabled "
-               "FROM channels")
-        if enabled_only:
-            sql += " WHERE COALESCE(enabled, 1) = 1"
-        cur.execute(sql + " ORDER BY name COLLATE NOCASE ASC")
-        rows = cur.fetchall()
-        cur.execute("SELECT channel_id, tag FROM channel_tags ORDER BY id ASC")
-        tags = {}
-        for tag_row in cur.fetchall():
-            tags.setdefault(tag_row["channel_id"], []).append(tag_row["tag"])
-        return [_row_to_channel(row, tags.get(row["id"], [])) for row in rows]
-    finally:
-        conn.close()
+    return [_row_to_channel(row, row["tags"]) for row in repository.channel_rows(enabled_only)]
 
 
 def list_enabled() -> list:

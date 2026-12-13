@@ -182,7 +182,7 @@ def test_another_users_drafts_dont_exist(api, registered_user):
     bob = TestClient(main.app)
     bob.headers.update({"Authorization": f"Bearer {create_jwt_token(registered_user('bob'))}"})
     assert bob.get(f"{BASE}/ideas/a/draft").status_code == 404
-    assert bob.post(f"{BASE}/ideas/a/drafts", json={"html": "<p>x</p>"}).status_code == 404
+    assert bob.post(f"{BASE}/ideas/a/drafts", json={"html": "<p>x</p>", "base_version_id": None}).status_code == 404
 
 
 def test_restrict_html_keeps_the_allowed_set():

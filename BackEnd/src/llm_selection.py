@@ -20,35 +20,24 @@ request from this id), so a choice never leaks between users or requests.
 The choice lives in the per-user user_settings table, so it is one user's alone.
 """
 
-import sqlite3
 from typing import Optional
 
 from db_crypto import decrypt_or_none
-from db_manager import get_current_user, get_db_connection
+from db_manager import get_current_user
+from domains.llm import repository
 from plugins import llm_provider
 
 DEFAULT_LLM_ID = "default"
-SETTING_KEY = "pipeline_llm_id"
+SETTING_KEY = repository.PIPELINE_SETTING
 
 
-def _get_setting(cursor, key: str) -> Optional[str]:
-    cursor.execute("SELECT value FROM user_settings WHERE key = ?", (key,))
-    row = cursor.fetchone()
-    return row[0] if row else None
-
-
-def _llm_row(cursor, llm_id: str):
-    cursor.execute("SELECT id, name, APIkey, APIurl FROM llms WHERE id = ?", (llm_id,))
-    return cursor.fetchone()
-
-
-def _exists(cursor, llm_id: str) -> bool:
+def _exists(llm_id: str) -> bool:
     """Whether a chosen id still names something. A provider LLM counts while its
     provider is declared, even if it isn't ready right now: the choice stays, and
     generation explains why it can't run, rather than quietly switching models."""
     if llm_provider.is_provider_id(llm_id):
         return llm_provider.is_declared(llm_id)
-    return bool(_llm_row(cursor, llm_id))
+    return repository.llm_row(llm_id) is not None
 
 
 def resolve_pipeline_llm_id() -> str:
@@ -59,14 +48,9 @@ def resolve_pipeline_llm_id() -> str:
     returned so llm.get_llm() reports its usual 404 rather than this silently picking
     some other row.
     """
-    conn = get_db_connection()
-    try:
-        cursor = conn.cursor()
-        chosen = _get_setting(cursor, SETTING_KEY)
-        if chosen and _exists(cursor, chosen):
-            return chosen
-    finally:
-        conn.close()
+    chosen = repository.get_setting(SETTING_KEY)
+    if chosen and _exists(chosen):
+        return chosen
     return llm_provider.automatic_default(get_current_user()) or DEFAULT_LLM_ID
 
 
@@ -76,46 +60,41 @@ def get_selection() -> dict:
     The API key itself is never returned - only whether one is set.
     """
     user_id = get_current_user()
-    conn = get_db_connection()
-    try:
-        cursor = conn.cursor()
-        chosen = _get_setting(cursor, SETTING_KEY)
-        chosen_missing = bool(chosen) and not _exists(cursor, chosen)
-        explicit = chosen if chosen and not chosen_missing else None
-        automatic = None if explicit else llm_provider.automatic_default(user_id)
-        in_use = explicit or automatic or DEFAULT_LLM_ID
+    chosen = repository.get_setting(SETTING_KEY)
+    chosen_missing = bool(chosen) and not _exists(chosen)
+    explicit = chosen if chosen and not chosen_missing else None
+    automatic = None if explicit else llm_provider.automatic_default(user_id)
+    in_use = explicit or automatic or DEFAULT_LLM_ID
 
-        if llm_provider.is_provider_id(in_use):
-            described = llm_provider.describe(in_use, user_id) or {}
-            parsed = llm_provider.parse_llm_id(in_use) or (None, None)
-            return {
-                "llm_id": in_use,
-                "name": described.get("name") or in_use,
-                "has_key": True,          # a provider needs no key in App Aftercare
-                "is_local_server": False,
-                "exists": True,
-                "chosen_was_deleted": chosen_missing,
-                "provided_by": parsed[0],
-                "auto_selected": automatic is not None,
-                "provider_message": "",
-            }
-
-        row = _llm_row(cursor, in_use)
+    if llm_provider.is_provider_id(in_use):
+        described = llm_provider.describe(in_use, user_id) or {}
+        parsed = llm_provider.parse_llm_id(in_use) or (None, None)
         return {
             "llm_id": in_use,
-            "name": row[1] if row else None,
-            "has_key": bool(row and (decrypt_or_none(row[2]) or "").strip()),
-            "is_local_server": bool(row and (row[3] or "").strip()),
-            "exists": bool(row),
-            # The user had chosen a row that has since been deleted.
+            "name": described.get("name") or in_use,
+            "has_key": True,          # a provider needs no key in App Aftercare
+            "is_local_server": False,
+            "exists": True,
             "chosen_was_deleted": chosen_missing,
-            "provided_by": None,
-            "auto_selected": False,
-            # Why a provider that would be the automatic default isn't in use.
-            "provider_message": "" if explicit else llm_provider.unavailable_default_message(user_id),
+            "provided_by": parsed[0],
+            "auto_selected": automatic is not None,
+            "provider_message": "",
         }
-    finally:
-        conn.close()
+
+    row = repository.llm_row(in_use)
+    return {
+        "llm_id": in_use,
+        "name": row["name"] if row else None,
+        "has_key": bool(row and (decrypt_or_none(row["APIkey"]) or "").strip()),
+        "is_local_server": bool(row and (row["APIurl"] or "").strip()),
+        "exists": bool(row),
+        # The user had chosen a row that has since been deleted.
+        "chosen_was_deleted": chosen_missing,
+        "provided_by": None,
+        "auto_selected": False,
+        # Why a provider that would be the automatic default isn't in use.
+        "provider_message": "" if explicit else llm_provider.unavailable_default_message(user_id),
+    }
 
 
 def set_selection(llm_id: str) -> dict:
@@ -126,20 +105,10 @@ def set_selection(llm_id: str) -> dict:
     """
     from fastapi import HTTPException
 
-    conn = get_db_connection()
-    try:
-        cursor = conn.cursor()
-        if llm_provider.is_provider_id(llm_id):
-            if not llm_provider.is_offered(llm_id, get_current_user()):
-                raise HTTPException(status_code=404, detail=f"No LLM configured with id '{llm_id}'")
-        elif not _llm_row(cursor, llm_id):
+    if llm_provider.is_provider_id(llm_id):
+        if not llm_provider.is_offered(llm_id, get_current_user()):
             raise HTTPException(status_code=404, detail=f"No LLM configured with id '{llm_id}'")
-        cursor.execute(
-            "INSERT INTO user_settings (key, value) VALUES (?, ?) "
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            (SETTING_KEY, llm_id),
-        )
-        conn.commit()
-    finally:
-        conn.close()
+    elif repository.llm_row(llm_id) is None:
+        raise HTTPException(status_code=404, detail=f"No LLM configured with id '{llm_id}'")
+    repository.set_setting(SETTING_KEY, llm_id)
     return get_selection()

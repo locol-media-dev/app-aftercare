@@ -22,7 +22,9 @@ class GenerateDraftsBody(BaseModel):
 class ReviseBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     instruction: str = Field(..., min_length=1, max_length=20_000)
-    base_version_id: Optional[str] = None
+    # Required (DRAFT-API-001): the version the editor shows, so a re-prompt from an old
+    # copy is refused (409). null only when the idea has no draft yet.
+    base_version_id: Optional[str] = Field(...)
     template_id: Optional[str] = None
     llm_id: Optional[str] = None
 
@@ -31,7 +33,7 @@ class SaveDraftBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     html: str = Field(..., min_length=1, max_length=200_000)
     delta: Optional[list] = None
-    base_version_id: Optional[str] = None
+    base_version_id: Optional[str] = Field(...)
 
 
 def _result(r: dict) -> dict:

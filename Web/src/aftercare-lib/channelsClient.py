@@ -20,13 +20,13 @@ NOT_A_CHANNEL_SUFFIX = " (not a channel)"
 
 
 def fetch_channels(force: bool = False) -> list:
-    """All channels for the logged-in user (dicts as /api/channels returns them)."""
+    """All channels for the logged-in user (the items GET /api/v2/channels returns)."""
     cached = st.session_state.get(_CACHE_KEY)
     if cached and not force and time.time() - cached[0] < _CACHE_SECONDS:
         return cached[1]
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/channels", headers=get_api_headers(), timeout=10)
-        channels = response.json() if response.status_code == 200 else []
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/channels", headers=get_api_headers(), timeout=10)
+        channels = response.json().get("items", []) if response.status_code == 200 else []
     except Exception:
         channels = []
     st.session_state[_CACHE_KEY] = (time.time(), channels)

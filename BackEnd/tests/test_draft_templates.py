@@ -5,9 +5,8 @@ import asyncio
 import pytest
 from fastapi import HTTPException
 
-import config_manager
+from domains.channels import public as channels
 from db_manager import get_db_connection
-from models import PromptConfig, PromptConfigUpdate
 from prompt import (fill_draft_template, resolve_draft_template,
                     unsafe_template_fields)
 
@@ -97,10 +96,10 @@ def test_unsafe_field_detection(template, bad):
 
 def test_create_and_update_refuse_unsafe_templates(user_db):
     with pytest.raises(HTTPException) as err:
-        config_manager.create_prompt(PromptConfig(id="x", name="x", template="{Title.__class__}"))
+        channels.create_template(dict(id="x", name="x", template="{Title.__class__}"))
     assert err.value.status_code == 422
     with pytest.raises(HTTPException):
-        config_manager.update_prompt("x", PromptConfigUpdate(template="{Goal[0]}"))
+        channels.update_template("x", dict(template="{Goal[0]}"))
 
 
 def test_generation_continues_past_an_idea_with_no_template(user_db, monkeypatch):

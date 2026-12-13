@@ -9,51 +9,5 @@ class SaveProjectRequest(BaseModel):
     question_set: Optional[str] = None
     timestamp: Optional[str] = None
 
-# =============================================================================
-# Configuration CRUD Models
-# =============================================================================
-
-class LLMConfig(BaseModel):
-    id: str
-    name: str
-    APIstyle: str
-    APIkey: Optional[str] = None
-    APIurl: Optional[str] = None
-    model: Optional[str] = None
-
-class LLMConfigUpdate(BaseModel):
-    name: Optional[str] = None
-    APIstyle: Optional[str] = None
-    APIkey: Optional[str] = None
-    APIurl: Optional[str] = None
-    model: Optional[str] = None
-
-class ChannelConfig(BaseModel):
-    id: str
-    name: str
-    description: Optional[str] = None
-    content_types: Optional[List[str]] = None
-    guidance: Optional[str] = None
-    max_length: Optional[int] = None
-    enabled: Optional[bool] = True
-    tags: Optional[List[str]] = None
-
-class ChannelConfigUpdate(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    content_types: Optional[List[str]] = None
-    guidance: Optional[str] = None
-    max_length: Optional[int] = None
-    enabled: Optional[bool] = None
-    tags: Optional[List[str]] = None
-
-class PromptConfig(BaseModel):
-    id: str
-    name: str
-    template: str
-    tags: Optional[List[str]] = None
-
-class PromptConfigUpdate(BaseModel):
-    name: Optional[str] = None
-    template: Optional[str] = None
-    tags: Optional[List[str]] = None
+# The LLM, channel and template config models moved to the v2 routes (api/v2/llms.py,
+# api/v2/channels.py), which forbid unknown fields.

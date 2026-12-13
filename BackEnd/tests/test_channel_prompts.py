@@ -3,11 +3,10 @@
 import asyncio
 import re
 
-import config_manager
+from domains.channels import public as channels
 from brainstorm_agent import (_create_brainstorm_prompt, normalise_platform,
                               resolve_campaign_channels)
 from brainstorm_models import BrainstormRequest
-from models import ChannelConfigUpdate
 from story_creation_agent import build_story_prompt
 
 CHANNEL_WORDS = re.compile(r"reddit|subreddit", re.I)
@@ -21,7 +20,7 @@ def _request(selected=None):
 def _disable_all_but(*keep):
     for channel in resolve_campaign_channels([]):
         if channel["name"] not in keep:
-            config_manager.update_channel(channel["id"], ChannelConfigUpdate(enabled=False))
+            channels.update_channel(channel["id"], dict(enabled=False))
 
 
 def test_selected_channels_only(user_db):

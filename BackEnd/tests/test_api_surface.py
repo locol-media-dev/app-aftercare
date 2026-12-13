@@ -11,9 +11,9 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-import config_manager
 import main
-from models import ChannelConfigUpdate, LLMConfigUpdate, PromptConfigUpdate
+from domains.channels import public as channels
+from domains.llm import public as llms
 
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc"])
@@ -48,12 +48,12 @@ def test_the_seed_resync_route_is_gone():
 
 
 @pytest.mark.parametrize("call", [
-    lambda: config_manager.update_llm("does-not-exist", LLMConfigUpdate(name="x")),
-    lambda: config_manager.delete_llm("does-not-exist"),
-    lambda: config_manager.update_channel("does-not-exist", ChannelConfigUpdate(guidance="x")),
-    lambda: config_manager.delete_channel("does-not-exist"),
-    lambda: config_manager.update_prompt("does-not-exist", PromptConfigUpdate(name="x")),
-    lambda: config_manager.delete_prompt("does-not-exist"),
+    lambda: llms.update_llm("does-not-exist", {"name": "x"}),
+    lambda: llms.delete_llm("does-not-exist"),
+    lambda: channels.update_channel("does-not-exist", {"guidance": "x"}),
+    lambda: channels.delete_channel("does-not-exist", None),
+    lambda: channels.update_template("does-not-exist", {"name": "x"}),
+    lambda: channels.delete_template("does-not-exist"),
 ], ids=["update-llm", "delete-llm", "update-channel", "delete-channel", "update-template", "delete-template"])
 def test_unknown_config_ids_are_404(user_db, call):
     with pytest.raises(HTTPException) as err:
@@ -62,5 +62,5 @@ def test_unknown_config_ids_are_404(user_db, call):
 
 
 def test_known_config_ids_still_update(user_db):
-    assert config_manager.update_llm("default", LLMConfigUpdate(name="Renamed"))["success"] is True
-    assert config_manager.update_llm("default", LLMConfigUpdate())["success"] is True   # no change, still found
+    assert llms.update_llm("default", {"name": "Renamed"})["name"] == "Renamed"
+    assert llms.update_llm("default", {})["name"] == "Renamed"   # no change, still found

@@ -3,239 +3,176 @@ import requests
 import uuid
 from datetime import datetime
 
-from apiClient import api_get, api_post, api_put, api_delete
+from urllib.parse import quote
+
+from apiClient import api_get, api_post, api_put, api_patch, api_delete
 from apiClient import AFTERCARE_API_URL, get_api_headers as get_auth_headers
 from helpLinks import title_with_help
 from plainText import escape_markdown
 
 # =============================================================================
-# API Functions for LLMs
+# API calls: /api/v2/llms, /api/v2/channels, /api/v2/templates (lists are {items};
+# create answers 201, delete 204; errors are problem+json with detail.message)
 # =============================================================================
+
+def _error(response, fallback):
+    """The readable message of a refusal, whatever shape its detail has."""
+    try:
+        detail = response.json().get("detail", fallback)
+    except Exception:
+        return fallback
+    if isinstance(detail, dict):
+        return detail.get("message") or fallback
+    return detail if isinstance(detail, str) else fallback
+
+
+def _list(path, what):
+    try:
+        response = api_get(f"{AFTERCARE_API_URL}{path}", headers=get_auth_headers(), timeout=10)
+        if response.status_code == 200:
+            return response.json().get("items", [])
+        st.error(f"Failed to fetch {what} ({response.status_code}): {_error(response, response.text)}")
+    except Exception as e:
+        st.error(f"Error fetching {what}: {str(e)}")
+    return []
+
+
+def _create(path, data, what):
+    """(ok, error_message)."""
+    try:
+        response = api_post(f"{AFTERCARE_API_URL}{path}", json=data, headers=get_auth_headers(), timeout=10)
+        if response.status_code in (200, 201):
+            return True, None
+        return False, _error(response, f"Failed to add {what}")
+    except Exception as e:
+        return False, f"Error creating {what}: {str(e)}"
+
+
+def _update(path, data, what):
+    """(ok, error_message)."""
+    try:
+        response = api_patch(f"{AFTERCARE_API_URL}{path}", json=data, headers=get_auth_headers(), timeout=10)
+        if response.status_code == 200:
+            return True, None
+        return False, _error(response, f"Failed to update {what}")
+    except Exception as e:
+        return False, f"Error updating {what}: {str(e)}"
+
+
+def _delete(path, what):
+    """(ok, error_message)."""
+    try:
+        response = api_delete(f"{AFTERCARE_API_URL}{path}", headers=get_auth_headers(), timeout=10)
+        if response.status_code in (200, 204):
+            return True, None
+        return False, _error(response, f"Failed to delete {what}")
+    except Exception as e:
+        return False, f"Error deleting {what}: {str(e)}"
+
 
 def fetch_llms():
-    """Fetch all LLM records"""
-    try:
-        response = api_get(
-            f"{AFTERCARE_API_URL}/api/llms",
-            headers=get_auth_headers(),
-            timeout=10
-        )
-        if response.status_code == 200:
-            return response.json()
-        st.error(f"Failed to fetch LLMs ({response.status_code}): {response.text}")
-        return []
-    except Exception as e:
-        st.error(f"Error fetching LLMs: {str(e)}")
-        return []
+    return _list("/api/v2/llms", "LLMs")
+
 
 def create_llm(data):
-    """Create a new LLM record"""
-    try:
-        response = api_post(
-            f"{AFTERCARE_API_URL}/api/llms",
-            json=data,
-            headers=get_auth_headers(),
-            timeout=10
-        )
-        if response.status_code == 200:
-            return True, None
-        try:
-            detail = response.json().get("detail", "Failed to add LLM")
-        except Exception:
-            detail = "Failed to add LLM"
-        return False, detail
-    except Exception as e:
-        return False, f"Error creating LLM: {str(e)}"
+    return _create("/api/v2/llms", data, "LLM")
+
 
 def update_llm(llm_id, data):
-    """Update an LLM record"""
-    try:
-        response = api_put(
-            f"{AFTERCARE_API_URL}/api/llms/{llm_id}",
-            json=data,
-            headers=get_auth_headers(),
-            timeout=10
-        )
-        return response.status_code == 200
-    except Exception as e:
-        st.error(f"Error updating LLM: {str(e)}")
-        return False
+    ok, error = _update(f"/api/v2/llms/{quote(llm_id, safe='')}", data, "LLM")
+    if not ok:
+        st.error(error)
+    return ok
+
 
 def delete_llm(llm_id):
-    """Delete an LLM record"""
-    try:
-        response = api_delete(
-            f"{AFTERCARE_API_URL}/api/llms/{llm_id}",
-            headers=get_auth_headers(),
-            timeout=10
-        )
-        return response.status_code == 200
-    except Exception as e:
-        st.error(f"Error deleting LLM: {str(e)}")
-        return False
+    ok, error = _delete(f"/api/v2/llms/{quote(llm_id, safe='')}", "LLM")
+    if not ok:
+        st.error(error)
+    return ok
 
-# =============================================================================
-# API Functions for Channels
-# =============================================================================
+
+def test_llm(llm_id):
+    """POST /api/v2/llms/{id}:test. (ok, message): asks the model for a one-word reply."""
+    try:
+        response = api_post(f"{AFTERCARE_API_URL}/api/v2/llms/{quote(llm_id, safe='')}:test", json={},
+                            headers=get_auth_headers(), timeout=40)
+        if response.status_code == 200:
+            return True, "It answered."
+        if response.status_code == 429:
+            return False, "You've tested a lot recently. Try again in a minute."
+        return False, _error(response, "The test failed.")
+    except Exception as e:
+        return False, f"Couldn't run the test: {str(e)}"
+
 
 def fetch_channels():
-    """Fetch all channel records"""
-    try:
-        response = api_get(
-            f"{AFTERCARE_API_URL}/api/channels",
-            headers=get_auth_headers(),
-            timeout=10
-        )
-        if response.status_code == 200:
-            return response.json()
-        st.error(f"Failed to fetch channels ({response.status_code}): {response.text}")
-        return []
-    except Exception as e:
-        st.error(f"Error fetching channels: {str(e)}")
-        return []
+    return _list("/api/v2/channels", "channels")
+
 
 def create_channel(data):
-    """Create a new channel record"""
-    try:
-        response = api_post(
-            f"{AFTERCARE_API_URL}/api/channels",
-            json=data,
-            headers=get_auth_headers(),
-            timeout=10
-        )
-        if response.status_code == 200:
-            return True, None
-        try:
-            detail = response.json().get("detail", "Failed to add channel")
-        except Exception:
-            detail = "Failed to add channel"
-        return False, detail
-    except Exception as e:
-        return False, f"Error creating channel: {str(e)}"
+    return _create("/api/v2/channels", data, "channel")
+
 
 def update_channel(channel_id, data):
-    """Update a channel record. Returns (ok, error_message)."""
-    try:
-        response = api_put(
-            f"{AFTERCARE_API_URL}/api/channels/{channel_id}",
-            json=data,
-            headers=get_auth_headers(),
-            timeout=10
-        )
-        if response.status_code == 200:
-            return True, None
-        try:
-            return False, response.json().get("detail", "Failed to update channel")
-        except Exception:
-            return False, "Failed to update channel"
-    except Exception as e:
-        return False, f"Error updating channel: {str(e)}"
+    """(ok, error_message)."""
+    return _update(f"/api/v2/channels/{quote(channel_id, safe='')}", data, "channel")
+
 
 def delete_channel(channel_id):
-    """Delete a channel record"""
-    try:
-        response = api_delete(
-            f"{AFTERCARE_API_URL}/api/channels/{channel_id}",
-            headers=get_auth_headers(),
-            timeout=10
-        )
-        return response.status_code == 200
-    except Exception as e:
-        st.error(f"Error deleting channel: {str(e)}")
-        return False
+    ok, error = _delete(f"/api/v2/channels/{quote(channel_id, safe='')}", "channel")
+    if not ok:
+        st.error(error)
+    return ok
 
-# =============================================================================
-# API Functions for Prompts
-# =============================================================================
 
 def fetch_prompts():
-    """Fetch all prompt records"""
-    try:
-        response = api_get(
-            f"{AFTERCARE_API_URL}/api/prompts",
-            headers=get_auth_headers(),
-            timeout=10
-        )
-        if response.status_code == 200:
-            return response.json()
-        st.error(f"Failed to fetch prompts ({response.status_code}): {response.text}")
-        return []
-    except Exception as e:
-        st.error(f"Error fetching prompts: {str(e)}")
-        return []
+    return _list("/api/v2/templates", "templates")
+
 
 def create_prompt(data):
-    """Create a new prompt record"""
-    try:
-        response = api_post(
-            f"{AFTERCARE_API_URL}/api/prompts",
-            json=data,
-            headers=get_auth_headers(),
-            timeout=10
-        )
-        if response.status_code == 200:
-            return True, None
-        try:
-            detail = response.json().get("detail", "Failed to add prompt")
-        except Exception:
-            detail = "Failed to add prompt"
-        return False, detail
-    except Exception as e:
-        return False, f"Error creating prompt: {str(e)}"
+    return _create("/api/v2/templates", data, "template")
+
 
 def update_prompt(prompt_id, data):
-    """Update a prompt record"""
-    try:
-        response = api_put(
-            f"{AFTERCARE_API_URL}/api/prompts/{prompt_id}",
-            json=data,
-            headers=get_auth_headers(),
-            timeout=10
-        )
-        return response.status_code == 200
-    except Exception as e:
-        st.error(f"Error updating prompt: {str(e)}")
-        return False
+    ok, error = _update(f"/api/v2/templates/{quote(prompt_id, safe='')}", data, "template")
+    if not ok:
+        st.error(error)
+    return ok
+
 
 def delete_prompt(prompt_id):
-    """Delete a prompt record"""
-    try:
-        response = api_delete(
-            f"{AFTERCARE_API_URL}/api/prompts/{prompt_id}",
-            headers=get_auth_headers(),
-            timeout=10
-        )
-        return response.status_code == 200
-    except Exception as e:
-        st.error(f"Error deleting prompt: {str(e)}")
-        return False
+    ok, error = _delete(f"/api/v2/templates/{quote(prompt_id, safe='')}", "template")
+    if not ok:
+        st.error(error)
+    return ok
+
 
 def fetch_llm_selection():
     """Which LLM the pipeline uses (CORE-23): {llm_id, name, has_key, ...} or {}."""
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/llm-selection", headers=get_auth_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/llm-selection", headers=get_auth_headers(), timeout=10)
         return response.json() if response.status_code == 200 else {}
     except Exception:
         return {}
 
+
 def set_llm_selection(llm_id):
     """Choose the LLM the pipeline uses. Returns (selection, error_message)."""
     try:
-        response = api_put(f"{AFTERCARE_API_URL}/api/llm-selection", json={"llm_id": llm_id},
+        response = api_put(f"{AFTERCARE_API_URL}/api/v2/llm-selection", json={"llm_id": llm_id},
                            headers=get_auth_headers(), timeout=10)
         if response.status_code == 200:
             return response.json(), None
-        try:
-            return None, response.json().get("detail", "Failed to choose that LLM")
-        except Exception:
-            return None, "Failed to choose that LLM"
+        return None, _error(response, "Failed to choose that LLM")
     except Exception as e:
         return None, f"Error choosing LLM: {str(e)}"
+
 
 def fetch_llm_providers():
     """LLMs offered by provider plugins (CORE-53): a list, empty when there are none."""
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/llm-providers", headers=get_auth_headers(), timeout=15)
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/llm-providers", headers=get_auth_headers(), timeout=15)
         return response.json().get("providers", []) if response.status_code == 200 else []
     except Exception:
         return []
@@ -391,7 +328,12 @@ def render_llms_tab():
                         )
                         edit_api_url = st.text_input("API URL", value=llm.get('APIurl', ''), key=f"llm_api_url_{llm['id']}")
 
-                    col1, col2, col3 = st.columns(3)
+                    col1, col2, col3, col4 = st.columns(4)
+                    with col4:
+                        if st.form_submit_button("🔌 Test", help="Ask this LLM for a one-word reply, "
+                                                                "using the saved settings. Nothing is changed."):
+                            ok, message = test_llm(llm['id'])
+                            (st.success if ok else st.error)(message)
                     with col3:
                         if st.form_submit_button("✅ Use for generation", disabled=in_use,
                                                  help="Story ideas, post ideas, drafts, content "
