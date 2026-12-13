@@ -44,8 +44,8 @@ def build_router(*, limiter, ensure_user_context, user_key, llm_limit: str) -> A
 
     @router.patch("/profile")
     def save_profile(body: ProfilePatchBody, response: Response,
-                     if_match: str = Depends(require_if_match),
-                     user_id: str = Depends(ensure_user_context)):
+                     user_id: str = Depends(ensure_user_context),
+                     if_match: str = Depends(require_if_match)):
         """Save some answers. 428 without If-Match, 422 invalid_answers (nothing saved),
         412 version_mismatch."""
         return _etag(response, story_discovery.save_answers(body.answers, if_match))

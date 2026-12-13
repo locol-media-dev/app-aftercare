@@ -17,7 +17,11 @@ MAX_LIMIT = 200
 
 
 def require_if_match(if_match: Optional[str] = Header(None)) -> str:
-    """A FastAPI dependency: the If-Match value, or 428 when the client sent none."""
+    """A FastAPI dependency: the If-Match value, or 428 when the client sent none.
+
+    Declare it after `Depends(ensure_user_context)`: FastAPI resolves dependencies in
+    order, and a request without a token must be told 401, not 428 (A-001).
+    """
     if if_match is None or not if_match.strip():
         raise HTTPException(status_code=428, detail={
             "code": "precondition_required",

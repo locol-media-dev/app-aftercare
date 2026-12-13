@@ -49,6 +49,23 @@ def test_idea_writes_without_if_match_are_428(api):
     assert len(_ideas(api)[0]) == 2
 
 
+def test_no_token_is_401_before_if_match_is_checked():
+    """A-001: every route that needs If-Match asks for the token first."""
+    from fastapi.routing import APIRoute
+    from api.v2.common import require_if_match
+
+    def uses_if_match(dependant):
+        return any(d.call is require_if_match or uses_if_match(d) for d in dependant.dependencies)
+    routes = [r for r in main.app.routes if isinstance(r, APIRoute) and uses_if_match(r.dependant)]
+    assert len(routes) >= 4
+    http = TestClient(main.app)
+    for route in routes:
+        path = route.path.replace("{project_id}", "p1").replace("{idea_id}", "a")
+        for method in route.methods:
+            r = http.request(method, path, json={})
+            assert r.status_code == 401, (method, route.path, r.status_code)
+
+
 def test_stale_if_match_is_412_with_the_current_version(api):
     _, version = _ideas(api)
     r = api.patch("/api/v2/projects/p1/ideas/a", json={"title": "x"}, headers={"If-Match": f'"{version}"'})

@@ -128,22 +128,22 @@ def build_router(*, limiter, ensure_user_context, user_key, llm_limit: str) -> A
 
     @router.post("/projects/{project_id}/ideas", status_code=201)
     def add_idea(project_id: str, body: IdeaCreateBody, response: Response,
-                 if_match: str = Depends(require_if_match),
-                 user_id: str = Depends(ensure_user_context)):
+                 user_id: str = Depends(ensure_user_context),
+                 if_match: str = Depends(require_if_match)):
         fields = body.model_dump(exclude={"id", "position"})
         return _etag(response, campaigns.add_idea(project_id, fields, body.position, body.id, if_match))
 
     @router.patch("/projects/{project_id}/ideas/{idea_id}")
     def update_idea(project_id: str, idea_id: str, body: IdeaFields, response: Response,
-                    if_match: str = Depends(require_if_match),
-                    user_id: str = Depends(ensure_user_context)):
+                    user_id: str = Depends(ensure_user_context),
+                    if_match: str = Depends(require_if_match)):
         fields = body.model_dump(exclude_unset=True)
         return _etag(response, campaigns.update_idea(project_id, idea_id, fields, if_match))
 
     @router.delete("/projects/{project_id}/ideas/{idea_id}")
     def delete_idea(project_id: str, idea_id: str, response: Response,
-                    if_match: str = Depends(require_if_match),
-                    user_id: str = Depends(ensure_user_context)):
+                    user_id: str = Depends(ensure_user_context),
+                    if_match: str = Depends(require_if_match)):
         """Delete one idea with its star and snippets. Its drafts stay in history."""
         return _etag(response, campaigns.delete_idea(project_id, idea_id, if_match))
 
