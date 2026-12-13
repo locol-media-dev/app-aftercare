@@ -64,3 +64,20 @@ def test_unknown_config_ids_are_404(user_db, call):
 def test_known_config_ids_still_update(user_db):
     assert llms.update_llm("default", {"name": "Renamed"})["name"] == "Renamed"
     assert llms.update_llm("default", {})["name"] == "Renamed"   # no change, still found
+
+
+# Outside /api/v2 by design (GEN-API-011): the public auth routes, MCP and the plugin
+# service API. Anything else under /api/ must be versioned (A-016, step 9).
+UNVERSIONED_OK = {"/api/register-user", "/api/login-user", "/api/holds/redeem", "/api/holds/resend-link"}
+UNVERSIONED_OK_PREFIXES = ("/api/plugin/v1/", "/api/mcp")
+
+
+def test_every_app_route_is_versioned(monkeypatch):
+    monkeypatch.setenv("AFTERCARE_MCP_ENABLED", "true")
+    monkeypatch.setenv("AFTERCARE_MCP_OAUTH_ENABLED", "true")
+    from fastapi.routing import APIRoute
+    stray = sorted(r.path for r in main.app.routes
+                   if isinstance(r, APIRoute) and r.path.startswith("/api/")
+                   and not r.path.startswith("/api/v2/") and r.path not in UNVERSIONED_OK
+                   and not r.path.startswith(UNVERSIONED_OK_PREFIXES))
+    assert not stray, f"unversioned app routes: {stray}"

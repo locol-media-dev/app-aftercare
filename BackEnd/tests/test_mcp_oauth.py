@@ -54,7 +54,7 @@ def _authorize(http, client_id, challenge, redirect_uri=REDIRECT, **extra):
 
 def _consent(http, response, allow=True):
     request_id = parse_qs(urlsplit(response.headers["location"]).query)["authorize"][0]
-    approved = http.post("/api/oauth/approve", json={"request_id": request_id, "allow": allow},
+    approved = http.post("/api/v2/oauth/approve", json={"request_id": request_id, "allow": allow},
                          headers=http.session)
     assert approved.status_code == 200, approved.text
     return parse_qs(urlsplit(approved.json()["redirect_url"]).query)
@@ -114,10 +114,10 @@ def test_consent_details_for_web(oauth):
     _, challenge = _pkce()
     response = _authorize(oauth, client_id, challenge, scope="read")
     request_id = parse_qs(urlsplit(response.headers["location"]).query)["authorize"][0]
-    details = oauth.get(f"/api/oauth/requests/{request_id}", headers=oauth.session).json()
+    details = oauth.get(f"/api/v2/oauth/requests/{request_id}", headers=oauth.session).json()
     assert details == {**details, "client_name": "Test Assistant", "redirect_host": "localhost", "scopes": ["read"]}
     # Without a session, nothing.
-    assert oauth.get(f"/api/oauth/requests/{request_id}").status_code in (401, 403)
+    assert oauth.get(f"/api/v2/oauth/requests/{request_id}").status_code in (401, 403)
 
 
 # ---- refusals ----------------------------------------------------------------

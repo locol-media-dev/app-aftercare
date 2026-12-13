@@ -29,7 +29,6 @@ OAuth-issued tokens (CORE-43) reuse this table with source='oauth'.
 import hashlib
 import json
 import secrets
-import sqlite3
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -174,7 +173,7 @@ def list_for(user_id: str) -> List[Dict[str, object]]:
     """
     now = time.time()
     with shared_db.connection() as conn:
-        conn.row_factory = sqlite3.Row
+        conn.row_factory = shared_db.Row
         rows = conn.execute(
             """
             SELECT id, name, scopes, source, client_id, created_at, last_used_at,

@@ -314,7 +314,7 @@ repeated here.
 | 10/minute | `/api/login-user` | IP |
 | 10/minute | `/api/holds/redeem` | IP |
 | 5/minute, and 3 per account per day | `/api/holds/resend-link` | IP, then account |
-| 10/hour | Creating an assistant token (`POST /api/assistant-tokens`) | User |
+| 10/hour | Creating an assistant token (`POST /api/v2/assistant-tokens`) | User |
 | 10/hour | Each plugin UI action's submit route | User and action |
 | 120/minute | The plugin service API (`/api/plugin/v1`) | Plugin |
 | 30/minute | `/oauth/authorize`, `/oauth/token`, `/oauth/revoke` | IP |

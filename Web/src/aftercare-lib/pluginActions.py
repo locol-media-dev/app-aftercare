@@ -2,7 +2,7 @@
 
 A plugin's plugins.yaml entry can declare `ui_actions`: a label and a short form. BackEnd
 owns that config, so this module asks it once per session
-(GET /api/plugin-ui/actions) which actions exist. It draws each one as a pill next to
+(GET /api/v2/plugin-ui/actions) which actions exist. It draws each one as a pill next to
 the ❓ Help link. Clicking a pill opens an st.dialog with the declared fields, and Send
 posts the values to BackEnd, which queues them for that plugin (CORE-21).
 
@@ -60,7 +60,7 @@ def load_actions() -> list:
         return cached[1]
     actions = []
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/plugin-ui/actions", timeout=5)
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/plugin-ui/actions", timeout=5)
         if response.status_code == 200:
             actions = response.json().get("actions", [])
     except Exception as e:
@@ -92,7 +92,7 @@ def _check(action: dict, values: dict) -> list:
 
 def _send(action: dict, topic: str, values: dict):
     """Post the values. Returns (confirmation text, None) or (None, [problems])."""
-    url = f"{AFTERCARE_API_URL}/api/plugin-ui/actions/{action['plugin']}/{action['id']}"
+    url = f"{AFTERCARE_API_URL}/api/v2/plugin-ui/actions/{action['plugin']}/{action['id']}"
     try:
         response = api_post(url, json={"screen": topic, "values": values}, timeout=SEND_TIMEOUT_SECONDS)
     except Exception:

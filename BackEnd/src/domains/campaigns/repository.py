@@ -1,7 +1,6 @@
 """D2 persistence: projects, post_ideas, idea_list_versions, idea_stars and idea_snippets
 (migration 3, aftercare_platform/db/migrations.py). The only module that writes SQL for
-them. project_data (the survey) is still read and written by persist_data until the
-survey moves to /api/v2.
+them, and of project_data (the project survey, one row per project).
 
 Every change to a project's idea list runs in one BEGIN IMMEDIATE transaction that
 checks the list version, changes the rows, renumbers positions (which also sets each
@@ -308,3 +307,53 @@ def list_snippets(project_id: str, idea_id: str) -> List[dict]:
     finally:
         conn.close()
     return [dict(r) for r in rows]
+
+
+# ---- project_data: the project survey ---------------------------------------------------
+
+def save_project_data(project_id: str, survey_type: str, survey_data: dict,
+                      question_set: Optional[str] = None) -> dict:
+    """Store a project's survey (replacing it), keeping its first create time.
+    {success, message}; a database error is logged, never shown (L-15)."""
+    import json
+    stamp = datetime.now().isoformat()
+    try:
+        conn = _connect()
+        try:
+            conn.execute(
+                "INSERT OR REPLACE INTO project_data "
+                "(id, survey_type, survey_data, question_set, update_datetime, create_datetime) "
+                "VALUES (?, ?, ?, ?, ?, COALESCE((SELECT create_datetime FROM project_data WHERE id = ?), ?))",
+                (project_id, survey_type, json.dumps(survey_data), question_set, stamp, project_id, stamp))
+            conn.commit()
+        finally:
+            conn.close()
+    except sqlite3.Error as e:
+        print(f"[ERROR] saving the survey of project {project_id} failed: {type(e).__name__}")
+        return {"success": False, "message": "Couldn't save the survey."}
+    return {"success": True, "message": "Project data saved successfully"}
+
+
+def get_project_data(project_id: str) -> dict:
+    """{id, survey_type, survey_data (decoded), question_set, create_datetime,
+    update_datetime}, or {} when the project has no survey row."""
+    import json
+    try:
+        conn = _connect()
+        try:
+            row = conn.execute(
+                "SELECT id, survey_type, survey_data, question_set, create_datetime, update_datetime "
+                "FROM project_data WHERE id = ?", (project_id,)).fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error as e:
+        print(f"[ERROR] reading the survey of project {project_id} failed: {type(e).__name__}")
+        return {}
+    if row is None:
+        return {}
+    data = dict(row)
+    try:
+        data["survey_data"] = json.loads(data["survey_data"]) if data["survey_data"] else {}
+    except json.JSONDecodeError:
+        data["survey_data"] = {}
+    return data

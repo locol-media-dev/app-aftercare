@@ -5,7 +5,7 @@ Replaces the original's /api/generate-project-items, /api/llm-invoke/,
 (E-022 … E-026), with no compatibility shims. Everything is decided in
 domains/drafting/service.py; this module only maps HTTP to it.
 """
-from typing import List, Literal, Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field

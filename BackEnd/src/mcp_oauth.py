@@ -11,7 +11,7 @@ Who does what:
 
     client ── GET /oauth/authorize ──▶ BackEnd: validate, store the request, 302 to Web
     Web    ── ?authorize=<request_id>: log in if needed, show the consent screen
-    Web    ── POST /api/oauth/approve (the user's session JWT) ──▶ BackEnd: issue a code
+    Web    ── POST /api/v2/oauth/approve (the user's session JWT) ──▶ BackEnd: issue a code
     browser ◀── Web shows "Return to <client>" (the redirect URL with code and state)
     client ── POST /oauth/token (code + verifier) ──▶ BackEnd: access + refresh token
 
@@ -624,13 +624,13 @@ def build_router(limiter, ip_key, ensure_user_context) -> APIRouter:
         await run_in_threadpool(revoke_token, form.get("token"))
         return JSONResponse({})  # always 200 (RFC 7009 §2.2)
 
-    @router.get("/api/oauth/requests/{request_id}")
+    @router.get("/api/v2/oauth/requests/{request_id}")
     async def _describe(request_id: str, user_id: str = Depends(ensure_user_context)):
         """What Web's consent screen shows: who is asking, where it returns, for what."""
         _enabled_or_404()
         return await run_in_threadpool(describe_request, request_id, user_id)
 
-    @router.post("/api/oauth/approve")
+    @router.post("/api/v2/oauth/approve")
     async def _approve(body: ApproveRequest, user_id: str = Depends(ensure_user_context)):
         """Allow or deny a pending request as the logged-in user. Only Web calls this."""
         _enabled_or_404()

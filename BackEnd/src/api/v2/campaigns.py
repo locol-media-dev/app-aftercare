@@ -33,6 +33,14 @@ class ProjectPatchBody(BaseModel):
     voice_id: Optional[str] = Field(None, max_length=100)
 
 
+class SurveyBody(BaseModel):
+    """The project survey's answers, as Web's form holds them ({key: {value, ...}}). The
+    question set is the one fixed at creation, so it isn't sent (BR-CAMP-02)."""
+    model_config = ConfigDict(extra="forbid")
+    survey_data: dict
+    survey_type: str = Field("project_survey", max_length=100)
+
+
 class IdeaFields(BaseModel):
     model_config = ConfigDict(extra="forbid")
     title: Optional[str] = Field(None, max_length=2000)
@@ -96,6 +104,17 @@ def build_router(*, limiter, ensure_user_context, user_key, llm_limit: str) -> A
         sent = body.model_fields_set
         return campaigns.update_project(project_id, name=body.name, voice_id=body.voice_id,
                                         set_voice="voice_id" in sent)
+
+    @router.patch("/projects/{project_id}/survey")
+    def save_survey(project_id: str, body: SurveyBody, user_id: str = Depends(ensure_user_context)):
+        """Save the project survey's answers (replacing them). 404 for an unknown project.
+        Moved from POST /api/save-project in step 9."""
+        from fastapi import HTTPException
+        result = campaigns.save_survey(project_id, body.survey_type, body.survey_data)
+        if not result.get("success"):
+            raise HTTPException(status_code=500, detail={"code": "survey_not_saved",
+                                                         "message": "Couldn't save the survey. Try again."})
+        return {"project_id": project_id, "saved": True}
 
     @router.post("/projects/{project_id}:archive")
     def archive_project(project_id: str, user_id: str = Depends(ensure_user_context)):

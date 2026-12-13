@@ -151,16 +151,17 @@ def test_replace_the_whole_project_list_is_gone(api):
 def test_survey_save_keeps_the_question_set(api):
     """F-08, BR-CAMP-02: saving answers can't change a project's question set."""
     pid = api.post("/api/v2/projects", json={"name": "Origins", "question_set": "Tell your story"}).json()["id"]
-    r = api.post("/api/save-project", json={"project_id": pid, "survey_type": "project_survey",
-                                            "survey_data": {"q1": {"value": "x"}},
-                                            "question_set": "Default Question Set"})
-    assert r.status_code == 200 and r.json()["success"]
+    # The set isn't part of the request any more: sending one is refused, not ignored.
+    r = api.patch(f"/api/v2/projects/{pid}/survey", json={"survey_data": {"q1": {"value": "x"}},
+                                                          "question_set": "Default Question Set"})
+    assert r.status_code == 422
+    r = api.patch(f"/api/v2/projects/{pid}/survey", json={"survey_data": {"q1": {"value": "x"}}})
+    assert r.status_code == 200 and r.json()["saved"]
     got = api.get(f"/api/v2/projects/{pid}").json()
     assert got["question_set"] == "Tell your story"
     assert got["survey_data"] == {"q1": {"value": "x"}}
-    unknown = api.post("/api/save-project", json={"project_id": "nope", "survey_type": "project_survey",
-                                                  "survey_data": {}})
-    assert unknown.status_code == 404
+    assert api.patch("/api/v2/projects/nope/survey", json={"survey_data": {}}).status_code == 404
+    assert api.post("/api/save-project", json={"project_id": pid, "survey_data": {}}).status_code == 404
 
 
 # ---- ideas --------------------------------------------------------------------------------
@@ -196,8 +197,7 @@ def test_any_enabled_channel_may_be_used(api):
     """BR-IDEA-02 (as implemented): the survey's channel choice steers generation; an
     idea may still use any enabled channel, and moving one there works (F-10)."""
     pid = api.post("/api/v2/projects", json={"name": "Origins", "question_set": "Tell your story"}).json()["id"]
-    api.post("/api/save-project", json={"project_id": pid, "survey_type": "project_survey",
-                                        "survey_data": {"q8": {"value": ["Blog"]}}})
+    api.patch(f"/api/v2/projects/{pid}/survey", json={"survey_data": {"q8": {"value": ["Blog"]}}})
     assert api.post(f"/api/v2/projects/{pid}/ideas", json={**NEW_IDEA, "platform": "Blog"}, headers=_im(api, pid)).status_code == 201
     added = api.post(f"/api/v2/projects/{pid}/ideas", json={**NEW_IDEA, "platform": "Reddit"}, headers=_im(api, pid))
     assert added.status_code == 201

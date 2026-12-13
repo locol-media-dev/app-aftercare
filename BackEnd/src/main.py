@@ -1,5 +1,4 @@
-from fastapi import FastAPI, Query, Header, HTTPException, Depends, Request
-from pydantic import BaseModel, Field
+from fastapi import FastAPI, HTTPException, Depends, Request
 import os
 import uvicorn
 import asyncio
@@ -7,7 +6,6 @@ from contextlib import asynccontextmanager, suppress
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.concurrency import run_in_threadpool
-from typing import Any, Optional
 
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -16,7 +14,6 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from jwt_auth import get_current_user_from_token, get_user_from_header
 
-from models import SaveProjectRequest
 from user_models import (
     RegisterUserRequest, RegisterUserResponse, LoginUserRequest, LoginUserResponse,
     HoldInfo, RedeemHoldRequest, RedeemHoldResponse,
@@ -32,18 +29,18 @@ from plugins import outbox as plugin_outbox
 from plugins import registry as plugin_registry
 from plugins.redemption import redeem as redeem_hold_link
 from plugins import resend as hold_resend
-from plugins import ui_actions as plugin_ui_actions
-from plugins import ui_submissions as plugin_ui_submissions
 from plugins.service_api import build_router as build_plugin_router
 from mcp_server import runtime as mcp_runtime
 from api.v2 import account as api_v2_account
 from api.v2 import apps as api_v2_apps
+from api.v2 import assistants as api_v2_assistants
 from api.v2 import campaigns as api_v2_campaigns
 from api.v2 import channels as api_v2_channels
 from api.v2 import defaults as api_v2_defaults
 from api.v2 import drafting as api_v2_drafting
 from api.v2 import features as api_v2_features
 from api.v2 import llms as api_v2_llms
+from api.v2 import plugin_ui as api_v2_plugin_ui
 from api.v2 import story_discovery as api_v2_story_discovery
 from api.v2 import voices as api_v2_voices
 
@@ -224,65 +221,9 @@ async def ensure_user_context(user_id: str = Depends(get_current_user_from_token
 # (api/v2/account.py), with account self-service.
 
 
-# ---- Assistant access tokens (CORE-34) ---------------------------------------
-# Managed only from a browser session (ensure_user_context): an assistant holding an
-# assistant token cannot reach these routes, so it can't mint itself more. Always
-# registered, so the route inventory test sees one app; 404 while MCP is off.
-
-class AssistantTokenCreate(BaseModel):
-    name: str = Field(..., max_length=200)
-    scopes: list[str] = Field(..., max_length=10)
-    expires_days: int = 90
-
-
-def _require_mcp_enabled():
-    import mcp_flags
-    if not mcp_flags.mcp_enabled():
-        raise HTTPException(status_code=404, detail="Not Found")
-
-
-@app.get("/api/assistant-tokens")
-async def _list_assistant_tokens(user_id: str = Depends(ensure_user_context)):
-    """The user's assistant tokens: names, access, dates and status. Never the token."""
-    _require_mcp_enabled()
-    import assistant_tokens
-    return await run_in_threadpool(assistant_tokens.list_for, user_id)
-
-
-@app.post("/api/assistant-tokens")
-@limiter.limit("10/hour", key_func=_user_rate_limit_key)
-async def _create_assistant_token(request: Request, body: AssistantTokenCreate,
-                                  user_id: str = Depends(ensure_user_context)):
-    """Create a token. This response is the only time the token itself is returned."""
-    _require_mcp_enabled()
-    import assistant_tokens
-    return await run_in_threadpool(
-        assistant_tokens.create, user_id, body.name, body.scopes, body.expires_days
-    )
-
-
-@app.delete("/api/assistant-tokens/{token_id}")
-async def _revoke_assistant_token(token_id: str, user_id: str = Depends(ensure_user_context)):
-    """Revoke a token. The next MCP request using it fails."""
-    _require_mcp_enabled()
-    import assistant_tokens
-    return await run_in_threadpool(assistant_tokens.revoke, user_id, token_id)
-
-# /api/open-story-creation-agent, /api/invoke-story-creation-llm and /api/get-story-ideas
-# moved to /api/v2/stories in step 5 (api/v2/story_discovery.py).
-
-# /api/findYourVoice, /api/voices, /api/voices/{id} and /api/projects/{id}/voice moved
-# in step 6: /api/v2/voices (api/v2/voices.py), and a project's voice is
-# PATCH /api/v2/projects/{id} {voice_id}.
-
-@app.post("/api/save-project")
-async def _save_project(body: SaveProjectRequest, user_id: str = Depends(ensure_user_context)):
-    """Save a project's survey answers. 404 for an unknown project. The question set is
-    the one fixed when the project was created: one sent here is ignored (BR-CAMP-02).
-    Moves to PATCH /api/v2/projects/{id}/survey with validation in a later step."""
-    from domains.campaigns import public as campaigns
-    return await run_in_threadpool(campaigns.save_survey, body.project_id, body.survey_type,
-                                   body.survey_data)
+# /api/assistant-tokens moved to /api/v2/assistant-tokens (api/v2/assistants.py) and
+# POST /api/save-project to PATCH /api/v2/projects/{id}/survey (api/v2/campaigns.py) in
+# step 9. Voices and stories moved in steps 5 and 6.
 
 # GET /api/get-project, /api/get-project-brainstorming-ideas, POST /api/projects,
 # /api/save-project-brainstorming-ideas, /api/invoke-brainstorm-llm, /api/brainstorm-idea,
@@ -331,52 +272,8 @@ async def login_user_endpoint(request: Request, body: LoginUserRequest):
     # The backend just returns the user_id for the web to create the token
     return response
 
-# ---- Plugin UI actions (CORE-20): buttons a plugin declares beside Help ----------
-
-UI_ACTION_RATE_LIMIT = "10/hour"
-UI_ACTION_LIMITED = "You've sent several of these recently. Please try again later."
-
-
-def _ui_action_rate_limit_key(request: Request) -> str:
-    """Per user *and* per action, so one plugin's button can't use up another's allowance."""
-    params = request.path_params
-    return f"{_user_rate_limit_key(request)}:action:{params.get('plugin')}/{params.get('action_id')}"
-
-
-class UiActionSubmission(BaseModel):
-    screen: Optional[str] = None
-    values: dict[str, Any] = {}
-
-
-@app.get("/api/plugin-ui/actions")
-async def _get_plugin_ui_actions(user_id: str = Depends(ensure_user_context)):
-    """The buttons plugins declared, for Web to draw. Empty when plugins are off."""
-    actions = await run_in_threadpool(plugin_registry.get_ui_actions)
-    return {"actions": [action.public() for action in actions]}
-
-
-@app.post("/api/plugin-ui/actions/{plugin}/{action_id}")
-@limiter.limit(UI_ACTION_RATE_LIMIT, key_func=_ui_action_rate_limit_key,
-               error_message=UI_ACTION_LIMITED)
-async def _submit_plugin_ui_action(request: Request, plugin: str, action_id: str,
-                                   body: UiActionSubmission, user_id: str = Depends(ensure_user_context)):
-    """Queue what the user entered for the plugin that declared the action (CORE-21).
-
-    Success means queued, not delivered: the outbox retries the plugin, and its being
-    down never changes what the user sees. 404 for an unknown action (or plugins off),
-    422 with readable problems for values that don't fit the declaration.
-    """
-    action = await run_in_threadpool(plugin_registry.get_ui_action, plugin, action_id)
-    if action is None:
-        raise HTTPException(status_code=404, detail="unknown_action")
-    try:
-        accepted = await run_in_threadpool(plugin_ui_submissions.submit, user_id, action,
-                                           body.screen, body.values)
-    except plugin_ui_actions.InvalidSubmission as e:
-        raise HTTPException(status_code=422, detail={"problems": e.problems})
-    except plugin_ui_submissions.NotDeliverable:
-        raise HTTPException(status_code=503, detail="unavailable")
-    return {"success": True, "submission_id": accepted.submission_id, "message": accepted.confirmation}
+# Plugin UI actions (CORE-20, CORE-21) moved to /api/v2/plugin-ui in step 9
+# (api/v2/plugin_ui.py).
 
 
 # ---- My Apps and app scanners (CORE-56 … CORE-64) -----------------------------
@@ -389,6 +286,10 @@ async def _submit_plugin_ui_action(request: Request, plugin: str, action_id: str
 app.include_router(build_plugin_router(limiter))
 # The v2 domains (steps 3-5). Story and idea generation and revise share the LLM limit;
 # the draft batch has the batch limit.
+app.include_router(api_v2_assistants.build_router(
+    limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key))
+app.include_router(api_v2_plugin_ui.build_router(
+    limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key))
 app.include_router(api_v2_account.build_router(
     limiter=limiter, ensure_user_context=ensure_user_context, user_key=_user_rate_limit_key))
 app.include_router(api_v2_story_discovery.build_router(
@@ -414,7 +315,7 @@ app.include_router(api_v2_drafting.build_router(
     llm_limit=LLM_RATE_LIMIT, batch_limit=LLM_BATCH_RATE_LIMIT))
 
 # OAuth sign-in for remote MCP clients (CORE-43). The metadata and /oauth/* routes are
-# public by necessity and rate-limited per IP; the two /api/oauth/* routes Web calls for
+# public by necessity and rate-limited per IP; the two /api/v2/oauth/* routes Web calls for
 # the consent screen take ensure_user_context. All 404 unless AFTERCARE_MCP_OAUTH_ENABLED.
 import mcp_oauth
 app.include_router(mcp_oauth.build_router(limiter, _rate_limit_key, ensure_user_context))

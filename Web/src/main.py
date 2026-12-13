@@ -428,7 +428,7 @@ def render_assistant_consent():
     if not request_id:
         return False
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/oauth/requests/{request_id}",
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/oauth/requests/{request_id}",
                            headers=get_api_headers(), timeout=10)
     except requests.exceptions.RequestException:
         st.error("Couldn't load the sign-in request. Reload the page to try again.")
@@ -463,7 +463,7 @@ def render_assistant_consent():
             decision = False
     if decision is not None:
         try:
-            result = api_post(f"{AFTERCARE_API_URL}/api/oauth/approve",
+            result = api_post(f"{AFTERCARE_API_URL}/api/v2/oauth/approve",
                               json={"request_id": request_id, "allow": decision},
                               headers=get_api_headers(), timeout=10)
         except requests.exceptions.RequestException:

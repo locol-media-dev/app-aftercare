@@ -30,7 +30,6 @@ Redeeming does not log anyone in.
 import hashlib
 import os
 import secrets
-import sqlite3
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -79,7 +78,7 @@ def _hash(token: str) -> str:
 ISSUED_BY = ("registration", "plugin", "login")
 
 
-def mint(user_id: str, hold: str, ttl_hours: int, conn: sqlite3.Connection,
+def mint(user_id: str, hold: str, ttl_hours: int, conn: shared_db.Connection,
          issued_by: str = "registration") -> str:
     """Issue a link that lifts `hold` from `user_id`, replacing any unused earlier one.
 

@@ -212,15 +212,12 @@ def convert_survey_data_keys(survey_data, project_id):
 
 def save_project_data(project_id, survey_type, survey_data, question_set=None):
     """Save survey data to the project"""
+    # The question set was fixed when the project was created, so it isn't sent
+    # (BR-CAMP-02); `question_set` stays in the signature for the callers.
     try:
-        payload = {
-            "project_id": project_id,
-            "survey_type": survey_type,
-            "survey_data": survey_data,
-            "question_set": question_set,
-            "timestamp": datetime.now().isoformat()
-        }
-        response = api_post(f"{AFTERCARE_API_URL}/api/save-project", json=payload, headers=get_api_headers(), timeout=10)
+        payload = {"survey_type": survey_type, "survey_data": survey_data}
+        response = api_patch(f"{AFTERCARE_API_URL}/api/v2/projects/{quote(str(project_id), safe='')}/survey",
+                             json=payload, headers=get_api_headers(), timeout=10)
         if response.status_code == 200:
             return {"success": True, "message": "Project saved successfully!"}
         else:

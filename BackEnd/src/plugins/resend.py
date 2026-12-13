@@ -28,7 +28,6 @@ reset it. The plugin adds its own per-address email limit.
 
 import hashlib
 import secrets
-import sqlite3
 import time
 from dataclasses import dataclass
 from typing import Optional
@@ -65,7 +64,7 @@ def mask_email(email: str) -> str:
     return f"{local[:1]}•••@{domain}" if domain else "•••"
 
 
-def resendable_holds(user_id: str, conn: sqlite3.Connection) -> set:
+def resendable_holds(user_id: str, conn: shared_db.Connection) -> set:
     """Holds the user still has that were issued a redeem link at some point."""
     rows = conn.execute(
         """
@@ -86,7 +85,7 @@ def owner_can_send(hold: str) -> bool:
     return bool(owner) and any(s.event == EVENT and s.mode == ASYNC for s in owner.subscriptions)
 
 
-def issue_hold_session(user_id: str, conn: sqlite3.Connection) -> str:
+def issue_hold_session(user_id: str, conn: shared_db.Connection) -> str:
     """A new hold session for `user_id`, on the caller's connection. Clears their expired ones."""
     now = time.time()
     conn.execute("DELETE FROM hold_sessions WHERE user_id = ? AND expires_at <= ?", (user_id, now))

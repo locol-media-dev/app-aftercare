@@ -40,7 +40,7 @@ true. Uses AI credit (one call).
 async def generate_post_ideas(project_id: str, confirm_replace: bool = False) -> dict:
     import question_sets
     from domains.campaigns import public as campaigns
-    from persist_data import get_project_data
+    from domains.campaigns.public import project_survey as get_project_data
 
     lookups.require_project(project_id)
     existing = lookups.ideas(project_id)

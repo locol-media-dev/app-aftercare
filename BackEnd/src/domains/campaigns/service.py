@@ -45,7 +45,7 @@ def _publish(event: str, model_name: str, **fields) -> None:
 
 
 def _survey(project_id: str) -> dict:
-    from persist_data import get_project_data
+    from domains.campaigns.repository import get_project_data
     return get_project_data(project_id) or {}
 
 
@@ -164,7 +164,7 @@ def create_project(name: Optional[str], question_set: str,
     one (CORE-38). The name defaults to the story idea's title. A duplicate name is
     allowed, as in the UI, and reported back."""
     import question_sets
-    from persist_data import save_project_data
+    from domains.campaigns.repository import save_project_data
     from domains.story_discovery.public import get_story
 
     qset = question_sets.load_set(question_set)  # 404 for an unknown set
@@ -215,7 +215,7 @@ def delete_project(project_id: str) -> None:
 def save_survey(project_id: str, survey_type: str, survey_data: dict) -> dict:
     """Save a project's survey answers. The question set is the one fixed at creation
     (BR-CAMP-02, fixes API-GAP-06): a set sent with the answers is ignored."""
-    from persist_data import save_project_data
+    from domains.campaigns.repository import save_project_data
     require_project(project_id)
     data = _survey(project_id)
     return save_project_data(project_id, survey_type, survey_data,
@@ -464,3 +464,15 @@ def snippets(project_id: str, idea_id: str) -> dict:
     if idea_id not in raw_ideas(project_id):
         raise problem(404, "idea_not_found", NO_IDEA)
     return {"items": repository.list_snippets(project_id, idea_id)}
+
+
+def project_survey(project_id: str) -> dict:
+    """The project's survey row as stored ({} when none): for the brainstorm prompt and MCP."""
+    return repository.get_project_data(project_id)
+
+
+def store_project_survey(project_id: str, survey_type: str, survey_data: dict,
+                         question_set: Optional[str] = None) -> dict:
+    """Store the project's survey as given ({success, message}). save_survey is the checked
+    path; this is for the MCP tools, which validate their own answers first."""
+    return repository.save_project_data(project_id, survey_type, survey_data, question_set)

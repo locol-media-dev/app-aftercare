@@ -1,7 +1,5 @@
 from llm import LLM
 from brainstorm_models import BrainstormRequest, StrategicSurveyField
-from db_manager import get_db_connection
-from load_prompts import sync_prompts_table
 
 def brainstorm_agent_create(llm_name):
     """Build a brainstorm agent for the calling request.
@@ -179,7 +177,7 @@ def load_brainstorm_inputs(project_id: str) -> BrainstormRequest:
     import question_sets
     from business_models import extract_survey_values
     from domains.story_discovery.public import profile_summary_text
-    from persist_data import get_project_data
+    from domains.campaigns.public import project_survey as get_project_data
 
     data = get_project_data(project_id) or {}
     try:

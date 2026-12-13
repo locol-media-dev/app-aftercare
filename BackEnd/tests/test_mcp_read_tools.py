@@ -6,7 +6,7 @@ import pytest
 
 import assistant_tokens
 import db_manager
-from persist_data import save_project_data
+from domains.campaigns.public import store_project_survey as save_project_data
 from domains.campaigns import public as campaigns
 from drafting_helpers import save_profile, seed_project
 from domains.voice.public import create_voice

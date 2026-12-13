@@ -49,7 +49,7 @@ def env(registered_user, plugins_config, jwt_keys):
 
 def submit(env, values=None, screen="business-survey-page-3", path="example-plugin/example_action"):
     body = {"screen": screen, "values": {"kind": "a", "body": "Ten or more characters."} if values is None else values}
-    return TestClient(main.app).post(f"/api/plugin-ui/actions/{path}", json=body, headers=env.headers)
+    return TestClient(main.app).post(f"/api/v2/plugin-ui/actions/{path}", json=body, headers=env.headers)
 
 
 def outbox_rows(db):
@@ -120,7 +120,7 @@ def test_published_example_passes_the_parser_and_the_schema():
 # ---- drawing --------------------------------------------------------------------
 
 def test_get_actions_returns_what_web_draws(env):
-    response = TestClient(main.app).get("/api/plugin-ui/actions", headers=env.headers)
+    response = TestClient(main.app).get("/api/v2/plugin-ui/actions", headers=env.headers)
     assert response.status_code == 200
     [drawn] = response.json()["actions"]
     assert drawn["plugin"] == "example-plugin" and drawn["title"] == "Tell us something"
@@ -134,13 +134,13 @@ def test_get_actions_returns_what_web_draws(env):
 def test_get_actions_is_empty_without_plugins(registered_user, jwt_keys):
     from jwt_utils import create_jwt_token
     headers = {"Authorization": f"Bearer {create_jwt_token(registered_user())}"}
-    assert TestClient(main.app).get("/api/plugin-ui/actions", headers=headers).json() == {"actions": []}
+    assert TestClient(main.app).get("/api/v2/plugin-ui/actions", headers=headers).json() == {"actions": []}
 
 
 def test_routes_need_a_token(env):
     client = TestClient(main.app)
-    assert client.get("/api/plugin-ui/actions").status_code in (401, 403)
-    assert client.post("/api/plugin-ui/actions/example-plugin/example_action", json={}).status_code in (401, 403)
+    assert client.get("/api/v2/plugin-ui/actions").status_code in (401, 403)
+    assert client.post("/api/v2/plugin-ui/actions/example-plugin/example_action", json={}).status_code in (401, 403)
 
 
 # ---- submitting -----------------------------------------------------------------

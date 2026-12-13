@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 import db_manager
 import main
 from drafting_helpers import save_profile, store_stories
-from persist_data import get_project_data
+from domains.campaigns.public import project_survey as get_project_data
 from domains.voice.public import create_voice
 
 

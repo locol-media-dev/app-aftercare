@@ -127,32 +127,32 @@ def test_last_used_is_written_at_most_once_a_minute(registered_user, shared_db_p
 # ---- routes ----------------------------------------------------------------
 
 def test_routes_round_trip(client):
-    created = client.post("/api/assistant-tokens",
+    created = client.post("/api/v2/assistant-tokens",
                           json={"name": "Claude", "scopes": ["read", "write"], "expires_days": 90})
     assert created.status_code == 200
     token = created.json()["token"]
 
-    listed = client.get("/api/assistant-tokens").json()
+    listed = client.get("/api/v2/assistant-tokens").json()
     assert [t["name"] for t in listed] == ["Claude"]
     assert token not in str(listed)
 
-    assert client.delete(f"/api/assistant-tokens/{listed[0]['id']}").status_code == 200
-    assert client.get("/api/assistant-tokens").json()[0]["status"] == "revoked"
+    assert client.delete(f"/api/v2/assistant-tokens/{listed[0]['id']}").status_code == 200
+    assert client.get("/api/v2/assistant-tokens").json()[0]["status"] == "revoked"
     assert assistant_tokens.resolve(token) is None
 
 
 def test_routes_404_while_mcp_is_off(client, monkeypatch):
     monkeypatch.delenv("AFTERCARE_MCP_ENABLED")
-    assert client.get("/api/assistant-tokens").status_code == 404
-    assert client.post("/api/assistant-tokens",
+    assert client.get("/api/v2/assistant-tokens").status_code == 404
+    assert client.post("/api/v2/assistant-tokens",
                        json={"name": "x", "scopes": ["read"], "expires_days": 90}).status_code == 404
 
 
 def test_an_assistant_token_cannot_manage_tokens(client):
     """Only a browser session can mint tokens: an assistant can't give itself more."""
-    token = client.post("/api/assistant-tokens",
+    token = client.post("/api/v2/assistant-tokens",
                         json={"name": "x", "scopes": ["read", "write", "generate"],
                               "expires_days": 90}).json()["token"]
-    response = TestClient(main.app).get("/api/assistant-tokens",
+    response = TestClient(main.app).get("/api/v2/assistant-tokens",
                                         headers={"Authorization": f"Bearer {token}"})
     assert response.status_code == 401

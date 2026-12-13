@@ -30,7 +30,6 @@ its own short transaction.
 
 import base64
 import json
-import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Iterator, Optional
@@ -42,7 +41,7 @@ MAX_LIST_LIMIT = 200
 
 
 @contextmanager
-def _use(conn: Optional[sqlite3.Connection]) -> Iterator[sqlite3.Connection]:
+def _use(conn: Optional[shared_db.Connection]) -> Iterator[shared_db.Connection]:
     """Yield the caller's connection untouched, or a fresh one scoped to the block."""
     if conn is not None:
         yield conn
@@ -56,7 +55,7 @@ def _now() -> str:
 
 
 def place_hold(user_id: str, name: str, owner: str, message: str = "",
-               conn: Optional[sqlite3.Connection] = None) -> None:
+               conn: Optional[shared_db.Connection] = None) -> None:
     """Put hold `name` on the user, or refresh its message if it is already there.
 
     Placing an existing hold keeps its original owner and created_at. created_at is
@@ -76,7 +75,7 @@ def place_hold(user_id: str, name: str, owner: str, message: str = "",
 LIFTED_BY = ("plugin", "redemption", "operator")
 
 
-def lift_hold(user_id: str, name: str, conn: Optional[sqlite3.Connection] = None,
+def lift_hold(user_id: str, name: str, conn: Optional[shared_db.Connection] = None,
               lifted_by: str = "operator") -> bool:
     """Remove hold `name` from the user. Returns False if it was not there.
 
@@ -97,7 +96,7 @@ def lift_hold(user_id: str, name: str, conn: Optional[sqlite3.Connection] = None
         return lifted
 
 
-def _emit_lifted(conn: sqlite3.Connection, user_id: str, name: str, lifted_by: str) -> None:
+def _emit_lifted(conn: shared_db.Connection, user_id: str, name: str, lifted_by: str) -> None:
     # Imported here: holds.py is used by login and every authenticated request, and
     # should not pull in the plugin machinery unless a hold is actually lifted.
     import plugins
@@ -117,7 +116,7 @@ def _emit_lifted(conn: sqlite3.Connection, user_id: str, name: str, lifted_by: s
     ), conn)
 
 
-def get_holds(user_id: str, conn: Optional[sqlite3.Connection] = None) -> list[dict]:
+def get_holds(user_id: str, conn: Optional[shared_db.Connection] = None) -> list[dict]:
     """All of the user's holds, oldest first, as {name, owner, message, created_at}."""
     with _use(conn) as c:
         rows = c.execute(
@@ -133,7 +132,7 @@ def get_holds(user_id: str, conn: Optional[sqlite3.Connection] = None) -> list[d
     ]
 
 
-def has_holds(user_id: str, conn: Optional[sqlite3.Connection] = None) -> bool:
+def has_holds(user_id: str, conn: Optional[shared_db.Connection] = None) -> bool:
     """Whether the user has at least one hold. One indexed lookup (the primary key)."""
     with _use(conn) as c:
         return c.execute(
@@ -159,7 +158,7 @@ def _decode_cursor(cursor: str) -> tuple[str, str]:
 
 
 def users_with_hold(name: str, limit: int = 50, cursor: Optional[str] = None,
-                    conn: Optional[sqlite3.Connection] = None) -> tuple[list[dict], Optional[str]]:
+                    conn: Optional[shared_db.Connection] = None) -> tuple[list[dict], Optional[str]]:
     """Users holding `name`, in the order the hold was placed (oldest first).
 
     Returns (users, next_cursor). next_cursor is None on the last page. Each user is

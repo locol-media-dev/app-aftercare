@@ -185,8 +185,8 @@ attached.
   with an example, so a plugin repo can validate its own snippet.
 
 The routes behind it are ordinary user routes (`Depends(ensure_user_context)`):
-`GET /api/plugin-ui/actions` (what Web draws) and
-`POST /api/plugin-ui/actions/{plugin}/{action_id}` `{screen, values}` (→ `{success,
+`GET /api/v2/plugin-ui/actions` (what Web draws) and
+`POST /api/v2/plugin-ui/actions/{plugin}/{action_id}` `{screen, values}` (→ `{success,
 submission_id, message}`, `404` unknown, `422 {"detail": {"problems": [...]}}`). Errors are
 `application/problem+json`: the same `detail`, plus `type`, `title`, `status` and a stable `code`.
 

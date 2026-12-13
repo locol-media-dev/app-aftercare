@@ -9,7 +9,7 @@ decided in domains/story_discovery/service.py; this module only maps HTTP to it.
 PATCH /profile takes only the answers that change and If-Match with the version from
 GET (428 without it, 412 when stale). Each read and write returns the version in an ETag.
 """
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field

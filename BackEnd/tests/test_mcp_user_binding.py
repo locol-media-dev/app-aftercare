@@ -242,7 +242,7 @@ def _session(user_id):
 
 
 def _approve(http, request_id, headers, allow=True):
-    return http.post("/api/oauth/approve", json={"request_id": request_id, "allow": allow}, headers=headers)
+    return http.post("/api/v2/oauth/approve", json={"request_id": request_id, "allow": allow}, headers=headers)
 
 
 def _connect(http, client_id, headers, redirect_uri=REDIRECT):
@@ -278,13 +278,13 @@ def test_a_registered_client_belongs_to_its_first_approver(two_accounts):
 
     _, challenge = _pkce()
     request_id = _request_id(_authorize(http, client_id, challenge))
-    described = http.get(f"/api/oauth/requests/{request_id}", headers=http.bob_session)
+    described = http.get(f"/api/v2/oauth/requests/{request_id}", headers=http.bob_session)
     assert described.status_code == 403 and described.json()["detail"] == mcp_oauth.OTHER_ACCOUNT
     for allow in (True, False):
         refused = _approve(http, request_id, http.bob_session, allow=allow)
         assert refused.status_code == 403 and refused.json()["detail"] == mcp_oauth.OTHER_ACCOUNT
     # Not consumed: alice can still use it.
-    assert http.get(f"/api/oauth/requests/{request_id}", headers=http.session).status_code == 200
+    assert http.get(f"/api/v2/oauth/requests/{request_id}", headers=http.session).status_code == 200
     assert _approve(http, request_id, http.session).status_code == 200
     assert _owner(client_id) == http.user_id
 

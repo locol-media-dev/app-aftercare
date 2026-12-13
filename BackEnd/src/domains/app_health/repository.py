@@ -1,7 +1,7 @@
 """D4 app_health storage: the per-user connection and the two shared-DB tables.
 
-Per-user rows (apps, settings, runs, findings) are written by apps.py and scans.py on
-a connection from connect(): the current user's own file (CLAUDE.md §4.2).
+Per-user rows (settings, runs, findings) are written by scans.py on a connection from
+connect(): the current user's own file (CLAUDE.md §4.2). The apps table's SQL is here.
 
 Two tables live in the shared DB because a plugin, which knows no user's file, has to
 reach them (CORE-58):
@@ -22,6 +22,40 @@ from db_manager import get_db_connection
 def connect() -> sqlite3.Connection:
     """The current user's database (the request's, or a pinned user's)."""
     return get_db_connection()
+
+
+IntegrityError = sqlite3.IntegrityError
+
+# ---- apps (per-user; apps.py decides, this module only reads and writes) ------------
+_APP_COLUMNS = "id, name, survey_json, created_at, updated_at"
+
+
+def app_rows(conn) -> list:
+    return conn.execute(f"SELECT {_APP_COLUMNS} FROM apps ORDER BY name COLLATE NOCASE").fetchall()
+
+
+def app_row(conn, app_id: str):
+    return conn.execute(f"SELECT {_APP_COLUMNS} FROM apps WHERE id = ?", (app_id,)).fetchone()
+
+
+def app_count(conn) -> int:
+    return conn.execute("SELECT COUNT(*) FROM apps").fetchone()[0]
+
+
+def insert_app(conn, app_id: str, name: str, survey_json: str, now: float) -> None:
+    """Raises IntegrityError for a name the user already has."""
+    conn.execute(f"INSERT INTO apps ({_APP_COLUMNS}) VALUES (?, ?, ?, ?, ?)",
+                 (app_id, name, survey_json, now, now))
+
+
+def update_app(conn, app_id: str, name: str, survey_json: str, now: float) -> None:
+    """Raises IntegrityError for a name the user already has."""
+    conn.execute("UPDATE apps SET name = ?, survey_json = ?, updated_at = ? WHERE id = ?",
+                 (name, survey_json, now, app_id))
+
+
+def delete_app(conn, app_id: str) -> None:
+    conn.execute("DELETE FROM apps WHERE id = ?", (app_id,))
 
 
 def _shared():

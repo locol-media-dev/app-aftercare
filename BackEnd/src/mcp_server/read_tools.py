@@ -60,7 +60,7 @@ def get_overview() -> dict:
     stories = story_ideas()
     projects = []
     for project_id, name in lookups.project_names().items():
-        from persist_data import get_project_data
+        from domains.campaigns.public import project_survey as get_project_data
         data = get_project_data(project_id) or {}
         project_ideas = lookups.ideas(project_id)
         projects.append({
@@ -132,7 +132,7 @@ One campaign project: its name, question set, survey answers as {question_id: va
 and the voice its drafts are written in.
 """)
 def get_project(project_id: str) -> dict:
-    from persist_data import get_project_data
+    from domains.campaigns.public import project_survey as get_project_data
     from domains.campaigns.public import project_voice
     name = lookups.require_project(project_id)
     data = get_project_data(project_id) or {}

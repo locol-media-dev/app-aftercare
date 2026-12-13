@@ -8,7 +8,7 @@ import pytest
 import brainstorm_agent
 import db_manager
 from mcp_server import lookups
-from persist_data import save_project_data
+from domains.campaigns.public import store_project_survey as save_project_data
 from domains.campaigns import public as campaigns
 from domains.campaigns import repository as campaign_store
 

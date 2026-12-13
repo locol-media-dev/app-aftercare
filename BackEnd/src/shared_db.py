@@ -25,6 +25,13 @@ import sqlite3
 from contextlib import contextmanager
 from typing import Iterator
 
+# The connection and row types, for the shared-database modules (holds, assistant tokens,
+# redemption, resend) to annotate with. They run their SQL through this module, as
+# user_management, accounts and the outbox do; 04a §3's rule keeps sqlite3 itself to
+# repositories, db_manager and here. Moving that SQL into repositories is open (04a §9).
+Connection = sqlite3.Connection
+Row = sqlite3.Row
+
 SHARED_DB_PATH = "./db/persistent_data.sqlite"
 
 # Seconds a connection waits on a lock held by another writer before raising

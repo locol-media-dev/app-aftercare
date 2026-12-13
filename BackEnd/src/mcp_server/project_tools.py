@@ -23,7 +23,7 @@ DEFAULT_SET = "Default Question Set"  # Web's fallback for a project with no set
 
 def _project_set(project_id: str):
     import question_sets
-    from persist_data import get_project_data
+    from domains.campaigns.public import project_survey as get_project_data
     lookups.require_project(project_id)
     data = get_project_data(project_id) or {}
     name = data.get("question_set") or DEFAULT_SET
@@ -83,7 +83,7 @@ channel names. If any answer is wrong nothing is saved and the problems are list
 def save_project_survey_answers(project_id: str, answers: Dict[str, Any]) -> dict:
     import question_sets
     from channels import list_enabled
-    from persist_data import save_project_data
+    from domains.campaigns.public import store_project_survey as save_project_data
 
     qset, data = _project_set(project_id)
     clean, problems = question_sets.validate(qset, answers, [c["name"] for c in list_enabled()])

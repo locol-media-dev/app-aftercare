@@ -585,7 +585,7 @@ further out — breaks the signature and the request is rejected.
 > With `AFTERCARE_MCP_OAUTH_ENABLED` there is also a **second issuing path** for those
 > tokens: OAuth sign-in from a remote assistant ([mcp.md §6](./mcp.md#6-signing-in-with-oauth)).
 > It is anchored on a session JWT. BackEnd issues an authorization code only when Web
-> calls `/api/oauth/approve` with the logged-in user's session token, so OAuth adds no
+> calls `/api/v2/oauth/approve` with the logged-in user's session token, so OAuth adds no
 > way to obtain a credential that doesn't start from a normal Web login.
 >
 > The two credentials are **not interchangeable**. A session JWT is refused at

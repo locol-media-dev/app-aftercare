@@ -239,6 +239,6 @@ def test_a_story_project_is_prefilled_from_the_profile(api, fake_stories):
     r = api.post("/api/v2/projects", json={"question_set": "Generated Story", "story_idea_id": story["id"]})
     assert r.status_code == 201 and r.json()["prefilled"] is True and r.json()["name"] == "Why I bake"
     with db_manager.user_context(api.user_id):
-        from persist_data import get_project_data
+        from domains.campaigns.public import project_survey as get_project_data
         survey = get_project_data(r.json()["id"])["survey_data"]
     assert "Hill Bakery" in survey["q1"]["value"] and survey["q2"]["value"] == "a\n\nb"

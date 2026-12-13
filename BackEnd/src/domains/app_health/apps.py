@@ -5,7 +5,7 @@ is, where its code is, and where it runs. Apps exist for the services plugins of
 on them, scanners first (plugins/app_scanner.py), so this module is reached only when
 an app-scanner plugin is declared; the routes say so (main.py).
 
-Everything here is per-user: get_db_connection() opens the current user's own file.
+Everything here is per-user: repository.connect() opens the current user's own file.
 An app id from another user simply isn't found (a 404, never a 403).
 
 The scan target. A scanner needs a folder, a git URL or an address, not survey
@@ -24,7 +24,6 @@ or a fragment; a public address must be https.
 
 import json
 import re
-import sqlite3
 import time
 import uuid
 from typing import Dict, List, Optional, Tuple
@@ -33,7 +32,7 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException
 
 import question_sets
-from db_manager import get_db_connection
+from domains.app_health import repository
 
 MAX_APPS = 25
 NAME_LIMIT = 80
@@ -66,10 +65,10 @@ _WINDOWS_ABSOLUTE = re.compile(r"^[A-Za-z]:[\\/]")
 
 # ---- tables -----------------------------------------------------------------
 
-def _connect() -> sqlite3.Connection:
+def _connect():
     """The current user's database. Its tables come from the schema migrations
     (aftercare_platform/db/migrations.py), not from here."""
-    return get_db_connection()
+    return repository.connect()
 
 
 # ---- the survey -------------------------------------------------------------
@@ -305,8 +304,7 @@ def _row_to_app(row) -> dict:
 
 
 def _load(conn, app_id: str) -> Optional[dict]:
-    row = conn.execute("SELECT id, name, survey_json, created_at, updated_at FROM apps WHERE id = ?",
-                       (app_id,)).fetchone()
+    row = repository.app_row(conn, app_id)
     return _row_to_app(row) if row else None
 
 
@@ -315,8 +313,7 @@ def list_apps() -> List[dict]:
     from domains.app_health import scans
     conn = _connect()
     try:
-        rows = conn.execute("SELECT id, name, survey_json, created_at, updated_at FROM apps "
-                            "ORDER BY name COLLATE NOCASE").fetchall()
+        rows = repository.app_rows(conn)
         apps = [_row_to_app(r) for r in rows]
         summaries = scans.app_summaries(conn)
     finally:
@@ -341,10 +338,10 @@ def get_answers(app_id: str) -> Optional[dict]:
     """The saved answers, or None. For building a run's target (service.py)."""
     conn = _connect()
     try:
-        row = conn.execute("SELECT survey_json FROM apps WHERE id = ?", (app_id,)).fetchone()
+        row = repository.app_row(conn, app_id)
     finally:
         conn.close()
-    return json.loads(row[0]) if row else None
+    return json.loads(row[2]) if row else None
 
 
 def _refuse(problems: List[str]):
@@ -357,16 +354,14 @@ def create_app(answers) -> dict:
         _refuse(problems)
     conn = _connect()
     try:
-        count = conn.execute("SELECT COUNT(*) FROM apps").fetchone()[0]
+        count = repository.app_count(conn)
         if count >= MAX_APPS:
             _refuse([too_many()])
         now = time.time()
         app_id = str(uuid.uuid4())
         try:
-            conn.execute("INSERT INTO apps (id, name, survey_json, created_at, updated_at) "
-                         "VALUES (?, ?, ?, ?, ?)",
-                         (app_id, clean["app_name"], json.dumps(clean), now, now))
-        except sqlite3.IntegrityError:
+            repository.insert_app(conn, app_id, clean["app_name"], json.dumps(clean), now)
+        except repository.IntegrityError:
             _refuse([f"You already have an app called {clean['app_name']!r}. Choose another name."])
         conn.commit()
         return _load(conn, app_id)
@@ -383,9 +378,8 @@ def update_app(app_id: str, answers) -> dict:
         if _load(conn, app_id) is None:
             raise HTTPException(status_code=404, detail=NOT_FOUND)
         try:
-            conn.execute("UPDATE apps SET name = ?, survey_json = ?, updated_at = ? WHERE id = ?",
-                         (clean["app_name"], json.dumps(clean), time.time(), app_id))
-        except sqlite3.IntegrityError:
+            repository.update_app(conn, app_id, clean["app_name"], json.dumps(clean), time.time())
+        except repository.IntegrityError:
             _refuse([f"You already have an app called {clean['app_name']!r}. Choose another name."])
         conn.commit()
         return _load(conn, app_id)
@@ -405,7 +399,7 @@ def delete_app(app_id: str, user_id: str) -> dict:
         if _load(conn, app_id) is None:
             raise HTTPException(status_code=404, detail=NOT_FOUND)
         run_ids = scans.delete_for_app(conn, app_id)
-        conn.execute("DELETE FROM apps WHERE id = ?", (app_id,))
+        repository.delete_app(conn, app_id)
         conn.commit()
     finally:
         conn.close()

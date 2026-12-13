@@ -37,7 +37,7 @@ def _when(ts):
 
 def _fetch_tokens():
     try:
-        response = api_get(f"{AFTERCARE_API_URL}/api/assistant-tokens", headers=get_api_headers(), timeout=10)
+        response = api_get(f"{AFTERCARE_API_URL}/api/v2/assistant-tokens", headers=get_api_headers(), timeout=10)
     except requests.exceptions.RequestException:
         st.error("Couldn't load your assistant tokens. Check your connection and reload.")
         return []
@@ -118,7 +118,7 @@ with st.form("create_assistant_token", clear_on_submit=True):
 if submitted:
     try:
         response = api_post(
-            f"{AFTERCARE_API_URL}/api/assistant-tokens",
+            f"{AFTERCARE_API_URL}/api/v2/assistant-tokens",
             json={"name": name, "scopes": chosen, "expires_days": EXPIRY_OPTIONS[expiry_label]},
             headers=get_api_headers(),
             timeout=10,
@@ -176,7 +176,7 @@ for token in tokens:
         if status == "active" and st.button("Revoke", key=f"revoke_{token['id']}", use_container_width=True):
             try:
                 response = api_delete(
-                    f"{AFTERCARE_API_URL}/api/assistant-tokens/{token['id']}",
+                    f"{AFTERCARE_API_URL}/api/v2/assistant-tokens/{token['id']}",
                     headers=get_api_headers(), timeout=10,
                 )
             except requests.exceptions.RequestException:

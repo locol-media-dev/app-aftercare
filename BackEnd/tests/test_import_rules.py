@@ -1,8 +1,7 @@
-"""The 04a §3 import rules, as warnings only for now (step 2: "non-blocking").
+"""The 04a §3 import rules. Blocking since step 9: a violation fails the suite.
 
-As modules move into domains (steps 3-9) the list below shrinks. When it is empty the
-check becomes a failure. It never fails today: it reports, so the trend is visible in
-every test run.
+Steps 2-8 ran this as a warning while modules moved into domains; the list reached
+zero in step 9.
 
 Rules checked:
 - sqlite3 and get_db_connection are imported only by repository.py files, platform/db
@@ -10,8 +9,6 @@ Rules checked:
 - aftercare_platform imports nothing outside aftercare_platform (and the stdlib/libs).
 """
 import ast
-import sys
-import warnings
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / "src"
@@ -63,16 +60,11 @@ def platform_violations():
     return sorted(set(out))
 
 
-def test_import_rules_report():
+def test_import_rules_hold():
     db = database_violations()
     plat = platform_violations()
-    if db or plat:
-        warnings.warn(
-            f"04a §3 import rules: {len(db)} database import(s) outside repositories, "
-            f"{len(plat)} platform import(s) of app modules (non-blocking until step 9)",
-            stacklevel=1,
-        )
-        print("\n".join(["import-lint:"] + db + plat), file=sys.stderr)
+    assert not db, "sqlite3 / get_db_connection outside repositories (04a §3):\n" + "\n".join(db)
+    assert not plat, "aftercare_platform imports app modules (04a §3):\n" + "\n".join(plat)
 
 
 def test_the_check_sees_a_violation():

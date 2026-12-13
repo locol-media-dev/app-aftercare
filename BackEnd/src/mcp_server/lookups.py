@@ -1,6 +1,6 @@
 """Reads the MCP tools share: projects, ideas, drafts, survey answers, in plain shapes.
 
-Everything here runs inside @user_tool, so get_db_connection() is the token user's own
+Everything here runs inside @user_tool, so every domain read is the token user's own
 file, and an id from another account simply doesn't exist. Every "not found" is one
 of the fixed messages below, raised as a 404 HTTPException, which @user_tool passes
 through to the assistant as written.
@@ -11,13 +11,10 @@ L190-207). flatten_* undo both, so an assistant sees question ids and values.
 """
 
 import json
-import sqlite3
 from typing import Dict, List, Optional
 
 from fastapi import HTTPException
 
-from business_models import extract_survey_values
-from db_manager import get_db_connection
 
 NO_PROJECT = "No project with that id."
 NO_IDEA = "No idea with that id."
@@ -27,20 +24,6 @@ NO_STORY_IDEA = "No story idea with that id."
 MAX_LIST = 200
 MAX_DRAFT_CHARS = 50_000
 
-
-
-def _rows(sql: str, params=()) -> List[sqlite3.Row]:
-    conn = get_db_connection()
-    try:
-        conn.row_factory = sqlite3.Row
-        cursor = conn.cursor()
-        cursor.execute(sql, params)
-        return cursor.fetchall()
-    except sqlite3.OperationalError:
-        # A table that doesn't exist yet: an account that never created one of these.
-        return []
-    finally:
-        conn.close()
 
 
 def capped(items: list, limit: int = MAX_LIST) -> Dict[str, object]:
@@ -129,9 +112,14 @@ def draft_activity(project_id: str) -> Dict[str, str]:
     return {idea_id: v.created_at for idea_id, v in drafting.current_for_project(project_id).items()}
 
 
-def _names(table: str) -> Dict[str, str]:
-    # Fixed table names only (llms, prompts); never from input.
-    return {row["id"]: row["name"] for row in _rows(f"SELECT id, name FROM {table}")}
+def _llm_names() -> Dict[str, str]:
+    from domains.llm import public as llms
+    return {row["id"]: row["name"] for row in llms.list_llms()}
+
+
+def _template_names() -> Dict[str, str]:
+    from domains.channels import public as channels
+    return {row["id"]: row["name"] for row in channels.list_templates()}
 
 
 def _render(html: str, fmt: str) -> Dict[str, object]:
@@ -148,7 +136,7 @@ def _render(html: str, fmt: str) -> Dict[str, object]:
 def draft_versions(project_id: str, idea_id: str, limit: int, fmt: str = "markdown") -> List[dict]:
     from domains.drafting import public as drafting
     versions, _ = drafting.history(project_id, idea_id, limit)
-    llm_names, template_names = _names("llms"), _names("prompts")
+    llm_names, template_names = _llm_names(), _template_names()
     return [{
         "version_id": v.id,
         "saved_at": v.created_at,
