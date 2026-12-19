@@ -103,7 +103,11 @@ jobs:
 
       - name: Attest build provenance
         # Releases only - signing every :edge build adds noise without a consumer.
-        if: github.event_name == 'release'
+        # Public repos only: GitHub refuses to store attestations for a private repo
+        # owned by a user account ("Feature not available for user-owned private
+        # repositories"), which is what the locol-media-dev fork is. Skipping it there
+        # lets the fork's dry-run releases finish; upstream releases are still signed.
+        if: github.event_name == 'release' && !github.event.repository.private
         uses: actions/attest-build-provenance@v3
         with:
           subject-name: ghcr.io/${{ github.repository }}
