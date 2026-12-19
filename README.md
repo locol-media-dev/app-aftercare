@@ -2,7 +2,7 @@
 
 ---
 
-![Your story, told in your voice — App Aftercare plans, writes, and refines your Reddit posts, capturing exactly how you talk. Sounds like you, not a chatbot; your expertise, already a story; a sharpened angle before you write; you're always the final review.](./cover.png)
+![Your app deserves a life after launch. App Aftercare looks after what comes next for the app you vibecoded: security checks on its code and running site, with results in plain English ready to paste into your AI agent; post ideas that get it in front of its people; drafts that sound like you. Coming next: slop control and token cost tracking.](./cover.png)
 
 ---
 
