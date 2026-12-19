@@ -763,13 +763,6 @@ def home_page():
                     <span class="benefit-desc">Save how you write, and every draft carries it — not a generic AI tone.</span>
                   </div>
                 </div>
-                <div class="benefit-row">
-                  <span class="benefit-icon">✋</span>
-                  <div class="benefit-copy">
-                    <span class="benefit-title">Nothing is posted for you</span>
-                    <span class="benefit-desc">You're the final review at every step. App Aftercare stops at a finished draft.</span>
-                  </div>
-                </div>
               </div>
 
               <div class="hero-benefits-eyebrow" style="margin-top: 26px;">Coming next</div>
