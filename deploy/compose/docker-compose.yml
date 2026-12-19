@@ -88,6 +88,9 @@ services:
       # (http://192.168.1.10:8000, https://locol.example.com).
       AFTERCARE_API_URL: ${AFTERCARE_API_URL:-http://localhost:8000}
       AFTERCARE_WWW_URL: ${AFTERCARE_WWW_URL:-http://localhost:8000}
+      # Where the web UI calls the API from inside this container: always its own port
+      # 8000, whatever AFTERCARE_BACKEND_PORT publishes it as. Not a setting (CORE-74).
+      AFTERCARE_API_INTERNAL_URL: http://localhost:8000
       # Seconds the web UI waits on a request that triggers an LLM call. Model latency
       # is measured in minutes, not seconds.
       AFTERCARE_LLM_REQUEST_TIMEOUT: ${AFTERCARE_LLM_REQUEST_TIMEOUT:-180}

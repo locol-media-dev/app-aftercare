@@ -353,7 +353,8 @@ set any of them:
 | `AFTERCARE_WEB_PORT` | `8501` | Port the Streamlit app binds. `run-web-debug.ps1` uses it as the default for `-WebPort`; running Streamlit by hand takes `--server.port`. |
 | `AFTERCARE_SQLITE_WEB_PORT` | `8080` | Port the sqlite-web admin UI binds inside the container image. |
 | `AFTERCARE_USER_DB_PORT` | `8081` | Port `BackEnd/start_user_db.sh` serves one user's database on. |
-| `AFTERCARE_API_URL` | `http://localhost:8000` | Web → BackEnd base URL. Follows `AFTERCARE_BACKEND_PORT` unless set explicitly. |
+| `AFTERCARE_API_URL` | `http://localhost:8000` | Web → BackEnd base URL. Follows `AFTERCARE_BACKEND_PORT` unless set explicitly. It's also the address people see (the MCP address), so it must be what a browser reaches. |
+| `AFTERCARE_API_INTERNAL_URL` | *(`AFTERCARE_API_URL`)* | Where Web calls BackEnd from, server-side, when that differs from the browser's address. Docker Compose sets it to `http://localhost:8000`, the container's own port (CORE-74). Web only. |
 | `AFTERCARE_WWW_URL` | `http://localhost:8000` | Base URL for Content Editor links. Same default as above. |
 | `AFTERCARE_CONFIG_LOCATION` | `./config` | Seed config dir (resolves to `BackEnd/config`). |
 | `AFTERCARE_CONFIG_PROFILE` | *(unset)* | Seed overlay. Set `personal` to also seed the example LLM rows from `BackEnd/config/personal/`, as Docker Compose does. It only affects accounts registered afterwards. |

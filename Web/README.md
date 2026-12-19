@@ -44,7 +44,8 @@ In any of these question sets, a question is mandatory when it carries `required
 
 | Env var | Default | Purpose |
 |---|---|---|
-| `AFTERCARE_API_URL` | `http://localhost:$AFTERCARE_BACKEND_PORT` | Base URL for BackEnd API calls. The default follows `AFTERCARE_BACKEND_PORT` (`8000` unless set), so moving BackEnd off its default port needs no change here on a local run. |
+| `AFTERCARE_API_URL` | `http://localhost:$AFTERCARE_BACKEND_PORT` | Base URL for BackEnd API calls. The default follows `AFTERCARE_BACKEND_PORT` (`8000` unless set), so moving BackEnd off its default port needs no change here on a local run. Also the address shown to people (the MCP address), so it must be what a browser reaches. |
+| `AFTERCARE_API_INTERNAL_URL` | *(`AFTERCARE_API_URL`)* | Where server-side calls go when that differs from the browser's address. Docker Compose sets `http://localhost:8000`, the container's own port, so a changed `AFTERCARE_BACKEND_PORT` doesn't break login (CORE-74). |
 | `AFTERCARE_WWW_URL` | `http://localhost:$AFTERCARE_BACKEND_PORT` | Base URL used to build the Content Editor handoff link. Same default as above. |
 | `AFTERCARE_WEB_PORT` | `8501` | Port this app listens on in the container image. Running Streamlit by hand takes `--server.port` instead; `run-web-debug.ps1` reads this as the default for its `-WebPort`. |
 | `AFTERCARE_JWT_KEYS_LOCATION` | `../keys` | Directory containing `private_key.pem`, used to sign session tokens at login, and `enc_public_key.pem`, used to encrypt them to `BackEnd/`. |

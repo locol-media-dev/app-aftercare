@@ -287,7 +287,7 @@ variable reference, including the ones that only apply to a native run, is
 | `AFTERCARE_IMAGE_TAG` | `latest` (pinned in a release archive) | Which published image to run |
 | `AFTERCARE_WEB_PORT` | `8501` | Published port for the UI. Host-side only |
 | `AFTERCARE_BACKEND_PORT` | `8000` | Published port for the API and Content Editor. Host-side only |
-| `AFTERCARE_API_URL` | `http://localhost:8000` | What the browser calls for the API. See [§6](#6-reaching-it-from-another-machine) |
+| `AFTERCARE_API_URL` | `http://localhost:8000` | What the browser calls for the API. See [§6](#6-reaching-it-from-another-machine). The web UI's own calls inside the container go to its port 8000 instead (`AFTERCARE_API_INTERNAL_URL`, fixed in the compose file, CORE-74) |
 | `AFTERCARE_WWW_URL` | `http://localhost:8000` | Base URL for Content Editor links |
 | `AFTERCARE_LLM_REQUEST_TIMEOUT` | `180` | Seconds the UI waits on an LLM-backed request |
 | `AFTERCARE_PASSWORD_MIN_LENGTH` | `6` | Shortest password allowed at registration, in characters |

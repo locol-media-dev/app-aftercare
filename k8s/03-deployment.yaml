@@ -141,6 +141,14 @@ spec:
             configMapKeyRef:
               name: aftercare-config
               key: AFTERCARE_LLM_REQUEST_TIMEOUT
+        # Where Web calls BackEnd from, server-side (CORE-74). Optional: unset means
+        # AFTERCARE_API_URL, as before.
+        - name: AFTERCARE_API_INTERNAL_URL
+          valueFrom:
+            configMapKeyRef:
+              name: aftercare-config
+              key: AFTERCARE_API_INTERNAL_URL
+              optional: true
         # Password length rule. Read by BackEnd (enforces) and Web (form hint), which
         # share this container. Optional: unset means the image defaults, 8 and 64.
         - name: AFTERCARE_PASSWORD_MIN_LENGTH

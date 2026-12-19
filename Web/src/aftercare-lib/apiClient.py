@@ -7,7 +7,15 @@ import streamlit as st
 # (see k8s/01-configmap.yaml), where this default never comes into play.
 _LOCAL_BACKEND = f"http://localhost:{os.environ.get('AFTERCARE_BACKEND_PORT', '8000')}"
 
-AFTERCARE_API_URL = os.environ.get('AFTERCARE_API_URL', _LOCAL_BACKEND)
+# Where people's browsers reach the API. Shown to them (the MCP address on "Connect an
+# AI assistant"), so it must be what a browser can reach.
+AFTERCARE_API_PUBLIC_URL = os.environ.get('AFTERCARE_API_URL', _LOCAL_BACKEND)
+# Where this server reaches it, for every server-side call. The same address unless
+# AFTERCARE_API_INTERNAL_URL says otherwise. Docker Compose has to: inside the container the
+# API is always on 8000, while AFTERCARE_API_URL carries the port published on the host,
+# so after a port change (install.ps1 -Reconfigure) the public address isn't reachable
+# from in here and every login failed with "Could not connect" (CORE-74).
+AFTERCARE_API_URL = os.environ.get('AFTERCARE_API_INTERNAL_URL') or AFTERCARE_API_PUBLIC_URL
 AFTERCARE_WWW_URL = os.environ.get('AFTERCARE_WWW_URL', _LOCAL_BACKEND)
 
 # Seconds to wait on any request that triggers an LLM call. Model latency is

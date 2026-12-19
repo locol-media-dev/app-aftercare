@@ -16,10 +16,11 @@ import requests
 import streamlit as st
 
 from apiClient import api_delete, api_get, api_post
-from apiClient import AFTERCARE_API_URL, MCP_OAUTH_ENABLED, get_api_headers
+from apiClient import AFTERCARE_API_PUBLIC_URL, AFTERCARE_API_URL, MCP_OAUTH_ENABLED, get_api_headers
 from plainText import escape_markdown
 
-MCP_URL = f"{AFTERCARE_API_URL.rstrip('/')}/api/mcp"
+# Pasted into an assistant on the person's computer: the public address (CORE-74).
+MCP_URL = f"{AFTERCARE_API_PUBLIC_URL.rstrip('/')}/api/mcp"
 
 SCOPE_LABELS = {
     "read": "Read: see your surveys, campaigns, ideas, drafts and voices",

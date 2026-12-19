@@ -189,6 +189,18 @@ def test_install_sh_has_lf_endings_and_parses():
     assert subprocess.run([bash, "-n", "install.sh"], cwd=COMPOSE_DIR).returncode == 0
 
 
+def test_the_web_ui_calls_the_api_on_the_containers_own_port():
+    # CORE-74: AFTERCARE_API_URL carries the port published on the host. After a port
+    # change it isn't reachable from inside the container, and every login failed.
+    env = yaml.safe_load((COMPOSE_DIR / "docker-compose.yml").read_text(encoding="utf-8"))["services"]["aftercare"]["environment"]
+    assert env["AFTERCARE_API_INTERNAL_URL"] == "http://localhost:8000"
+    client = (REPO / "Web" / "src" / "aftercare-lib" / "apiClient.py").read_text(encoding="utf-8")
+    assert "AFTERCARE_API_URL = os.environ.get('AFTERCARE_API_INTERNAL_URL') or AFTERCARE_API_PUBLIC_URL" in client
+    # What people paste into an assistant stays the public address.
+    tokens = (REPO / "Web" / "src" / "aftercare-lib" / "assistantTokens.py").read_text(encoding="utf-8")
+    assert "MCP_URL = f\"{AFTERCARE_API_PUBLIC_URL" in tokens
+
+
 def test_two_installs_can_share_a_computer():
     # CORE-73: a fixed container_name made a second install fail to start ("name already
     # in use"). Containers are named after the folder; the installers find core's by

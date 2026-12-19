@@ -115,6 +115,11 @@ data:
   # served. Read by BackEnd only; 03-deployment.yaml reads it as optional.
   # AFTERCARE_API_DOCS_ENABLED: "false"
 
+  # Where Web calls BackEnd from, server-side (CORE-74). Unset: AFTERCARE_API_URL, which is
+  # right here, since both share one container behind the ingress. Set it only to keep
+  # those calls off the ingress, e.g. "http://localhost:8000". Web only.
+  # AFTERCARE_API_INTERNAL_URL: "http://localhost:8000"
+
   # Password length rule at registration, in characters (BackEnd enforces it, the Web
   # form's hint shows it). Defaults shown. A fixed 72-byte limit (bcrypt) applies on
   # top. Invalid values fall back to 6/64 with an [ERROR] in the log. The hosted
