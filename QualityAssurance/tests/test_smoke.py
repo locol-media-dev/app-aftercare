@@ -32,7 +32,7 @@ def test_landing_page_names_no_channel(login_page):
     # inner_text() applies CSS, and the badge is styled upper-case.
     text = login_page.page.locator("body").inner_text().lower()
     assert "reddit" not in text
-    assert "ai-powered storytelling" in text
+    assert "aftercare for vibecoders" in text
 
 
 def test_login_rejects_empty_credentials(login_page):

@@ -596,7 +596,7 @@ def home_page():
         </style>
         <div class="header-badge">
           <span class="dot"></span>
-          <span>AI-Powered Storytelling</span>
+          <span>Aftercare for vibecoders</span>
         </div>
         """, unsafe_allow_html=True)
         if st.session_state.authenticated:
@@ -737,40 +737,43 @@ def home_page():
             </style>
 
             <div class="hero-panel">
-              <h1 class="hero-title">Your story, told in your <em>voice.</em></h1>
-              <p class="hero-sub">App Aftercare looks after the apps you've built and helps you tell their story. It plans, writes, and refines your posts — capturing exactly how you talk, so your story lands the way it deserves to.</p>
+              <h1 class="hero-title">Your app deserves a life after <em>launch.</em></h1>
+              <p class="hero-sub">You vibecoded something real. App Aftercare looks after what comes next — keeping it secure and getting it in front of the people it was built for — so you can get back to building.</p>
 
-              <div class="hero-benefits-eyebrow">Why it works</div>
+              <div class="hero-benefits-eyebrow">What it looks after</div>
               <div class="hero-benefits">
-                <div class="benefit-row">
-                  <span class="benefit-icon">🎙️</span>
-                  <div class="benefit-copy">
-                    <span class="benefit-title">Sounds like you — not a chatbot</span>
-                    <span class="benefit-desc">Save multiple voice profiles describing how you write, and every draft carries the one you pick — not a generic AI tone.</span>
-                  </div>
-                </div>
-                <div class="benefit-row">
-                  <span class="benefit-icon">💡</span>
-                  <div class="benefit-copy">
-                    <span class="benefit-title">Your expertise, already a story</span>
-                    <span class="benefit-desc">Tell us about your business and get back concrete post ideas for the channels you use — never a blank page.</span>
-                  </div>
-                </div>
-                <div class="benefit-row">
-                  <span class="benefit-icon">🎯</span>
-                  <div class="benefit-copy">
-                    <span class="benefit-title">A sharpened angle before you write</span>
-                    <span class="benefit-desc">Audience insight, timing, and positioning get worked out first, so your post has a real reason to land.</span>
-                  </div>
-                </div>
                 <div class="benefit-row">
                   <span class="benefit-icon">🛡️</span>
                   <div class="benefit-copy">
-                    <span class="benefit-title">You're always the final review</span>
-                    <span class="benefit-desc">Every stage includes a human checkpoint — nothing is ever published for you.</span>
+                    <span class="benefit-title">Lock it down before someone else finds the door</span>
+                    <span class="benefit-desc">Run security checks on your app's code and its running site, on a schedule. Results come in plain English, ready to paste into your AI agent to fix.</span>
+                  </div>
+                </div>
+                <div class="benefit-row">
+                  <span class="benefit-icon">📣</span>
+                  <div class="benefit-copy">
+                    <span class="benefit-title">Get your app in front of its people</span>
+                    <span class="benefit-desc">Tell App Aftercare about your app and your expertise, and get a series of post ideas for the channels you already use — without becoming a full-time marketer.</span>
+                  </div>
+                </div>
+                <div class="benefit-row">
+                  <span class="benefit-icon">🎙️</span>
+                  <div class="benefit-copy">
+                    <span class="benefit-title">Drafts that sound like you</span>
+                    <span class="benefit-desc">Save how you write, and every draft carries it — not a generic AI tone.</span>
+                  </div>
+                </div>
+                <div class="benefit-row">
+                  <span class="benefit-icon">✋</span>
+                  <div class="benefit-copy">
+                    <span class="benefit-title">Nothing is posted for you</span>
+                    <span class="benefit-desc">You're the final review at every step. App Aftercare stops at a finished draft.</span>
                   </div>
                 </div>
               </div>
+
+              <div class="hero-benefits-eyebrow" style="margin-top: 26px;">Coming next</div>
+              <p class="benefit-desc">Slop control for AI-written code, and token cost tracking, so you can see where your AI spend goes.</p>
             </div>
             """, unsafe_allow_html=True)
 
@@ -785,8 +788,8 @@ def home_page():
             with title_with_help("getting-started"):
                 st.markdown(
                     '<p style="font-family: \'DM Sans\', sans-serif; font-size: 1.15rem; '
-                    'font-weight: 700; margin-bottom: 0.75rem;">Ready when you are — log in '
-                    'or create a free account below.</p>',
+                    'font-weight: 700; margin-bottom: 0.75rem;">Keep building. We\'ll look after '
+                    'the rest — log in or create a free account below.</p>',
                     unsafe_allow_html=True,
                 )
 

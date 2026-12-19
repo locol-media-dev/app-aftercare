@@ -40,7 +40,7 @@ was.
 
 ## 1. Getting started
 
-The landing page greets you with **"Your story, told in your *voice.*"** and two tabs:
+The landing page greets you with **"Your app deserves a life after *launch.*"** and two tabs:
 **🔐 Login** and **📝 Register**. Register once with a username, email and password,
 then log in. Everything you create is private to your account.
 

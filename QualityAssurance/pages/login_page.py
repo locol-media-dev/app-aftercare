@@ -46,7 +46,7 @@ def _pace_logins() -> None:
 
 class LoginPage(StreamlitPage):
     path = "/"
-    title_text = "Your story, told in your"
+    title_text = "Your app deserves a life after"
 
     def __init__(self, page: Page, base_url: str | None = None):
         super().__init__(page, base_url)
@@ -62,7 +62,7 @@ class LoginPage(StreamlitPage):
 
     @property
     def headline(self) -> Locator:
-        return self.main.text("Your story, told in your")
+        return self.main.text("Your app deserves a life after")
 
     # ---- tabs -------------------------------------------------------------
 
