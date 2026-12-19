@@ -185,7 +185,21 @@ def test_install_sh_has_lf_endings_and_parses():
     bash = shutil.which("bash")
     if not bash:
         pytest.skip("bash isn't available")
-    assert subprocess.run([bash, "-n", str(COMPOSE_DIR / "install.sh")]).returncode == 0
+    # A relative name from inside the folder: Git Bash on Windows reads C:\... as C:...
+    assert subprocess.run([bash, "-n", "install.sh"], cwd=COMPOSE_DIR).returncode == 0
+
+
+def test_two_installs_can_share_a_computer():
+    # CORE-73: a fixed container_name made a second install fail to start ("name already
+    # in use"). Containers are named after the folder; the installers find core's by
+    # service instead of by name.
+    compose = yaml.safe_load((COMPOSE_DIR / "docker-compose.yml").read_text(encoding="utf-8"))
+    for name, service in compose["services"].items():
+        assert "container_name" not in service, f"{name} has a fixed container_name"
+    for name in ("install.ps1", "install.sh"):
+        text = (COMPOSE_DIR / name).read_text(encoding="utf-8")
+        assert "docker compose ps -q aftercare" in text
+        assert not re.search(r"docker inspect [^\n]*' aftercare\b", text)
 
 
 def test_install_ps1_parses():

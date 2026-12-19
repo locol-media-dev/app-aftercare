@@ -22,7 +22,10 @@
 services:
   aftercare:
     image: ghcr.io/locol-media/app-aftercare:${AFTERCARE_IMAGE_TAG:-latest}
-    container_name: aftercare
+    # No container_name (CORE-73): Docker names the container after this folder, so two
+    # installs in two folders can run side by side (on different ports). Reach it by
+    # its service name from this folder: docker compose logs aftercare, docker compose
+    # exec aftercare ... Other containers still reach it as http://aftercare:8000.
     restart: unless-stopped
 
     # Left of the colon is the port on this machine, right of it the port inside the

@@ -331,6 +331,13 @@ on the user's own row. It is a multi-user spend-control layer, and
   per-user databases beside it, which are named by the user ids it holds.
 - **`port is already allocated`.** Set `AFTERCARE_WEB_PORT` / `AFTERCARE_BACKEND_PORT` in `.env`,
   and the two URLs to match if you moved the second ([§6](#6-reaching-it-from-another-machine)).
+  `install.ps1 -Reconfigure` (`bash install.sh --reconfigure`) asks for them again and sets
+  all four.
+- **Two installs on one computer.** Each folder is its own install: Docker names its
+  containers after the folder (`<folder>-aftercare-1`), so two can run at once if their
+  ports differ. Run `docker compose` commands from the install's folder and use the service
+  name, e.g. `docker compose logs aftercare`. Installs from before 0.2.1 used a fixed
+  container name, `aftercare`, so a second one couldn't start beside them (CORE-73).
 - **The container is `unhealthy` but the app works.** The healthcheck polls Streamlit's
   `/_stcore/health` and allows 60s of start-up, which covers generating an RSA key pair
   on a slow host. If it is persistent, `docker compose logs` has the reason.

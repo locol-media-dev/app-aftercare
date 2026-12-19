@@ -351,13 +351,16 @@ fi
 
 say ""
 say "Starting App Aftercare..."
-docker compose up -d --remove-orphans || fail "Starting failed (above). See 'If it doesn't start' in README.md."
+docker compose up -d --remove-orphans || fail "Starting failed (above). If it says a port is already allocated, another program (perhaps another App Aftercare install) is using it: run bash install.sh --reconfigure and choose other ports. See also 'If it doesn't start' in README.md."
 
 say "Waiting for App Aftercare to be ready (up to 3 minutes)..."
 waited=0
 status=""
 while [ "$waited" -lt 180 ]; do
-  status="$(docker inspect -f '{{.State.Health.Status}}' aftercare 2>/dev/null || true)"
+  # By service, not by name: the container is named after this folder (CORE-73).
+  container="$(docker compose ps -q aftercare 2>/dev/null | head -n 1)"
+  status=""
+  [ -n "$container" ] && status="$(docker inspect -f '{{.State.Health.Status}}' "$container" 2>/dev/null || true)"
   [ "$status" = healthy ] && break
   sleep 5
   waited=$((waited + 5))

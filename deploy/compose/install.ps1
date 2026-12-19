@@ -327,12 +327,15 @@ if ($build) {
 Say ''
 Say 'Starting App Aftercare...'
 & docker compose up -d --remove-orphans
-if ($LASTEXITCODE -ne 0) { Stop-Install "Starting failed (above). See 'If it doesn't start' in README.md." }
+if ($LASTEXITCODE -ne 0) { Stop-Install "Starting failed (above). If it says a port is already allocated, another program (perhaps another App Aftercare install) is using it: run install.ps1 -Reconfigure and choose other ports. See also 'If it doesn't start' in README.md." }
 
 Say 'Waiting for App Aftercare to be ready (up to 3 minutes)...'
 $status = ''
 for ($waited = 0; $waited -lt 180; $waited += 5) {
-    $status = "$(& docker inspect -f '{{.State.Health.Status}}' aftercare 2>$null)".Trim()
+    # By service, not by name: the container is named after this folder (CORE-73).
+    $container = "$(& docker compose ps -q aftercare 2>$null | Select-Object -First 1)".Trim()
+    $status = ''
+    if ($container) { $status = "$(& docker inspect -f '{{.State.Health.Status}}' $container 2>$null)".Trim() }
     if ($status -eq 'healthy') { break }
     Start-Sleep -Seconds 5
 }

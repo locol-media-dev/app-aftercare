@@ -185,9 +185,12 @@ with the older version — release tags never move.
 
   Docker Desktop on Windows and macOS handles this itself.
 
-- **`port is already allocated`** — something else holds 8501 or 8000. Change
-  `AFTERCARE_WEB_PORT` / `AFTERCARE_BACKEND_PORT` in `.env`, and if you change the second one,
-  set `AFTERCARE_API_URL` and `AFTERCARE_WWW_URL` to match.
+- **`port is already allocated`** — something else holds 8501 or 8000, perhaps another
+  App Aftercare install. Run the installer again with `-Reconfigure` (`bash install.sh
+  --reconfigure`) and choose other ports; it sets the URLs to match. Two installs in two
+  folders can run side by side this way: Docker names each one's containers after its
+  folder, so use `docker compose logs aftercare` (from the folder) rather than a container
+  name.
 
 - **"found an incomplete set of session-token keys"** — some of the four `.pem` files in
   `data/keys` are gone. Nothing will overwrite the survivors, because a mismatched pair
