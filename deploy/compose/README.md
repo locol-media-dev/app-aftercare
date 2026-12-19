@@ -1,8 +1,9 @@
 # App Aftercare — Docker Compose
 
-An AI-assisted tool for telling your own story on the channels you already use, from "what do I even have to say?"
-through to a finished post. This package runs the whole thing — API, web UI and the
-Content Editor — as one container on one machine.
+App Aftercare for vibecoders looks after your app after launch: it checks it for security
+problems and helps you get it in front of the people it was built for, in your own voice.
+This package runs it — API, web UI and the Content Editor — as one container on one
+machine, plus the plugins' containers if this is a download "with plugins".
 
 You need **Docker** with the Compose plugin ([Docker
 Desktop](https://docs.docker.com/desktop/) on Windows or macOS already includes it) and
@@ -42,8 +43,9 @@ it):
 - whether you'll use App Aftercare from another computer.
 
 If the folder has a `plugins/` folder (a download "with plugins"), it also offers each
-plugin and asks that plugin's questions. Then it downloads the image (a few minutes the
-first time), starts everything, and waits until App Aftercare is ready. The first start
+plugin (**Install it?** defaults to yes) and asks that plugin's questions. Then it
+downloads the images (a few minutes the first time) and builds any plugin image that has
+to be made on your computer (Claude Code's), starts everything, and waits until App Aftercare is ready. The first start
 creates the files the app needs in `./data`: the session-token key pairs, the database
 encryption key and the accounts database.
 

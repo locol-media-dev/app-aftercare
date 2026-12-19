@@ -21,9 +21,12 @@ One container, three processes under supervisord, exactly as in
 | BackEnd (FastAPI) — API, Content Editor at `/www` (docs at `/docs` only with `AFTERCARE_API_DOCS_ENABLED=true`) | 8000 | yes → `http://localhost:8000` |
 | sqlite-web — database admin UI | 8080 | **no** — see [§7](#7-why-sqlite-web-is-not-published) |
 
-**Plugins are not supported in this deployment yet.** The webhook plugin architecture
-([plugins.md](./plugins.md)) is used by the hosted (Kubernetes) edition only. Compose
-leaves `AFTERCARE_PLUGINS_ENABLED` unset, so none of it runs.
+**Plugins are optional.** Core's own compose file runs none and leaves
+`AFTERCARE_PLUGINS_ENABLED` unset. The "with plugins" download (§2) adds open-source
+plugins, each as a Compose override the installer merges in
+([plugins.md §16](./plugins.md#16-running-plugins-on-compose)): the security checks
+behind **🧩 My Apps** (their own containers, pulled) and the Claude Code LLM provider
+(built on your computer). Without them the app is exactly as described here.
 
 Both published ports are needed. The Content Editor runs in your browser and calls the
 BackEnd directly, so `:8000` is not an internal detail — see
@@ -42,22 +45,27 @@ data/
 
 ## 2. Get the package
 
-Every published release carries a ready-to-run archive built from
-[`deploy/compose/`](../deploy/compose) by
-[`publish-container.yml`](../.github/workflows/publish-container.yml):
+There are two downloads. Each is a small archive, not source code, and every image it
+names is built by GitHub and pinned to that release:
+
+| Archive | Released by | Holds |
+|---|---|---|
+| `app-aftercare-<X.Y.Z>-plugins-<X.Y.Z>.{zip,tar.gz}` (recommended) | the plugins repository ([locol-media/app-aftercare-plugins-open-source](https://github.com/locol-media/app-aftercare-plugins-open-source/releases)) | core's archive below, unchanged, plus `plugins/`: the security checks (pinned to `ghcr.io/locol-media/app-aftercare-plugins-open-source/app-scanner:<X.Y.Z>`) and Claude Code |
+| `app-aftercare-<X.Y.Z>.{zip,tar.gz}` | this repository, by [`publish-container.yml`](../.github/workflows/publish-container.yml) from [`deploy/compose/`](../deploy/compose) | `docker-compose.yml`, `.env.example`, a quickstart `README.md`, `install.ps1` / `install.sh`, the licence files, and the two empty `data/` directories |
+
+Publishing a core release asks the plugins repository to build its archive on the same
+version ([release.md](./release.md)), so both appear together. From a server:
 
 ```bash
-gh release download v0.2.0 --pattern 'app-aftercare-*.tar.gz'
-tar -xzf app-aftercare-0.2.0.tar.gz
-cd app-aftercare-0.2.0
+gh release download --repo locol-media/app-aftercare-plugins-open-source --pattern 'app-aftercare-*.tar.gz'
+tar -xzf app-aftercare-*-plugins-*.tar.gz
+cd app-aftercare-*-plugins-*/
 ```
 
-Or download the `.zip` from the release page. It holds `docker-compose.yml`,
-`.env.example`, a quickstart `README.md`, the licence files, and the two empty `data/`
-directories.
+(For core alone: `--repo locol-media/app-aftercare`, and the archive without `-plugins-`.)
 
-**The compose file in the archive is pinned to that release's image** (`:0.2.0`, not
-`:latest`), so the download is reproducible — the workflow fails rather than ship a
+**The compose files in the archives are pinned to that release's images** (`:X.Y.Z`, not
+`:latest`), so the download is reproducible — the workflows fail rather than ship a
 floating tag. The copy in the repository is not pinned: it tracks
 `${AFTERCARE_IMAGE_TAG:-latest}`, which is what you want from a clone.
 

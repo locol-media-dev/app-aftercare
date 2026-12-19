@@ -80,7 +80,7 @@ jobs:
           # /COPYRIGHT.
           labels: |
             org.opencontainers.image.title=App Aftercare
-            org.opencontainers.image.description=AI content authoring app - FastAPI backend, Streamlit web UI and Content Editor in one container.
+            org.opencontainers.image.description=App Aftercare for vibecoders - looks after your app after launch. FastAPI backend, Streamlit web UI and Content Editor in one container.
             org.opencontainers.image.licenses=GPL-3.0-or-later
 
       - name: Build and push
@@ -215,6 +215,41 @@ jobs:
             --clobber \
             --repo "${{ github.repository }}"
 
+      # CORE-72: ask a plugin bundle repository to build its "with plugins" download on
+      # this release. Which repository is configuration (variable PLUGIN_BUNDLE_REPO),
+      # not code: core names no plugin. Its token (secret PLUGIN_BUNDLE_DISPATCH_TOKEN,
+      # Contents: read and write on that repository only) is needed because
+      # GITHUB_TOKEN can't reach another repository. Either unset: skipped, so a fork or
+      # a first release never fails for want of it. After the upload on purpose: if
+      # this fails, the core release is already complete and the red run says why.
+      - name: Tell the plugin bundle
+        env:
+          BUNDLE_REPO: ${{ vars.PLUGIN_BUNDLE_REPO }}
+          TOKEN: ${{ secrets.PLUGIN_BUNDLE_DISPATCH_TOKEN }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BUNDLE_REPO" ] || [ -z "$TOKEN" ]; then
+            echo "PLUGIN_BUNDLE_REPO or PLUGIN_BUNDLE_DISPATCH_TOKEN isn't set: no plugin bundle requested."
+            exit 0
+          fi
+          PRE=$([ "$PRERELEASE" = "true" ] && echo true || echo false)
+          BODY=$(printf '{"event_type":"core-released","client_payload":{"version":"%s","repo":"%s","prerelease":%s}}' \
+            "$VERSION" "$REPO" "$PRE")
+          code=$(curl -sS -o response.txt -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/$BUNDLE_REPO/dispatches" -d "$BODY")
+          if [ "$code" != "204" ]; then
+            echo "Error: $BUNDLE_REPO refused the core-released event (HTTP $code):" >&2
+            cat response.txt >&2
+            echo "The core release is complete; only the plugin bundle wasn't requested." >&2
+            exit 1
+          fi
+          echo "Asked $BUNDLE_REPO to build its bundle on $VERSION."
+
       # GitHub always lists "Source code (zip)" in a release's assets and generated notes
       # never mention anything else, so a release page points people at a source tarball
       # that is not how this app is meant to be run. This prepends the two lines that say
@@ -225,6 +260,7 @@ jobs:
           TAG_NAME: ${{ github.event.release.tag_name }}
           REPO: ${{ github.repository }}
           IMAGE: ghcr.io/${{ github.repository }}
+          BUNDLE_REPO: ${{ vars.PLUGIN_BUNDLE_REPO }}
         run: |
           set -euo pipefail
 
@@ -262,6 +298,14 @@ jobs:
             printf '`README.md` inside the archive, or\n'
             printf '[docs/deploy-compose.md](https://github.com/%s/blob/main/docs/deploy-compose.md).\n\n' "$REPO"
             printf 'That archive pins the image to `%s:%s`.\n\n' "$IMAGE" "$VERSION"
+            # CORE-72: where the download with plugins (the security checks among them)
+            # lives, when this repository is set up to ask for one.
+            if [ -n "$BUNDLE_REPO" ]; then
+              printf '**Want the security checks (My Apps) and other plugins?** Download\n'
+              printf '`app-aftercare-%s-plugins-%s.zip` from\n' "$VERSION" "$VERSION"
+              printf '[%s releases](https://github.com/%s/releases/tag/v%s) instead. It is this\n' "$BUNDLE_REPO" "$BUNDLE_REPO" "$VERSION"
+              printf 'package with the plugins added, and the same installer.\n\n'
+            fi
             printf -- '---\n\n'
             printf '%s\n' "$BODY"
           } > release-notes.md

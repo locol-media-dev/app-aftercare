@@ -6,9 +6,29 @@
 
 ---
 
-An AI-assisted tool for telling your own story on the channels you already use — end to end, from "what do I even have to say?" through to a finished post.
+**App Aftercare for vibecoders.** You vibecoded something real. App Aftercare is the
+open-source harness that looks after what comes next — keeping your app secure and getting
+it in front of the people it was built for — so you can get back to building.
 
 ## Overview
+
+It looks after two things today:
+
+- **Security — lock it down before someone else finds the door.** In **🧩 My Apps** you
+  describe an app once (where its code is, where it runs), then turn on checks that look
+  at its code and its running site, on demand or on a schedule. Each run ends with a
+  plain-English **What happened** report: what's new, what's still there and what's gone
+  since the last run, ready to paste into your AI agent to fix. The checks come from
+  scanner plugins; an installation without one has no My Apps page
+  ([docs/how-to-use.md §10](./docs/how-to-use.md#10-my-apps-when-your-installation-has-scanners)).
+- **Socialize and distribute — get your app in front of its people**, on the channels
+  you already use, without becoming a full-time marketer. That's the storytelling
+  workflow below.
+
+Coming next: **slop control** for AI-written code, and **token cost tracking** so you can
+see where your AI spend goes. Neither is in this release.
+
+### Telling your app's story
 
 Online communities are unforgiving toward marketing and generous toward people. A
 promotional post gets ignored or downvoted into silence; a genuinely useful one — someone sharing what they
@@ -58,26 +78,44 @@ For a click-by-click walkthrough of the whole cycle, see
 
 ## Install
 
-The standard install is **Docker Compose**: one container on your own machine, from a
-release download. You need [Docker Desktop](https://docs.docker.com/desktop/) (or Docker
-Engine with the Compose plugin on Linux) and about 2 GB of disk — no clone, no Python, no
-setup script.
+The standard install is **Docker Compose** on your own machine, from a release download.
+You need [Docker Desktop](https://docs.docker.com/desktop/) (or Docker Engine with the
+Compose plugin on Linux) and a few GB of disk — no clone, no Python. Every image is
+built by GitHub and pulled; nothing is compiled on your computer unless you choose a
+plugin that must be.
 
-1. Download **`app-aftercare-<version>.zip`** from the
-   [latest release](https://github.com/locol-media/app-aftercare/releases/latest) — the
-   package, not "Source code" — and extract it.
-2. In the extracted folder, run:
+Pick one download. Both are small archives (a compose file, an installer, licences) that
+pin the images of that release:
 
-   ```bash
-   docker compose up -d
-   ```
+| Download | From | What you get |
+|---|---|---|
+| **`app-aftercare-<version>-plugins-<version>.zip`** — recommended | [the plugins' releases](https://github.com/locol-media/app-aftercare-plugins-open-source/releases/latest) | App Aftercare **with the security checks** (🧩 My Apps), and the optional Claude Code plugin |
+| `app-aftercare-<version>.zip` | [core's releases](https://github.com/locol-media/app-aftercare/releases/latest) | App Aftercare alone: the storytelling workflow, no My Apps |
 
-   The first start pulls the image and creates its own keys and database in `./data`.
-3. Open **<http://localhost:8501>** and register an account.
-4. Pick your model: **Settings and Tools → ⚙️ Config Manager → 🤖 LLMs → 🤖 App Aftercare
-   Default**, set **API Style**, **Model** and **API Key**, then **💾 Update**. The key is
-   encrypted at rest.
-5. **Back up `data/keys/db_encryption.key`** before you store anything real — it is the
+Take the `.zip` on Windows or macOS, the `.tar.gz` on Linux — the package, not "Source
+code" — and extract it.
+
+1. In the extracted folder, run the installer:
+
+   - Windows (PowerShell): `powershell -ExecutionPolicy Bypass -File install.ps1`
+   - Linux, Mac: `bash install.sh`
+
+   It checks Docker and asks a few questions (each with a default). With the plugins
+   download it then offers each plugin; **Install it?** defaults to yes. The security
+   checks start scans in containers on your computer, which it says before asking. Their
+   image is pulled; Claude Code's, if you choose it, is built on your computer (a few
+   minutes the first time), because it downloads Claude Code from Anthropic. Then it
+   starts everything and waits until it's ready. The first start creates its own keys
+   and database in `./data`. Running it again is a safe refresh. For core alone you can
+   skip it and run `docker compose up -d`.
+2. Open **<http://localhost:8501>** and register an account.
+3. Pick your model in **⚙️ Config Manager → 🤖 LLMs**. A new account comes with example
+   rows for OpenAI, Anthropic Claude, Google Gemini, and Ollama or LM Studio on your own
+   computer: open one, fill in **API Key** (local models need none), **💾 Update**, then
+   **✅ Use for generation**. The key is encrypted at rest. With an LLM-provider plugin
+   installed and signed in (such as the open-source Claude Code plugin), that plugin is
+   your default and you need no key at all.
+4. **Back up `data/keys/db_encryption.key`** before you store anything real — it is the
    only copy of the key that decrypts every stored API key.
 
 The `README.md` inside the package covers everyday commands, reaching the app from
@@ -92,7 +130,7 @@ Working on the code instead? See [Development](#development) below.
 Three components share one backend, and AI assistants can use it too:
 
 - **[BackEnd](./BackEnd)** — a FastAPI service that owns accounts, per-user data (SQLite, one database per user), LLM configuration, and content-generation/brainstorming logic. Both UI surfaces below talk to it as their API.
-- **[Web](./Web)** — a Streamlit app that's the main entry point: login/registration, a business survey, campaign brainstorming, and configuration (which LLMs/channels/prompts are available).
+- **[Web](./Web)** — a Streamlit app that's the main entry point: login/registration, a business survey, campaign brainstorming, 🧩 My Apps and its security checks (when a scanner plugin is installed), and configuration (which LLMs/channels/prompts are available).
 - **[FrontEnd](./FrontEnd)** — the source project for the Content Editor, a rich-text authoring UI (built on [Quill](https://quilljs.com/) via a customized fork of [stencil-quill](https://github.com/KillerCodeMonkey/stencil-quill)). It's built as static assets served directly by `BackEnd`, not run as its own service.
 - **MCP interface** — `BackEnd` also serves `/api/mcp`, where an AI assistant uses a scoped assistant token (or OAuth sign-in) to read and work on its user's surveys, campaigns, ideas, drafts and voices. Off unless `AFTERCARE_MCP_ENABLED` is set; Docker Compose turns it on. See [docs/mcp.md](./docs/mcp.md).
 
@@ -104,7 +142,13 @@ AI assistant (/api/mcp) ───┘        (OpenAI / Gemini / Claude / local)
 
 <sub>* Default ports — both are configurable via `AFTERCARE_WEB_PORT` / `AFTERCARE_BACKEND_PORT`; see [docs/deploy-local.md](./docs/deploy-local.md#9-configuration-reference).</sub>
 
-In the hosted deployment, operator-configured **plugins** (separate HTTP services) can take part in sign-up, for things like password rules, email verification or a waitlist, through signed webhooks and a small callback API. They're off by default and unused by the self-hosted install. See [docs/plugins.md](./docs/plugins.md).
+**Plugins** are separate HTTP services that talk to the app only through a published, versioned contract ([plugin-contract/](./plugin-contract/)). They're off unless `AFTERCARE_PLUGINS_ENABLED` is set, and core runs exactly as before without them. A plugin can:
+
+- take part in sign-up (password rules, email verification, a waitlist) through signed webhooks, holds and a small callback API — used by the hosted deployment;
+- **write text** as an LLM provider, so a user can draft with, for example, their own Claude Code sign-in instead of an API key;
+- offer **scanners** for the apps in 🧩 My Apps.
+
+On the Docker Compose install, each plugin ships a Compose override that the installer adds for you. See [docs/plugins.md](./docs/plugins.md) (§15 LLM providers, §16 Compose, §17 app scanners).
 
 See each subproject's README for details: [BackEnd](./BackEnd/README.md), [Web](./Web/README.md), [FrontEnd](./FrontEnd/README.md). For how `Web` hands off to the Content Editor and what happens from there — the endpoints, payloads and the round trip back — see [docs/content-editor-flow.md](./docs/content-editor-flow.md).
 
@@ -118,7 +162,7 @@ See each subproject's README for details: [BackEnd](./BackEnd/README.md), [Web](
 - **Cutting a release** — the GHCR tag scheme, how to publish an image, the Compose package, provenance and rollback: [docs/release.md](./docs/release.md)
 - **Running from a clone** — prerequisites, keys, running BackEnd and Web side by side, and the configuration reference: [docs/deploy-local.md](./docs/deploy-local.md)
 - **The Content Editor's wire protocol** — how Web hands off to the editor and what it sends back: [docs/content-editor-flow.md](./docs/content-editor-flow.md)
-- **Plugins** — the hosted deployment's webhook plugins: configuration, events, holds, redeem links and the service API: [docs/plugins.md](./docs/plugins.md)
+- **Plugins** — configuration, events, holds, redeem links, the service API, LLM providers, app scanners and running plugins on Compose: [docs/plugins.md](./docs/plugins.md)
 - **LLM API keys** — how they're encrypted at rest, and how the Bifrost gateway gives each user a capped, scoped virtual key instead of a shared provider key: [docs/llm-keys.md](./docs/llm-keys.md)
 - **Security overview** — the map of every layer, the controls no other document covers, and an honest register of the gaps: [docs/security-management.md](./docs/security-management.md)
 
@@ -140,10 +184,14 @@ Prebuilt images are published to GitHub Container Registry, so deploying needs n
 local build:
 
 ```
-ghcr.io/locol-media/app-aftercare:0.2.0   # a release - immutable, use in production
-ghcr.io/locol-media/app-aftercare:latest  # newest release; moves
-ghcr.io/locol-media/app-aftercare:edge    # newest commit on main; moves
+ghcr.io/locol-media/app-aftercare:<X.Y.Z>  # a release - immutable, use in production
+ghcr.io/locol-media/app-aftercare:latest   # newest release; moves
+ghcr.io/locol-media/app-aftercare:edge     # newest commit on main; moves
 ```
+
+The security checks' image is published by the plugins repository, with the same version
+as the core release it ships with:
+`ghcr.io/locol-media/app-aftercare-plugins-open-source/app-scanner:<X.Y.Z>`.
 
 One image holds all three processes (FastAPI, Streamlit, sqlite-web) under
 supervisord. See [docs/release.md](./docs/release.md) for the full tag scheme and how
@@ -153,7 +201,9 @@ Each release also carries a **Docker Compose package** —
 `app-aftercare-<version>.zip` / `.tar.gz` on the release page — holding a compose file
 pinned to that version, so running the app is a download and one command. The container
 generates its own JWT keys, database encryption key and accounts database on first start,
-so there is no setup step: [docs/deploy-compose.md](./docs/deploy-compose.md).
+so there is no setup step: [docs/deploy-compose.md](./docs/deploy-compose.md). Publishing a
+release also asks the plugins repository to build its "with plugins" download on the same
+version ([docs/release.md](./docs/release.md)).
 
 ## Tech stack
 

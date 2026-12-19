@@ -89,6 +89,23 @@ Three things worth knowing about it:
 The job requires the `v` prefix and fails the release without it, because the version in
 the asset name has to match the image tag `type=semver` derived.
 
+### The "with plugins" download (CORE-72)
+
+After the package is attached, the job sends a `core-released` event
+(`repository_dispatch`, payload `{"version", "repo", "prerelease"}`) to the repository
+named by the variable **`PLUGIN_BUNDLE_REPO`**, using the secret
+**`PLUGIN_BUNDLE_DISPATCH_TOKEN`**. That repository builds its own images and its
+`app-aftercare-<version>-plugins-<version>` archive on this exact release, and creates
+its release `v<version>`. The release notes here gain one line pointing at it.
+
+- Either setting unset: the step says so and is skipped. The release still succeeds.
+- The dispatch refused (expired token, renamed repository): the step fails **after** the
+  package is uploaded, so the core release is complete; fix the setting and re-run the
+  job, or run the plugins repository's workflow by hand.
+- Core names no plugin: which repository is told is configuration. Today it is
+  `locol-media/app-aftercare-plugins-open-source` upstream, and
+  `locol-media-dev/app-aftercare-plugins-open-source` on the dev fork.
+
 A release cut before `deploy/compose/` existed has no package, and nothing backfills one.
 `workflow_dispatch` will not produce one either — the job is gated on the release event,
 which a manual run does not carry. To add assets to an existing release, re-run that
@@ -190,6 +207,11 @@ Done once per repository, and not something the workflow can do for itself:
    repo's own workflow, but verify rather than assume.
 4. Check Settings → Actions → General → *Workflow permissions* is not restricted in
    a way that overrides the job's `packages: write`.
+5. For the "with plugins" download: a fine-grained personal access token (or GitHub App
+   token) with **Contents: read and write** on the plugins repository only, saved here
+   as the secret `PLUGIN_BUNDLE_DISPATCH_TOKEN`, and the variable `PLUGIN_BUNDLE_REPO`
+   set to that repository (`owner/name`). Give the token an expiry and a calendar
+   reminder: when it lapses, releases still publish but the bundle step fails.
 
 ## Bumping the pinned `uv`
 
